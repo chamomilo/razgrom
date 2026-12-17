@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.9.0">
+<meta name="version" content="0.9.1">
 <title>Разгром • Три жизни</title>
 <style>
 *{box-sizing:border-box}
@@ -289,7 +289,7 @@ body:not(.at-menu) #sparks{display:none}
     </div>
     <p id="start-error" role="alert"></p>
   </section>
-  <div class="edition">Версия 0.9.0</div>
+  <div class="edition">Версия 0.9.1</div>
 </div>
 <div class="tools">
   <button id="sound" aria-label="Выключить звук" title="Выключить звук" aria-pressed="true">
@@ -461,7 +461,7 @@ body:not(.at-menu) #sparks{display:none}
   <div class="bag-hint"><span>Ⅱ &nbsp; Пауза</span><span><kbd>↑ ↓</kbd> Выбор　 <kbd>Enter</kbd> Подтвердить</span></div>
 </dialog>
 <dialog id="atlas" aria-labelledby="mapHead">
-  <div class="row"><h2 id="mapHead">Карта подземелья</h2><form method="dialog"><button>Закрыть</button></form></div>
+  <div class="row"><h2 id="mapHead">Карта подземелья</h2><button type="button" id="closeMap">Закрыть</button></div>
   <div class="row" id="levels"></div>
   <div id="domain"></div>
   <div id="chart"></div>
@@ -1191,6 +1191,17 @@ const Movement = ((P) => {
   const eye=p=>1.6+p.jump+p.bob*.013-.83*p.low;
   const smooth=(value,target,rate,dt)=>value+(target-value)*(1-Math.exp(-rate*dt));
 
+  function look(p,dx,dy,locked){
+    // Скачок системного курсора к центру окна не должен разворачивать игрока.
+    const sensitivity=locked ? .0026 : .0047;
+    const angle=Math.hypot(dx,dy)*sensitivity;
+    if(!Number.isFinite(angle)||angle===0||angle>.75)return;
+    // Ограничиваем единичный рывок по длине вектора, сохраняя направление.
+    const scale=sensitivity*Math.min(1,.32/angle)*(1-.46*p.aim);
+    p.a+=dx*scale;
+    p.pitch=Math.max(-1.35,Math.min(1.35,p.pitch-dy*scale));
+  }
+
   function advance(p,dt,input,room,open){
     const {forward,side,sprint,jump,slide}=input;
     const magnitude=Math.hypot(forward,side);
@@ -1239,7 +1250,7 @@ const Movement = ((P) => {
   function through(p,door){
     return {...p,...P.transform(door,p),slideAngle:p.slideAngle+door.turn};
   }
-  return {initial,eye,advance,through};
+  return {initial,eye,look,advance,through};
 })(typeof module!=="undefined"&&module.exports?require("./passages"):Passages);
 if(typeof module!=="undefined"&&module.exports)module.exports=Movement;
 
@@ -3902,13 +3913,14 @@ window.SiteUI=(()=>{
   "use strict";
   const $ = id=>document.getElementById(id);
   const D=Dungeon, canvas=$("view"), site=window.SiteUI;
+  const bag=$("inventory"),atlas=$("atlas");
   let render;
   const key="razgrom.run.v1", keys=new Set();
   const timers=Combat.weapons.map(()=>0);
   const gear={slot:0,wanted:0,lift:0,drawWeight:1};
   let reloading=false,fuelChanged=false;
   let game,scene,plan,playing=false,fire=false,pending=false,slideQueued=false,last=0,raf;
-  let locked=false,drag=null,anchor=null,edgeTurn=0,aimHeld=false;
+  let locked=false,drag=null,anchor=null,aimHeld=false,resetMotion=true;
   try {
     game=D.restore(JSON.parse(localStorage.getItem(key)));
   } catch { /* Закрытый режим может запрещать локальное хранилище. */ }
@@ -3941,7 +3953,8 @@ window.SiteUI=(()=>{
     if(fuelChanged)save();
     Sound.motor();
     site?.reset();
-    drag=anchor=null;edgeTurn=0;
+    drag=null;
+    resetLook();
     canvas.classList.remove("active");
     cancelAnimationFrame(raf);
     keys.clear();
@@ -3966,18 +3979,22 @@ window.SiteUI=(()=>{
     $("overlay").hidden=false;
     hud();
   }
+  function captureMouse(){
+    if(document.pointerLockElement!==canvas&&!site?.touch){
+      try{canvas.requestPointerLock?.()?.catch(cameraHint)}catch{cameraHint()}
+    }
+  }
   function start(){
-    if(playing||game.finished||bag.open)return;
+    if(playing||game.finished||bag.open||atlas.open)return;
     Sound.init();
     cancelAnimationFrame(raf);
     $("overlay").hidden=true;
     playing=true;last=performance.now();
     hud();
     canvas.classList.add("active");
+    resetLook();
     cameraHint();
-    if(document.pointerLockElement!==canvas&&!site?.touch){
-      try{canvas.requestPointerLock?.()?.catch(cameraHint)}catch{cameraHint()}
-    }
+    captureMouse();
     raf=requestAnimationFrame(frame);
   }
   function pause(){
@@ -4067,7 +4084,7 @@ window.SiteUI=(()=>{
     }
   }
   function select(slot){
-    if(game.finished||$("atlas").open||slot===gear.wanted||!$("overlay").hidden)return;
+    if(game.finished||atlas.open||slot===gear.wanted||!$("overlay").hidden)return;
     reloading=false;
     if(gear.shell&&gear.slot!==1)gear.shell=null;
     gear.wanted=slot;
@@ -4195,7 +4212,7 @@ window.SiteUI=(()=>{
     for(let i=0;i<timers.length;i++)timers[i]=Math.max(0,timers[i]-dt);
     const ready=equip(dt);
     const turn=dt*(1-.46*p.aim);
-    p.a+=turn*2.35*(pressed("ArrowRight")-pressed("ArrowLeft")+edgeTurn);
+    p.a+=turn*2.35*(pressed("ArrowRight")-pressed("ArrowLeft"));
     p.pitch=Math.max(-1.35,Math.min(1.35,p.pitch+turn*1.65*(pressed("ArrowUp")-pressed("ArrowDown"))));
     const door=Movement.advance(p,dt,{
       aim:aimHeld&&ready&&gear.slot!==2,
@@ -4295,14 +4312,22 @@ window.SiteUI=(()=>{
     last=now;update(dt);
     if(playing)raf=requestAnimationFrame(frame);
   }
-  const bag=$("inventory");
-  let resumeAfterBag=false;
-  function closeBag(){
-    if(!bag.open)return;
-    bag.close();
-    if(resumeAfterBag)start();
+  // Карта и инвентарь останавливают бой без открытия меню паузы.
+  let resumeAfterPanel=false;
+  function openPanel(show){
+    if(bag.open||atlas.open)return;
+    resumeAfterPanel=playing;
+    stop();
+    show();
+  }
+  function closePanel(panel){
+    if(!panel.open)return;
+    panel.close();
+    if(resumeAfterPanel)start();
     else if($("overlay").hidden)preview();
   }
+  function closeBag(){closePanel(bag)}
+  function closeMap(){closePanel(atlas)}
   function useSupply(item){
     const p=scene.player,before=p.hp;
     const result=D.use(game,item,before);
@@ -4316,26 +4341,23 @@ window.SiteUI=(()=>{
     Inventory.refresh(game,p.hp,message);
   }
   $("bagKey").onclick=()=>{
-    if(bag.open||$("atlas").open||$("bagKey").disabled)return;
-    resumeAfterBag=playing;
-    stop();
-    Inventory.show(game,scene.player.hp,useSupply,refill,closeBag);
+    if(!$("bagKey").disabled)openPanel(()=>Inventory.show(game,scene.player.hp,useSupply,refill,closeBag));
   };
   $("begin").onclick=()=>playing?pause():start();
   $("lose").onclick=death;
-  $("mapKey").onclick=()=>{pause();openMap(game)};
+  $("mapKey").onclick=()=>openPanel(()=>openMap(game));
+  $("closeMap").onclick=closeMap;
+  atlas.oncancel=e=>{e.preventDefault();closeMap()};
   function cameraHint(){
     $("cameraHint").textContent=locked?"После зачистки пройдите через арку. Синие огни указывают путь назад.":
-      "Свободный обзор мышью. У края экрана камера продолжает поворот. Для прицеливания зажмите ПКМ.";
+      "Обзор мышью или стрелками. Для прицеливания зажмите ПКМ.";
   }
-  function aim(dx,dy){
-    if(!Number.isFinite(dx)||!Number.isFinite(dy))return;
-    const p=scene.player;
-    const sensitivity=(locked ? .0026 : .0047)*(1-.46*p.aim);
-    p.a+=dx*sensitivity;
-    p.pitch=Math.max(-1.35,Math.min(1.35,p.pitch-dy*sensitivity));
-    if(!playing&&drag!==null)render(scene);
+  function resetLook(){
+    anchor=null;
+    resetMotion=true;
   }
+  window.addEventListener("resize",resetLook);
+  document.addEventListener("fullscreenchange",resetLook);
   canvas.addEventListener("contextmenu",e=>e.preventDefault());
   canvas.addEventListener("wheel",e=>{
     if(e.ctrlKey||!e.deltaY||!$("overlay").hidden)return;
@@ -4345,43 +4367,50 @@ window.SiteUI=(()=>{
   canvas.addEventListener("pointerdown",e=>{
     if(locked||!(e.button===2&&!playing||e.pointerType==="touch"))return;
     e.preventDefault();
-    drag=e.pointerId;anchor={x:e.clientX,y:e.clientY};edgeTurn=0;
+    drag=e.pointerId;anchor={x:e.clientX,y:e.clientY,id:e.pointerId};
     canvas.setPointerCapture?.(drag);
   });
   canvas.addEventListener("pointermove",e=>{
-    if(locked||(!playing&&drag===null)||!$("overlay").hidden||e.pointerType==="touch"&&drag!==e.pointerId)return;
-    const box=canvas.getBoundingClientRect();
-    const x=e.clientX-box.left;
-    // Первый отсчёт после входа в окно задаёт опору, не включает путь от кнопки запуска.
-    if(anchor)aim(e.clientX-anchor.x,e.clientY-anchor.y);
-    anchor={x:e.clientX,y:e.clientY};
-    edgeTurn=drag!==null?0:x<22?-1+x/22:x>box.width-22?1-(box.width-x)/22:0;
+    if(locked||document.pointerLockElement===canvas||(!playing&&drag===null)||!$("overlay").hidden)return;
+    if(drag!==null?drag!==e.pointerId:e.pointerType==="touch")return;
+    if(anchor?.id===e.pointerId){
+      Movement.look(scene.player,e.clientX-anchor.x,e.clientY-anchor.y,false);
+      if(!playing)render(scene);
+    }
+    anchor={x:e.clientX,y:e.clientY,id:e.pointerId};
   });
   function release(e){
-    if(e.pointerId===drag){drag=null;anchor=null;edgeTurn=0}
+    if(e.pointerId===drag){drag=null;resetLook()}
   }
   for(const name of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(name,release);
   canvas.addEventListener("pointerleave",()=>{
-    if(!locked&&drag===null){anchor=null;edgeTurn=0;fire=aimHeld=false}
+    if(!locked&&drag===null){resetLook();fire=aimHeld=false}
   });
   canvas.addEventListener("mousedown",e=>{
     if(e.button===2&&playing){aimHeld=true;return}
     if(e.button!==0)return;
     if(!playing)start();
-    else fire=pending=true;
+    else {
+      if(!locked)captureMouse();
+      fire=pending=true;
+    }
   });
   document.addEventListener("mouseup",e=>{
     if(e.button===0)fire=false;
     if(e.button===2)aimHeld=false;
   });
   document.addEventListener("mousemove",e=>{
-    if(playing&&locked)aim(e.movementX,e.movementY);
+    if(!playing||!locked||document.pointerLockElement!==canvas)return;
+    // Сразу после захвата браузер может прислать смещение от старой позиции курсора.
+    if(resetMotion){resetMotion=false;return}
+    Movement.look(scene.player,e.movementX,e.movementY,true);
   });
   document.addEventListener("pointerlockchange",()=>{
     const wasLocked=locked;
     locked=document.pointerLockElement===canvas;
     if(locked&&!playing){document.exitPointerLock();return}
-    drag=anchor=null;edgeTurn=0;
+    drag=null;
+    resetLook();
     cameraHint();
     if(wasLocked&&!locked&&playing)pause();
   });
@@ -4390,7 +4419,7 @@ window.SiteUI=(()=>{
   window.addEventListener("pagehide",()=>{if(fuelChanged)save()});
   window.addEventListener("keydown",e=>{
     if(site?.inMenu())return;
-    if(e.code==="Tab"&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!$("atlas").open&&!$("bagKey").disabled){
+    if(e.code==="Tab"&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!atlas.open&&!$("bagKey").disabled){
       e.preventDefault();
       if(!e.repeat){
         if(bag.open)closeBag();
@@ -4406,17 +4435,17 @@ window.SiteUI=(()=>{
     if(/^(Digit|Numpad)[123]$/.test(e.code)&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
       select(Number(e.code.slice(-1))-1);return;
     }
-    if(e.code==="KeyM"&&!e.repeat){
-      if($("atlas").open)$("atlas").close();
+    if(e.code==="KeyM"&&!e.repeat&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
+      if(atlas.open)closeMap();
       else $("mapKey").click();
       return;
     }
-    if($("atlas").open)return;
+    if(atlas.open)return;
     if(e.code==="KeyR"&&playing&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
       if(!e.repeat)quickReload();
       return;
     }
-    if(e.code==="Escape"&&playing){pause();return}
+    if(e.code==="Escape"&&playing&&!e.repeat){pause();return}
     if(!playing||!["KeyA","KeyD","KeyS","KeyW","KeyF","KeyC","ShiftLeft","ShiftRight","ArrowUp","ArrowLeft","ArrowRight","ArrowDown","Space"].includes(e.code))return;
     if(e.code==="KeyC"&&!e.repeat&&!keys.has("KeyC"))slideQueued=true;
     if(e.code==="KeyF"&&!e.repeat)pending=true;
