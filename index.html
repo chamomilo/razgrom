@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="0.12.1">
+<meta name="version" content="0.13.0">
 <title>Разгром • Три жизни</title>
 <style>
 *{box-sizing:border-box}
@@ -181,7 +181,7 @@ button:disabled{opacity:.5;cursor:default}
 @media(max-width:720px){body{font-size:13px}#info{max-width:100%}#overlay{gap:6px;justify-content:safe center}button{padding:7px 10px}#stats{gap:8px}#controls{line-height:2}}
 </style>
 <meta name="theme-color" content="#110808">
-<meta name="description" content="Разгром — Три жизни. Пройди десять этажей средневекового подземелья и победи десять стражей в трёхмерном шутере от первого лица.">
+<meta name="description" content="Разгром — Три жизни. Пройди десять этажей подземелья или выбери бесконечный режим со случайными локациями и улучшениями за победы над боссами.">
 <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgNjQgNjQiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CiAgPHBhdGggZmlsbD0iIzE4MDkwYSIgZD0iTTAgMEg2NFY2NEgwWiIvPgogIDxwYXRoIGZpbGw9IiNlNzM1MjMiIGQ9Ik00IDVMMjAgMjAgMzAgMTZWNTJMMTUgNDEgMTYgMzIgMjQgMzggMjMgMzAgMTMgMjdaTTYwIDVMNDQgMjAgMzQgMTZWNTJMNDkgNDEgNDggMzIgNDAgMzggNDEgMzAgNTEgMjdaIi8+CiAgPHBhdGggZmlsbD0iI2YzZGRiYSIgZD0iTTMyIDRMMzYgMTIgMzIgMTcgMjggMTJaTTI1IDUwTDMyIDU0IDM5IDUwIDMyIDYxWiIvPgo8L3N2Zz4K" type="image/svg+xml">
 <link rel="preload" href="guardian.png" as="image">
 <style>
@@ -223,6 +223,15 @@ button:focus-visible{outline:2px solid #ffdfb4;outline-offset:3px}
 #modes [data-mode=normal]{--wash:#60430b;--rim:#c49c2b;--ink:#ffd352}
 #modes [data-mode=hard]{--wash:#6a1718;--rim:#db433c;--ink:#ff6861}
 #modes [data-mode=nightmare]{--wash:#422052;--rim:#a160c8;--ink:#d390ff}
+#modes button[data-mode=endless]{
+  --ink:white;--rim:#fff;--wash:#484752;
+  grid-column:1/-1;position:relative;padding:clamp(7px,1.3vh,14px) 2px;
+  background:linear-gradient(105deg,#27232bea,#53515cda 48%,#232129ef);
+  text-shadow:0 0 12px #fff9,0 1px 3px #000;
+  box-shadow:inset 0 0 17px #ffffff38,0 0 6px #fffd,0 0 20px #e1edff57;
+}
+#modes [data-mode=endless]::before{content:"∞";font:700 1.35em/0 system-ui;vertical-align:-.06em;margin-right:.32em}
+#modes [data-mode=endless] span{font-weight:500;letter-spacing:0;color:#f5f5ff;margin:3px 0 0}
 #modes button:hover,#modes button:focus{filter:brightness(1.2);border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 #modes button:active{transform:scale(.97)}
 #start-error{display:none;background:#120d0bfa;border-left:3px solid #f14324;padding:1em;font-size:1rem;max-width:420px}
@@ -259,6 +268,38 @@ body:not(.at-menu) .tools button{width:38px;height:38px}
 #actions{flex-wrap:wrap}
 #overlay:not(.death){background:#080507c9}
 #overlay #actions button:first-child{background:#bd2717;color:#fff0dd;border-color:#f34b2b}
+#overlay.reward{background:radial-gradient(ellipse,#151017ef,#080507da);justify-content:safe center;padding:14px;gap:12px}
+#overlay.reward h2{margin:0;text-shadow:0 0 24px #ffdba657}
+#overlay.reward #caption{color:#e6c690;font-weight:600}
+#overlay.reward #actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:min(760px,96%)}
+#overlay.reward #actions button{
+  position:relative;text-align:left;background:linear-gradient(105deg,#342421eb,#18141af7);
+  color:#fff1d2;border:1px solid #85654b;min-height:78px;
+  font:700 clamp(15px,1.34vw,19px)/1.2 system-ui;padding:12px 48px 12px 18px;
+}
+#overlay.reward #actions button:hover,#overlay.reward #actions button:focus-visible{
+  background:linear-gradient(105deg,#604432,#312223);border-color:#ffdc9b;box-shadow:0 0 14px #fbc68127;
+}
+#overlay.reward #actions b{position:absolute;right:13px;top:50%;transform:translateY(-50%);color:#ffd694;font:700 17px system-ui}
+#overlay.reward #actions small{color:#d5c7bf;display:block;font:500 14px/1.26 system-ui;margin-top:5px}
+#overlay.reward #actions button:not(:has(small)){background:#100d12a8;border-color:#564740;padding:8px;text-align:center;color:#d4c7bc;font-size:15px}
+#runeBag .passive{color:#ffdc99;font-weight:600}
+#shop .qty{display:inline-block;font-size:14px}
+@media(max-height:575px){
+  #overlay.reward{gap:5px;padding:5px}
+  #overlay.reward h2{font-size:clamp(16px,5vh,23px)}
+  #overlay.reward #caption{font-size:13px}
+  #overlay.reward #actions{gap:5px;width:min(710px,98%)}
+  #overlay.reward #actions button{min-height:clamp(42px,14vh,64px);font-size:clamp(13px,2.1vw,16px);padding:4px 32px 4px 10px}
+  #overlay.reward #actions small{font-size:12px;margin-top:2px}
+  #overlay.reward #actions b{right:7px;font-size:14px}
+  #shop .supply{min-height:60px;padding:7px 0;grid-template-columns:46px 1fr 106px}
+  #shop .supply strong{font-size:15px}
+}
+@media(max-width:505px) and (orientation:portrait){
+  #overlay.reward #actions{grid-template-columns:1fr}
+  #overlay.reward #actions button{min-height:54px;padding-block:6px}
+}
 @media(max-width:980px){#stats #title{display:none}}
 @media(max-width:740px){#run{display:none}#stats button{padding:5px 8px}#bagCount{display:none}}
 @media(max-width:620px){.guide-keys{grid-template-columns:1fr}#floor{display:none}#stats{gap:4px}#stats button{font-size:.875rem;padding:5px}}
@@ -292,6 +333,15 @@ body:not(.at-menu) .tools button{width:38px;height:38px}
   #modes span{font-size:.875rem}
 }
 @media(max-height:345px){.start-panel:has(#difficulty:not([hidden])) h1{display:none}}
+@media(max-height:425px) and (orientation:landscape){
+  .start-panel:has(#difficulty:not([hidden])) h1{display:none}
+  #modes button[data-mode=endless]{padding:6px 1px}
+  #modes [data-mode=endless] span{font-size:.77rem}
+}
+@media(max-height:350px) and (orientation:landscape){
+  #modes [data-mode=endless] span{display:none}
+  #modes button{padding-block:3px}
+}
 @media(max-height:680px) and (max-aspect-ratio:11/10){
   .start-panel{bottom:6%}
   .edition{display:none}
@@ -371,6 +421,17 @@ dialog{overscroll-behavior:contain}
 #rotate::backdrop{background:#100907}
 .touch #nameRow input{font-size:16px}
 @media(orientation:landscape) and (max-height:500px){
+  .touch #shop{padding:9px 16px}
+  .touch #shop .bag-header{margin-bottom:0}
+  .touch #shop .balance{margin:5px 0;line-height:1.2}
+  .touch #shop .supply{grid-template-columns:38px minmax(0,1fr) 108px;min-height:48px;gap:9px;padding:4px 0}
+  .touch #shop .supply svg{grid-row:auto}
+  .touch #shop .supply button{padding:7px 3px;min-height:39px}
+  .touch #shop .supply p{margin:1px 0 0;font-size:12px}
+  .touch #shop .supply strong,.touch #shop .qty{font-size:13px}
+  .touch #shopInfo{margin:6px 0 2px;padding:0;line-height:1.2}
+  .touch #shopGold{font-size:16px}
+  .touch #shop{width:min(650px,95vw)}
   .touch #slots{width:min(720px,94vw);padding:15px 20px}
   .touch #slotList{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
   .touch #slotList button{padding:9px;gap:6px;min-width:0;font-size:.9rem}
@@ -470,7 +531,7 @@ dialog{overscroll-behavior:contain}
     </div>
     <p id="start-error" role="alert"></p>
   </section>
-  <div class="edition">Версия 0.12.1</div>
+  <div class="edition">Версия 0.13.0</div>
   <a id="androidLink" href="https://chamomilo.github.io/razgrom/android/" target="_blank" rel="noopener" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Android APK
   </a>
@@ -720,14 +781,15 @@ dialog{overscroll-behavior:contain}
 // У пилы в баке хранятся секунды работы, в запасе — целые канистры.
 const Ammo=(()=>{
   const capacity=[50,7,20];
-  const fresh=()=>({loaded:capacity.slice(),reserve:[0,0,0]});
-  function valid(ammo,rooms){
+  const limit=(ammo,slot)=>capacity[slot]+(ammo.bonus||0)*[10,1,0][slot];
+  const fresh=(bonus=0)=>({loaded:capacity.map((_,i)=>limit({bonus},i)),reserve:[0,0,0],...(bonus?{bonus}:{})});
+  function valid(ammo,rooms,bonus=0,extra=[0,0,0]){
     return Array.isArray(ammo?.loaded)&&ammo.loaded.length===3&&
-      Array.isArray(ammo.reserve)&&ammo.reserve.length===3&&
-      capacity.every((max,i)=>{
+      (ammo.bonus??0)===bonus&&Array.isArray(ammo.reserve)&&ammo.reserve.length===3&&
+      capacity.every((_,i)=>{
         const n=ammo.loaded[i],r=ammo.reserve[i];
-        return (i===2?Number.isFinite(n):Number.isInteger(n))&&n>=0&&n<=max&&
-          Number.isInteger(r)&&r>=0&&r<=[80,30,1][i]*rooms;
+        return (i===2?Number.isFinite(n):Number.isInteger(n))&&n>=0&&n<=limit(ammo,i)&&
+          Number.isInteger(r)&&r>=0&&r<=[80,30,1][i]*rooms+extra[i];
       });
   }
   function spend(ammo,slot,dt){
@@ -740,7 +802,7 @@ const Ammo=(()=>{
   function amount(ammo,slot){
     if(!ammo.reserve[slot])return 0;
     if(slot===2)return ammo.loaded[2]===0?capacity[2]:0;
-    return Math.min(ammo.reserve[slot],capacity[slot]-ammo.loaded[slot],slot===1?1:Infinity);
+    return Math.min(ammo.reserve[slot],limit(ammo,slot)-ammo.loaded[slot],slot===1?1:Infinity);
   }
   function reload(ammo,slot){
     const n=amount(ammo,slot);
@@ -787,7 +849,7 @@ const Ammo=(()=>{
     const n=ammo.loaded[slot];
     return slot===2?String(Math.ceil(n*10)/10).replace(".",",")+" с":String(n);
   }
-  return {capacity,fresh,valid,spend,amount,reload,display,startShell,advanceShell};
+  return {capacity,limit,fresh,valid,spend,amount,reload,display,startShell,advanceShell};
 })();
 if(typeof module!=="undefined"&&module.exports)module.exports=Ammo;
 
@@ -820,10 +882,39 @@ const Dungeon = ((A) => {
     casual:    {name:"Казуальная",chance:90,player:1,enemy:.5},
     normal:    {name:"Обычная",chance:60,player:1,enemy:1},
     hard:      {name:"Сложная",chance:35,player:.5,enemy:1},
-    nightmare: {name:"Кошмарная",chance:30,player:.5,enemy:2}
+    nightmare: {name:"Кошмарная",chance:30,player:.5,enemy:2},
+    endless:   {name:"Бесконечный",chance:60,player:1,enemy:1}
   };
   const healing = 55;
-  const prices = [15,45,35];
+  const prices = [15,45,35,12,12];
+  const packs = [40,8];
+  const wares = [...contents,"Патроны для пулемёта","Патроны для дробовика"];
+  const upgrades=[
+    ["Железная кожа","−10% входящего урона"],
+    ["Вампиризм","+2 HP за убийство"],
+    ["Объём магазинов","+10 пулемёт · +1 дробовик"],
+    ["Дополнительное здоровье","+25 HP сейчас и к максимуму"],
+    ["Скорость передвижения","+8% к скорости"],
+    ["Огневая мощь","+20% к урону оружия"],
+    ["Усиление зачарований","+30% к эффектам рун"]
+  ];
+  const endless=g=>g.mode==="endless";
+  const maxHealth=g=>100+25*(g.boosts?.[3]||0);
+  const level=(g,index=floorOf(g,g.current))=>(g.base||0)+index+1;
+  const theme=(g,index)=>bosses.indexOf(g.floors[index]?.boss??g.carry?.boss);
+  function rules(g){
+    if(!endless(g))return modes[g.mode];
+    const [skin,leech,,,speed,power,magic]=g.boosts;
+    return {...modes.endless,enemy:.9**skin,leech:2*leech,speed:1+.08*speed,
+      player:1+.2*power,magic:1+.3*magic,hpScale:1+.1*(level(g)-1)};
+  }
+  function upgrade(g,index){
+    if(!g.reward||!endless(g)||!Number.isInteger(index)||!upgrades[index])return g;
+    const boosts=g.boosts.slice();
+    boosts[index]++;
+    const ammo=index===2?{...g.ammo,bonus:boosts[2]}:g.ammo;
+    return {...g,boosts,ammo,reward:false,health:g.health+(index===3?25:0)};
+  }
   const runes=[
     {name:"Пламенная руна",label:"Пламя",color:0xff6a23,description:"Поджигает цель на 2 секунды, сохраняя урон удара."},
     {name:"Руна заморозки",label:"Заморозка",color:0x5ad9ff,description:"Вдвое замедляет движение врага на 2 секунды."},
@@ -831,7 +922,8 @@ const Dungeon = ((A) => {
     {name:"Руна зачарования",label:"Световой клинок",color:0xffef98,description:"Только для меча. Каждый взмах выпускает световой клинок."}
   ];
   const lifeCost=35;
-  const travelState=()=>({camp:false,checkpoint:null,revivals:0,health:100,gold:0,drops:[],purchases:[0,0,0],
+  const travelState=()=>({camp:false,checkpoint:null,revivals:0,health:100,gold:0,drops:[],purchases:[0,0,0],sales:{},
+    base:0,carry:null,boosts:upgrades.map(()=>0),reward:false,defeated:[],
     runes:runes.map(()=>0),enchant:[null,null,null,null]});
   const emptyBag = () => ({inventory:contents.map(()=>0),active:[]});
   const names = ["Склеп", "Бастион", "Часовня", "Ротонда", "Галерея", "Арсенал"];
@@ -903,7 +995,7 @@ const Dungeon = ((A) => {
   const floorOf = (game,id) => game.floors.findIndex(f => f.boss === id || rooms(f).includes(id));
   const freshSeed = () => Math.floor(Math.random()*4294967296);
 
-  function start(seed = freshSeed(), previous = null) {
+  function start(seed = freshSeed(), previous = null, mode=previous?.mode??"normal") {
     seed = seed >>> 0;
     const pick = random(seed);
     const seen = previous ? all(previous) : [];
@@ -911,7 +1003,12 @@ const Dungeon = ((A) => {
     // По четыре новых зала на этаж. Знакомые переносим с другого этажа.
     // В каждом таком наборе сохраняем первый зал, чтобы можно было сравнить его обстановку.
     const shift = 1+pick(bosses.length-1);
-    const floors = bosses.map((boss,i) => {
+    const order=mode==="endless"?shuffle(bosses,pick):bosses;
+    if(mode==="endless"&&order[0]===previous?.floors.at(-1).boss){
+      const swap=1+pick(order.length-1);
+      [order[0],order[swap]]=[order[swap],order[0]];
+    }
+    const floors = order.map((boss,i) => {
       let ids;
       if (previous) {
         const [first, ...rest] = rooms(previous.floors[(i+shift)%bosses.length]);
@@ -929,7 +1026,7 @@ const Dungeon = ((A) => {
       history[id] = interior(history[id],pick);
     }
     return {
-      version:2, number:(previous?.number || 0)+1, seed, deaths:0, floors, mode:previous?.mode??"normal",
+      version:2, number:(previous?.number || 0)+1, seed, deaths:0, floors, mode,
       current:floors[0].main[0].id, cleared:[], taken:[], ...emptyBag(), ...travelState(), ammo:A.fresh(), history, before, finished:false
     };
   }
@@ -937,7 +1034,7 @@ const Dungeon = ((A) => {
   function die(game,seed) {
     if (game.finished) return game;
     if (game.deaths === 2) return start(seed,game);
-    return {...game, deaths:game.deaths+1, health:100, active:[], ammo:{...A.fresh(),reserve:game.ammo.reserve.slice()},
+    return {...game, deaths:game.deaths+1, health:maxHealth(game), active:[], ammo:{...A.fresh(game.boosts[2]),reserve:game.ammo.reserve.slice()},
       ...(game.checkpoint===null?{}:{current:game.checkpoint,camp:true})};
   }
 
@@ -972,13 +1069,13 @@ const Dungeon = ((A) => {
     const inventory=game.inventory.slice();
     inventory[game.history[game.current].item]++;
     const reserve=loot(game).map((count,i)=>game.ammo.reserve[i]+count);
-    const ammo={loaded:game.ammo.loaded.slice(),reserve};
+    const ammo={...game.ammo,loaded:game.ammo.loaded.slice(),reserve};
     return {...game,inventory,ammo,taken:[...game.taken,game.current]};
   }
 
   function canUse(game,item,hp) {
     return !game.finished && hp>0 && Number.isInteger(item) && game.inventory[item]>0 &&
-      (item===0 ? hp<100 : !game.active.includes(item));
+      (item===0 ? hp<maxHealth(game) : !game.active.includes(item));
   }
 
   // Зелье восстанавливает здоровье сразу. Два разных усиления могут действовать вместе.
@@ -987,7 +1084,7 @@ const Dungeon = ((A) => {
     const inventory=game.inventory.slice();
     inventory[item]--;
     const active=item===0 ? game.active : [...game.active,item];
-    const health=item===0 ? Math.min(100,hp+healing) : hp;
+    const health=item===0 ? Math.min(maxHealth(game),hp+healing) : hp;
     return {game:{...game,inventory,active,health},hp:health};
   }
 
@@ -1000,10 +1097,18 @@ const Dungeon = ((A) => {
     const pick=random(seed^Math.imul(room,0x632be5ab)^Math.imul(spawn+1,0x27d4eb2d));
     return pick(100)<2?pick(runes.length):null;
   }
-  function drop(game,{spawn,x,y,role}){
+  function bossGold(seed,room){
+    const pick=random(seed^Math.imul(room,0x126ad39));
+    return 20+(pick(2)?10+pick(31):0);
+  }
+  function drop(game,{spawn,x,y,role,boss}){
     const room=game.current;
     if(game.camp||game.finished||game.drops.some(c=>c.room===room&&c.spawn===spawn))return game;
-    const amount=coinRoll(game.seed,room,spawn);
+    if(boss){
+      if(!bosses.includes(room)||spawn!==0||game.defeated.includes(room))return game;
+      game={...game,defeated:[...game.defeated,room],reward:endless(game)};
+    }
+    const amount=boss?bossGold(game.seed,room):coinRoll(game.seed,room,spawn);
     const rune=role==="mage"?runeRoll(game.seed,room,spawn):null;
     if(!amount&&rune===null)return game;
     return {...game,drops:[...game.drops,{room,spawn,x,y,amount,rune,taken:false}]};
@@ -1028,14 +1133,33 @@ const Dungeon = ((A) => {
     equipped[slot]=rune;
     return {...game,runes:stock,enchant:equipped};
   }
+  // Запас привязан к привалу. Открытие лавки, смерть и загрузка не меняют бросок.
+  function shipment(game,id){
+    if(id===0)return game.carry.remaining;
+    const pick=random(game.seed^Math.imul(id,0x2ceb93a7));
+    return prices.map(()=>1+pick(10));
+  }
+  function remaining(game){
+    return shipment(game,game.current).map((count,i)=>count-(game.sales[game.current]?.[i]||0));
+  }
   function buy(game,item){
-    if(!game.camp||!Number.isInteger(item)||!prices[item]||game.gold<prices[item])return game;
-    const inventory=game.inventory.slice(),purchases=game.purchases.slice();
-    inventory[item]++;purchases[item]++;
-    return {...game,inventory,purchases,gold:game.gold-prices[item]};
+    if(!game.camp||!Number.isInteger(item)||!prices[item]||game.gold<prices[item]||!remaining(game)[item])return game;
+    const sold=game.sales[game.current]?.slice()??prices.map(()=>0);
+    sold[item]++;
+    const sales={...game.sales,[game.current]:sold};
+    const next={...game,sales,gold:game.gold-prices[item]};
+    if(item<contents.length){
+      next.inventory=game.inventory.slice();
+      next.inventory[item]++;
+    }else{
+      const slot=item-contents.length;
+      next.ammo={...game.ammo,reserve:game.ammo.reserve.slice()};
+      next.ammo.reserve[slot]+=packs[slot];
+    }
+    return next;
   }
   function rest(game){
-    return game.camp?{...game,health:100}:game;
+    return game.camp?{...game,health:maxHealth(game)}:game;
   }
   function checkpoint(game,health){
     if(!game.camp||game.finished)return game;
@@ -1046,9 +1170,11 @@ const Dungeon = ((A) => {
     return {...game,deaths:0,gold:game.gold-lifeCost,revivals:game.revivals+1};
   }
   function exits(game) {
-    if (game.finished || !game.cleared.includes(game.current)) return [];
+    if (game.finished || game.reward) return [];
+    if(game.camp&&game.current===0)return [game.floors[0].main[0].id];
+    if (!game.cleared.includes(game.current)) return [];
     const n = floorOf(game,game.current), f = game.floors[n];
-    if(game.camp)return [game.floors[n+1].main[0].id,f.boss];
+    if(game.camp)return [game.floors[n+1]?.main[0].id??0,f.boss];
     if (game.current === f.boss) return [game.floors[n+1]?.main[0].id ?? 0,f.main[5].id];
     const back = f.side.find(r=>r.id === game.current);
     if (back) return [back.from];
@@ -1058,22 +1184,45 @@ const Dungeon = ((A) => {
     if (branch) to.push(branch.id);
     if (k>0) to.push(f.main[k-1].id);
     else if(n>0) to.push(game.floors[n-1].boss);
+    else if(game.base)to.push(0);
     return to;
   }
 
+  // Сохраняем баланс и последний привал, чтобы размер сохранения не рос с числом десяток.
+  function nextCycle(game){
+    const seed=random(game.seed^0x73c1e457)(4294967296);
+    const next=start(seed,game);
+    const earned=game.runes.slice();
+    for(const rune of game.enchant)if(rune!==null)earned[rune]++;
+    const carry={boss:game.current,remaining:remaining(game),
+      inventory:game.inventory.map((n,i)=>n+Number(game.active.includes(i))),
+      reserve:game.ammo.reserve.slice(),gold:game.gold,runes:earned};
+    return {...next,base:game.base+bosses.length,carry,number:game.number,deaths:game.deaths,
+      checkpoint:game.checkpoint===null?null:0,boosts:game.boosts,health:game.health,gold:game.gold,
+      runes:game.runes,enchant:game.enchant,inventory:game.inventory,active:game.active,ammo:refuel(game)};
+  }
+  const refuel=g=>({...g.ammo,loaded:[g.ammo.loaded[0],g.ammo.loaded[1],A.capacity[2]]});
   function enter(game,id) {
     if (!exits(game).includes(id)) return game;
-    if (id===0) return {...game,finished:true};
+    if (id===0){
+      if(!endless(game))return {...game,finished:true};
+      if(game.current===game.floors.at(-1).boss)return nextCycle(game);
+      return {...game,current:0,camp:true,active:[]};
+    }
     const from=floorOf(game,game.current),to=floorOf(game,id);
     // Назад можно выйти только после зачистки. Снова зайти за бесплатной заправкой нельзя.
     const replenish=to>from&&!game.cleared.includes(id);
-    const ammo=replenish?{...A.fresh(),reserve:game.ammo.reserve.slice()}:game.ammo;
+    const ammo=replenish?refuel(game):game.ammo;
     return {...game,current:id,camp:false,ammo,active:from===to||game.camp?game.active:[]};
   }
 
   // Межэтажный проход связан с ареной верхнего этажа. В сам зал ведёт отдельный выход из пещеры.
   function travel(game,id,health){
     if(!exits(game).includes(id))return game;
+    if(endless(game)&&id===0&&!game.camp){
+      const current=game.current===game.floors.at(-1).boss?game.current:0;
+      return {...game,current,camp:true,health,active:[]};
+    }
     const from=floorOf(game,game.current),to=floorOf(game,id);
     if(!game.camp&&id&&from!==to){
       return {...game,current:game.floors[Math.min(from,to)].boss,camp:true,health,active:[]};
@@ -1107,6 +1256,22 @@ const Dungeon = ((A) => {
   function valid(game,legacy=false) {
     try {
       const arenas=legacy?bosses.slice(0,3):bosses;
+      const natural=n=>Number.isSafeInteger(n)&&n>=0;
+      const counts=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(natural);
+      const loop=endless(game),carry=game.carry;
+      if(!natural(game.base)||game.base%bosses.length||!counts(game.boosts,upgrades.length)||
+        typeof game.reward!=="boolean"||!Array.isArray(game.defeated)||
+        new Set(game.defeated).size!==game.defeated.length||!game.defeated.every(id=>arenas.includes(id)))return false;
+      const spent=game.boosts.reduce((sum,n)=>sum+n,0);
+      if(loop){
+        if(legacy||game.finished||spent+Number(game.reward)!==game.base+game.defeated.length||
+           game.reward&&(game.camp||!game.defeated.includes(game.current)))return false;
+      }else if(game.base||spent||game.reward)return false;
+      if(game.base){
+        if(!arenas.includes(carry.boss)||carry.boss===game.floors[0].boss||!natural(carry.gold)||
+           !counts(carry.inventory,3)||!counts(carry.reserve,3)||!counts(carry.runes,4)||
+           !counts(carry.remaining,prices.length)||carry.remaining.some(n=>n>10))return false;
+      }else if(carry!==null)return false;
       if (game?.version !== (legacy?1:2) || typeof game.mode!=="string" || !Object.hasOwn(modes,game.mode) ||
           !Number.isSafeInteger(game.number) || game.number<1 ||
           ![0,1,2].includes(game.deaths) || game.floors.length !== arenas.length ||
@@ -1114,26 +1279,42 @@ const Dungeon = ((A) => {
           !Array.isArray(game.taken) || new Set(game.taken).size!==game.taken.length ||
           !Array.isArray(game.inventory) || game.inventory.length!==contents.length ||
           !Array.isArray(game.active) || new Set(game.active).size!==game.active.length ||
-          !game.active.every(i=>i===1 || i===2) || !A.valid(game.ammo,game.taken.length)) return false;
+          !game.active.every(i=>i===1 || i===2)) return false;
       const ids = all(game);
       if (ids.length!==arenas.length*8 || new Set(ids).size!==ids.length ||
           !ids.every(id=>library.includes(id)&&(!legacy||id<=36))) return false;
-      if (!game.floors.every((f,i)=>f.boss===bosses[i] && f.main.length===6 && f.side.length===2 &&
+      if(new Set(game.floors.map(f=>f.boss)).size!==arenas.length)return false;
+      if (!game.floors.every((f,i)=>(loop?arenas.includes(f.boss):f.boss===bosses[i]) && f.main.length===6 && f.side.length===2 &&
           f.side.every(r=>f.main.some(parent=>parent.id===r.from)))) return false;
       const present = [...ids,...arenas];
-      if(typeof game.camp!=="boolean"||game.camp&&(game.finished||!arenas.slice(0,-1).includes(game.current)||!game.cleared.includes(game.current))||
-        !Number.isFinite(game.health)||game.health<=0||game.health>100||
+      const campId=id=>id===0?!!carry:(loop?arenas:arenas.slice(0,-1)).includes(id)&&game.cleared.includes(id);
+      if(typeof game.camp!=="boolean"||game.camp&&(game.finished||!campId(game.current))||
+        !Number.isFinite(game.health)||game.health<=0||game.health>maxHealth(game)||
         !Number.isSafeInteger(game.gold)||game.gold<0||!Array.isArray(game.drops)||
-        !Array.isArray(game.purchases)||game.purchases.length!==prices.length||
-        !game.purchases.every(n=>Number.isSafeInteger(n)&&n>=0))return false;
+        !counts(game.purchases,3)||!game.sales||typeof game.sales!=="object"||Array.isArray(game.sales))return false;
+      // purchases — покупки в сохранениях до 0.13. Новые продажи учитываем по привалам.
+      const bought=[...game.purchases,0,0];
+      for(const [key,sold] of Object.entries(game.sales)){
+        const id=Number(key);
+        if(String(id)!==key||!campId(id)||!counts(sold,prices.length))return false;
+        const limits=shipment(game,id);
+        for(const [i,n] of sold.entries()){
+          if(n>limits[i])return false;
+          bought[i]+=n;
+        }
+      }
+      const extra=carry?.reserve.slice()??[0,0,0];
+      packs.forEach((size,i)=>extra[i]+=size*bought[i+contents.length]);
+      if(!A.valid(game.ammo,game.taken.length,game.boosts[2],extra))return false;
       const drops=new Set();
-      let total=0;
-      const stock=runes.map(()=>0);
+      let total=carry?.gold??0;
+      const stock=carry?.runes.slice()??runes.map(()=>0);
       for(const c of game.drops){
         const key=c.room+"/"+c.spawn;
+        const boss=c.spawn===0&&game.defeated.includes(c.room);
         if(drops.has(key)||!present.includes(c.room)||!Number.isSafeInteger(c.spawn)||c.spawn<0||
           !Number.isFinite(c.x)||!Number.isFinite(c.y)||typeof c.taken!=="boolean"||
-          !c.amount&&c.rune===null||coinRoll(game.seed,c.room,c.spawn)!==c.amount||
+          !c.amount&&c.rune===null||(boss?bossGold(game.seed,c.room):coinRoll(game.seed,c.room,c.spawn))!==c.amount||
           c.rune!==null&&runeRoll(game.seed,c.room,c.spawn)!==c.rune)return false;
         drops.add(key);
         if(c.taken){total+=c.amount;if(c.rune!==null)stock[c.rune]++}
@@ -1145,22 +1326,24 @@ const Dungeon = ((A) => {
         stock[rune]--;
       }
       if(!stock.every((count,i)=>game.runes[i]===count))return false;
-      if(game.checkpoint!==null&&(!arenas.slice(0,-1).includes(game.checkpoint)||!game.cleared.includes(game.checkpoint)))return false;
+      if(!game.defeated.every(id=>drops.has(id+"/0")))return false;
+      if(game.checkpoint!==null&&!campId(game.checkpoint))return false;
       if(!Number.isSafeInteger(game.revivals)||game.revivals<0||
-        game.gold+game.revivals*lifeCost+game.purchases.reduce((sum,n,i)=>sum+n*prices[i],0)!==total)return false;
+        game.gold+game.revivals*lifeCost+bought.reduce((sum,n,i)=>sum+n*prices[i],0)!==total)return false;
       const validLook = v => v && [4,4,3,3,3,3].every((limit,j)=>{
         const n = v[["stock","wall","item","rug","lamp","relic"][j]];
         return Number.isInteger(n) && n>=0 && n<limit;
       });
-      return present.includes(game.current) && present.every(id=>validLook(game.history[id])) &&
+      return (present.includes(game.current)||game.camp&&game.current===0) && present.every(id=>validLook(game.history[id])) &&
         Object.values(game.history).every(validLook) && Object.values(game.before).every(validLook) &&
         game.cleared.concat(game.taken).every(id=>present.includes(id)) &&
         game.inventory.every((count,i)=>Number.isInteger(count) && count>=0 &&
-          count+Number(game.active.includes(i))<=game.purchases[i]+game.taken.filter(id=>game.history[id].item===i).length);
+          count+Number(game.active.includes(i))<=bought[i]+(carry?.inventory[i]??0)+game.taken.filter(id=>game.history[id].item===i).length);
     } catch { return false; }
   }
   return {start,die,clear,enter,travel,exits,take,loot,hasSupplies,canUse,use,restore,valid,template,rooms,all,floorOf,supplies,ornaments,contents,healing,modes,depths,bosses,library,
-    prices,drop,piles,collect,buy,rest,runes,enchant,lifeCost,checkpoint,restoreLives};
+    prices,wares,packs,remaining,drop,piles,collect,buy,rest,runes,enchant,lifeCost,checkpoint,restoreLives,
+    level,theme,endless,maxHealth,rules,upgrades,upgrade};
 })(typeof module!=="undefined"&&module.exports?require("./ammo"):Ammo);
 if (typeof module !== "undefined" && module.exports) module.exports = Dungeon;
 
@@ -1368,6 +1551,48 @@ const Room = ((catalogue,retinue) => {
     return {width,height,cx,cy,blocked,fits,grid,start,supply,relic,lamps,hangings,storage,mobs};
   }
 
+  // На больших глубинах выпускаем подкрепления партиями. Номера обычных врагов
+  // зарезервированы заранее, поэтому призывы босса не могут забрать их добычу.
+  function populate(scene,game){
+    const {room,template}=scene;
+    scene.waiting=scene.nextSpawn=0;
+    if(game.camp||game.cleared.includes(game.current))return;
+    const boss=template.boss;
+    const count=catalogue.endless(game)?(boss?6:7)+catalogue.level(game)-1:room.mobs.length;
+    scene.population=scene.nextSpawn=count;
+    scene.waiting=count-Number(boss&&game.defeated.includes(game.current));
+    wave(scene);
+  }
+  function wave(scene){
+    if(!scene.waiting||scene.enemies.length)return false;
+    const {room,player:p,enemies,rules}=scene;
+    const first=scene.template.boss?1:0;
+    const limit=Math.min(scene.waiting,10);
+    for(let i=0;i<limit;i++){
+      const spawn=scene.population-scene.waiting;
+      const m=room.mobs[spawn]??room.mobs[first+(spawn-first)%(room.mobs.length-first)];
+      // Общая база на роль сохраняет рост HP при случайной смене локации.
+      const base=m.boss?35:m.role==="mage"?3.5:m.role==="archer"?4:4.5;
+      const hp=rules.hpScale?base*rules.hpScale:m.hp;
+      let {x,y}=m;
+      if(spawn>=room.mobs.length||rules.hpScale&&!m.boss&&Math.hypot(x-p.x,y-p.y)<3){
+        // Ищем позицию в стороне от игрока и колонн.
+        for(let j=0;j<64;j++){
+          const a=spawn*2.4+j*1.73,r=5.5+(j%4);
+          const u=room.cx+Math.cos(a)*r,v=room.cy+Math.sin(a)*r;
+          if(!room.fits(u,v,.46)||Math.hypot(u-p.x,v-p.y)<4||
+             enemies.some(e=>Math.hypot(u-e.x,v-e.y)<1.6))continue;
+          x=u;y=v;break;
+        }
+      }
+      enemies.push({...m,x,y,spawn,hp,max:hp,wind:0,cast:scene.floor+Math.floor(spawn/4),
+        cool:m.role==="mage"||m.role==="archer"?i*.24:0,hit:0,stride:0,walking:0,
+        rise:spawn>=room.mobs.length?.65:0});
+      scene.waiting--;
+    }
+    return true;
+  }
+
   // Поле расстояний позволяет рыцарям обходить колонны и углы.
   function field(room,player) {
     const {width:w,grid}=room;
@@ -1420,7 +1645,7 @@ const Room = ((catalogue,retinue) => {
       push(b,gap*(1-share));
     }
   }
-  return {build,field,visible,chase,separate};
+  return {build,populate,wave,field,visible,chase,separate};
 })(typeof module!=="undefined"&&module.exports ? require("./dungeon.js") : Dungeon,
    typeof module!=="undefined"&&module.exports ? require("./retinue.js") : Retinue);
 if(typeof module!=="undefined"&&module.exports)module.exports=Room;
@@ -1457,7 +1682,9 @@ const Camp=(()=>{
     const lamps=[[0,.89,0],[.24,.44,.2],[-2.08,1.97,-2.36],[-4.92,1.59,-1.33],
       [5.12,1.37,.17],[0,2.1,-7.3],[0,2.2,7.3],[2.7,1.96,-4.4]].map(([x,h,y])=>({x,h,y}));
     const room={cx:0,cy:0,mobs:[],start:{x:0,y:game.checkpoint===game.current?2.06:5.9},fits,lamps,
-      doors:[door(-1,game.floors[floor+1].main[0].id),door(1,game.current)]};
+      doors:[{...door(-1,game.floors[floor+1]?.main[0].id??0),nextCycle:!game.floors[floor+1]}]};
+    if(floor>=0)room.doors.push(door(1,game.current));
+    else room.bridge=true;
     return {floor,nodes:new Map([[game.current,{room}]])};
   }
   function lantern(m,x,h,z){
@@ -1663,6 +1890,7 @@ const Camp=(()=>{
     let seed=scene.floor+41;
     const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
     grotto(m,rand);
+    if(scene.room.bridge)m.box(0x413737,0,1.8,7.36,3.8,4,.46,11);
     m.group(shop.x,0,shop.y,shop.yaw,1,()=>booth(m));
     m.group(bed.x,0,bed.y,bed.yaw,1,()=>bedding(m,rand));
     m.group(altar.x,0,altar.y,-.35,1,()=>{
@@ -1735,7 +1963,7 @@ const Passages = ((D,R,Camp) => {
     const main=[...f.main,{id:f.boss,x:4,y:1}];
     const nodes=new Map();
     function node(cell,turn){
-      const room=R.build(cell.id,floor);
+      const room=R.build(cell.id,D.theme(game,floor));
       room.doors=[];
       const item={id:cell.id,cell,turn,room};
       nodes.set(cell.id,item);
@@ -1779,12 +2007,13 @@ const Passages = ((D,R,Camp) => {
       if(i)join(nodes.get(main[i-1].id),n,"main");
       // Западная стена стартового зала всегда свободна, даже при двух выходах по вертикали.
       else if(floor)door(n,3,game.floors[floor-1].boss,"up").camp=true;
+      else if(game.base)door(n,3,0,"up").camp=true;
     }
     for(const cell of f.side){
       const parent=nodes.get(cell.from);
       join(parent,node(cell,direction(parent.cell,cell)),"side");
     }
-    door(nodes.get(f.boss),1,game.floors[floor+1]?.main[0].id??0,"down").camp=!!game.floors[floor+1];
+    door(nodes.get(f.boss),1,game.floors[floor+1]?.main[0].id??0,"down").camp=D.endless(game)||!!game.floors[floor+1];
     return {nodes,floor};
   }
 
@@ -1822,6 +2051,7 @@ const Passages = ((D,R,Camp) => {
   }
   function label(d,names=false){
     if(d.camp)return "К привалу";
+    if(d.nextCycle)return "Спуск на следующий этаж";
     if(!d.to)return "Выход из подземелья";
     if(d.arena)return "Назад на арену";
     if(d.kind==="down")return "Спуск на следующий этаж";
@@ -1883,7 +2113,7 @@ const Movement = ((P) => {
     const angle=sliding?p.slideAngle:heading;
     const speed=sliding ? 3+(p.slideSpeed-3)*p.slide/SLIDE : running?RUN:magnitude?WALK*(1-.38*p.aim):0;
     p.frost=Math.max(0,p.frost-dt);
-    const distance=speed*dt*(p.frost>0?.6:1);
+    const distance=speed*dt*(input.speed??1)*(p.frost>0?.6:1);
     const steps=Math.max(1,Math.ceil(distance/.12));
     const dx=Math.sin(angle)*distance/steps,dy=-Math.cos(angle)*distance/steps;
     const fromX=p.x,fromY=p.y;
@@ -1934,7 +2164,7 @@ const Combat=((R,M)=>{
     m.hp-=base*(scene.rules?.player??1);
     m.hit=.13;
     if(rune===0)m.burn=2;
-    if(rune===1)m.chill=2;
+    if(rune===1)m.chill=2*(scene.rules?.magic??1);
     if(rune===2)m.venom=4;
   }
   function removeDead(enemies,defeated){
@@ -1995,7 +2225,7 @@ const Combat=((R,M)=>{
       if(m.chill>0)m.chill=Math.max(0,m.chill-dt);
       if(!m.burn&&!m.venom)continue;
       const loss=.6*Math.min(m.burn||0,dt)+.35*Math.min(m.venom||0,dt);
-      if(!m.shield)m.hp-=loss*scene.rules.player;
+      if(!m.shield)m.hp-=loss*scene.rules.player*(scene.rules.magic??1);
       m.burn=Math.max(0,(m.burn||0)-dt);
       m.venom=Math.max(0,(m.venom||0)-dt);
     }
@@ -2019,7 +2249,7 @@ const Combat=((R,M)=>{
         if(d<-.45||d>step+.45||Math.abs(x*b.vy-y*b.vx)>(m.boss?1.77:1.26)||
            h<0||h>(m.boss?4.1:2.17)||!R.visible(scene.room,b,m))continue;
         b.hits.add(m);
-        damage(scene,m,2.25);hits++;
+        damage(scene,m,2.25*(scene.rules.magic??1));hits++;
       }
       b.x=end.x;b.y=end.y;b.h+=step*b.slope;b.range-=step;
       if(b.range<=0||b.h<0||b.h>12)scene.blades.splice(i,1);
@@ -2248,16 +2478,17 @@ const Guardians=((D,C,R)=>{
   }
   const ritual={strikes:3,pause:.26,minions:10,rest:4.5,flight:4.2};
   function summon(scene,boss){
-    // В центре двора свободны два кольца. Пропускаем места под ногами игрока и свиты.
+    // В центре двора есть запасное кольцо. Пропускаем места под ногами игрока и свиты.
     let count=0;
-    for(const radius of [5.4,3.2]){
+    for(const radius of [5.4,3.2,7.6]){
       for(let i=0;i<ritual.minions&&count<ritual.minions;i++){
         const a=tau*(i+(radius<4 ? .5 : 0))/ritual.minions;
         const x=boss.x+radius*Math.cos(a),y=boss.y+radius*Math.sin(a);
         const distance=m=>Math.hypot(m.x-x,m.y-y);
         if(!scene.room.fits(x,y,.5)||distance(scene.player)<2.5||scene.enemies.some(m=>distance(m)<1.25))continue;
         scene.nextSpawn??=scene.room.mobs?.length??4;
-        scene.enemies.push({x,y,role:"guard",style:15,spawn:scene.nextSpawn++,minion:true,boss:false,hp:1.5,max:1.5,
+        const hp=1.5*(scene.rules?.hpScale??1);
+        scene.enemies.push({x,y,role:"guard",style:15,spawn:scene.nextSpawn++,minion:true,boss:false,hp,max:hp,
           speed:1.45+.12*(count%3),cool:.8,wind:0,hit:0,stride:0,walking:0,rise:.5+.06*(count%4)});
         count++;
       }
@@ -4812,12 +5043,12 @@ function makeRenderer(canvas) {
     if(!mobile){
       c.fillStyle="#090612a8";c.fillRect(24,H-79,307,54);
       c.fillStyle="#702239";c.fillRect(102,H-58,212,12);
-      c.fillStyle="#ff5c51";c.fillRect(102,H-58,212*p.hp/100,12);
-      label(String(p.hp),39,H-42,27,"#fff4dd");
+      c.fillStyle="#ff5c51";c.fillRect(102,H-58,212*p.hp/scene.maxHp,12);
+      label(String(Math.ceil(p.hp)),39,H-42,27,"#fff4dd");
     }
     const offset=mobile?Math.round((W<=H?Math.min(canvas.clientHeight*.41,100+Math.min(61,canvas.clientWidth*.12)*3.1):62)*W/canvas.clientWidth):0;
     const boss=enemies.find(m=>m.boss);
-    if(!scene.camp&&!(mobile&&boss))label(!enemies.length?"ЗАЛ ЗАЧИЩЕН":"ВРАГОВ   "+enemies.length,mobile?21:30,mobile?88:46,22,"#ffe4b2");
+    if(!scene.camp&&!(mobile&&boss))label(!enemies.length?"ЗАЛ ЗАЧИЩЕН":"ВРАГОВ   "+(enemies.length+scene.waiting),mobile?21:30,mobile?88:46,22,"#ffe4b2");
     if(scene.goldTime>0)label(scene.goldGain,mobile?W/2:32,mobile?158:H-94-27*scene.active.length,20,"#ffcf6a",mobile?"center":"left");
     if(boss){
       const dy=mobile&&W<1000?68:0;
@@ -4896,11 +5127,11 @@ function makeRenderer(canvas) {
       const count=sword?(scene.swing>0?"ВЗМАХ":"ГОТОВ"):Ammo.display(ammo,slot)+(saw?"  ×"+stock:"  /  "+stock);
       label(count,W-40,H-45,22,sword||left?"#ffdb98":"#ff8273","right");
       if(rune)label(rune.label.toUpperCase(),W-34,H-126,18,"#"+rune.color.toString(16).padStart(6,"0"),"right");
-      if(loading)label("ЗАРЯДКА   "+left+" / 7",W-34,H-94,20,"#ffdd9a","right");
+      if(loading)label("ЗАРЯДКА   "+left+" / "+Ammo.limit(ammo,slot),W-34,H-94,20,"#ffdd9a","right");
       else if(!sword&&!left&&scene.gear.lift===1)label(stock?(saw?"R  ·  ЗАПРАВИТЬ":"R  ·  ЗАРЯДИТЬ"):
         (saw?"НУЖНА КАНИСТРА":"НЕТ ПАТРОНОВ"),W-34,H-94,20,"#ffbc89","right");
-      c.fillStyle=left<=Ammo.capacity[slot]*.2?"#ff6a50":"#e4b575";
-      c.fillRect(W-355,H-28,331*(scene.gear.lift<1?scene.gear.lift:sword?1-scene.swing/current.interval:left/Ammo.capacity[slot]),3);
+      c.fillStyle=!sword&&left<=Ammo.limit(ammo,slot)*.2?"#ff6a50":"#e4b575";
+      c.fillRect(W-355,H-28,331*(scene.gear.lift<1?scene.gear.lift:sword?1-scene.swing/current.interval:left/Ammo.limit(scene.ammo,slot)),3);
     }else if(scene.assisted){
       c.strokeStyle="#ffbc5e";c.lineWidth=2;
       c.beginPath();c.arc(W/2,H/2,18,0,Math.PI*2);c.stroke();
@@ -4931,7 +5162,7 @@ function openMap(game){
   const name=id=>window.SiteUI?.names?D.template(id).name:"Зал № "+id;
   const controls=$("levels"), chart=$("chart");
   controls.replaceChildren();
-  const floor=D.floorOf(game,game.current);
+  const floor=D.level(game)-1;
   $("mapHead").textContent=game.camp?"Привал между этажами "+(floor+1)+" и "+(floor+2):"Карта · Забег "+game.number;
   function button(parent,title,action){
     const b=document.createElement("button");
@@ -4951,7 +5182,7 @@ function openMap(game){
   }
   function show(level){
     const f=game.floors[level];
-    $("domain").textContent="Этаж "+(level+1)+" · Зачищено "+[...D.rooms(f),f.boss].filter(id=>game.cleared.includes(id)).length+" из 9";
+    $("domain").textContent="Этаж "+D.level(game,level)+" · Зачищено "+[...D.rooms(f),f.boss].filter(id=>game.cleared.includes(id)).length+" из 9";
     for(const [i,b] of [...controls.children].entries())b.setAttribute("aria-pressed",String(i===level));
     chart.replaceChildren();
     const ns="http://www.w3.org/2000/svg";
@@ -4981,8 +5212,8 @@ function openMap(game){
     inspect(level===D.floorOf(game,game.current)?game.current:f.main[0].id);
   }
   game.floors.forEach((f,i)=>{
-    const b=button(controls,String(i+1),()=>show(i));
-    b.title="Этаж "+(i+1);
+    const b=button(controls,String(D.level(game,i)),()=>show(i));
+    b.title="Этаж "+D.level(game,i);
     if(f.boss===game.checkpoint){
       b.title+=" · Костёр возрождения";
       b.dataset.fire="true";
@@ -4990,7 +5221,7 @@ function openMap(game){
     b.setAttribute("aria-label",b.title);
   });
   $("atlas").showModal();
-  show(D.floorOf(game,game.current));
+  show(Math.max(0,D.floorOf(game,game.current)));
 }
 
 </script>
@@ -5033,10 +5264,19 @@ const Inventory=(()=>{
       line.append(glyph(i),r.name+" ×"+game.runes[i]+(weapons.length?" · "+weapons.join(", "):""));
       line.title=r.description;pouch.append(line);
     });
+    game.boosts.forEach((rank,i)=>{
+      if(!rank)return;
+      const line=document.createElement("span");
+      line.className="passive";
+      line.textContent=Dungeon.upgrades[i][0]+" +"+rank;
+      line.title=Dungeon.upgrades[i][1];
+      pouch.append(line);
+    });
     pouch.hidden=!pouch.childElementCount;
     const previous=buttons.indexOf(document.activeElement);
+    dialog.querySelector("meter").max=Dungeon.maxHealth(game);
     dialog.querySelector("meter").value=hp;
-    dialog.querySelector(".health-value").textContent=hp+" / 100";
+    dialog.querySelector(".health-value").textContent=Math.ceil(hp)+" / "+Dungeon.maxHealth(game);
     rows.forEach((row,i)=>{
       const count=game.inventory[i],active=game.active.includes(i);
       row.querySelector(".qty").textContent="×"+count;
@@ -5051,13 +5291,13 @@ const Inventory=(()=>{
       const {ammo}=game,can=Ammo.amount(ammo,i),n=ammo.reserve[i],saw=i===2;
       const name=Combat.weapons[i].name;
       row.querySelector("strong").textContent=name;
-      row.querySelector(".qty").textContent=Ammo.display(ammo,i)+(saw?"":" / "+Ammo.capacity[i]);
+      row.querySelector(".qty").textContent=Ammo.display(ammo,i)+(saw?"":" / "+Ammo.limit(ammo,i));
       row.querySelector("p").textContent=saw?"Канистры ×"+n+"  ·  по 20 с":"В запасе "+n+" патр.";
       const b=buttons[rows.length+i];
       b.disabled=!can;
       if(i===1)b.title="Взять дробовик и заряжать по одному патрону. Огонь прервёт зарядку.";
       b.textContent=can?(saw?"Заправить":"Зарядить") :
-        ammo.loaded[i]===Ammo.capacity[i]?(saw?"Бак полон":"Заряжено"):
+        ammo.loaded[i]===Ammo.limit(ammo,i)?(saw?"Бак полон":"Заряжено"):
         !n?"Нет в запасе":"Есть бензин";
       b.setAttribute("aria-label",b.textContent+" — "+name);
     });
@@ -5084,8 +5324,10 @@ const Inventory=(()=>{
   });
   // В лавке те же значки и свойства, что и у предметов в инвентаре.
   const shop=document.getElementById("shop"),wares=document.getElementById("wares");
-  const offers=rows.map((row,i)=>{
+  const offers=[...rows,...stock.slice(0,2)].map((row,i)=>{
     const offer=row.cloneNode(true);
+    offer.querySelector("strong").textContent=Dungeon.wares[i];
+    if(i>=rows.length)offer.querySelector("p").textContent="В запас +"+Dungeon.packs[i-rows.length]+" патр.";
     for(const node of offer.querySelectorAll("[id]"))node.id="sale-"+node.id;
     for(const node of offer.querySelectorAll("[fill],[stroke]"))for(const name of ["fill","stroke"]){
       const value=node.getAttribute(name);
@@ -5100,23 +5342,25 @@ const Inventory=(()=>{
     function update(message){
       document.getElementById("shopGold").textContent=game.gold+" зол.";
       document.getElementById("shopInfo").textContent=message;
+      const left=Dungeon.remaining(game);
       offers.forEach((row,i)=>{
-        row.querySelector(".qty").textContent="×"+game.inventory[i];
+        row.querySelector(".qty").textContent=left[i]?"В лавке ×"+left[i]:"Распродано";
+        row.classList.toggle("empty",!left[i]);
         const button=row.querySelector("button");
-        button.disabled=game.gold<Dungeon.prices[i];
-        button.ariaLabel="Купить — "+Dungeon.contents[i]+", цена "+Dungeon.prices[i]+" зол.";
+        button.disabled=!left[i]||game.gold<Dungeon.prices[i];
+        button.ariaLabel="Купить — "+Dungeon.wares[i]+", цена "+Dungeon.prices[i]+" зол.";
         button.onclick=()=>{
           const next=buy(i);
           if(game===next)return;
           game=next;
-          update(Dungeon.contents[i]+(window.SiteUI?.touch?" — в инвентаре.":" — в инвентаре. Открой его клавишей Tab."));
+          update(Dungeon.wares[i]+(window.SiteUI?.touch?" — в инвентаре.":" — в инвентаре. Открой его клавишей Tab."));
         };
       });
     }
     shop.querySelector(".bag-close").onclick=leave;
     shop.oncancel=e=>{e.preventDefault();leave()};
-    update(game.gold<Dungeon.prices[0]?"Не хватает золота. Собирай монеты с поверженных врагов.":window.SiteUI?.touch?"Покупки попадают в инвентарь.":"Покупки попадают в инвентарь. Используй их через Tab.");
-    shop.showModal();
+    update(game.gold<Math.min(...Dungeon.prices)?"Не хватает золота. Собирай монеты с поверженных врагов.":"Новые товары появятся на следующем привале.");
+    shop.showModal();shop.scrollTop=0;
   }
   function altar(game,slot,change,leave){
     const panel=document.getElementById("altar"),choice=document.getElementById("weaponChoice");
@@ -5184,6 +5428,22 @@ const Locale=(()=>{
     ["Три жизни","Three Lives"],
     ["Главное меню","Main menu"],
     ["Выбери сложность","Choose difficulty"],
+    ["Бесконечный","Endless"],
+    ["Случайные этажи · Улучшения за боссов","Random floors · Boss upgrades"],
+    ["Выбери улучшение","Choose an upgrade"],
+    ["На арене","On the arena floor ·"],
+    ["Подкрепление","Reinforcements"],
+    ["Третья гибель. Пройдено этажей","Three deaths. Floors cleared"],
+    ["Железная кожа","Iron skin"],["−10% входящего урона","−10% damage taken"],
+    ["Вампиризм","Vampirism"],["+2 HP за убийство","+2 HP per kill"],
+    ["Объём магазинов","Magazine capacity"],["+10 пулемёт · +1 дробовик","+10 machine gun · +1 shotgun"],
+    ["Дополнительное здоровье","Extra health"],["+25 HP сейчас и к максимуму","+25 current and max HP"],
+    ["Скорость передвижения","Movement speed"],["+8% к скорости","+8% movement speed"],
+    ["Огневая мощь","Firepower"],["+20% к урону оружия","+20% weapon damage"],
+    ["Усиление зачарований","Enchantment power"],["+30% к эффектам рун","+30% rune effects"],
+    ["Патроны для пулемёта","Machine gun rounds"],["Патроны для дробовика","Shotgun shells"],
+    ["В запас +","Add to reserve +"],["В лавке","In stock"],["Распродано","Sold out"],
+    ["Новые товары появятся на следующем привале.","The merchant restocks at the next camp."],
     ["Играть","Play"],
     ["Продолжить","Continue"],
     ["Настройки","Settings"],
@@ -5566,7 +5826,7 @@ const Saves=((Dungeon)=>{
       const record=read(raw);
       title.textContent=record?.name||fallback;
       if(record?.game){
-        const g=record.game,floor=Dungeon.floorOf(g,g.current)+1;
+        const g=record.game,floor=Dungeon.level(g);
         sub.textContent="Этаж "+floor+" → "+(floor+1)+" · "+Dungeon.modes[g.mode].name+" · "+
           new Date(record.time).toLocaleString(english?"en-GB":"ru-RU",{dateStyle:"short",timeStyle:"short"});
       }else{
@@ -5699,12 +5959,14 @@ window.SiteUI=(()=>{
   function lesson(mode,done,force=false){
     if(!force&&!prefs.tutorial){done();return}
     const pages=steps(),dlg=$("lesson");
+    if(mode==="endless")pages.push(en()?["Endless","Explore all ten locations in a new order every cycle. Each floor brings more enemies with more health. Choose one lasting upgrade per boss. Buy ammo at camp."]:
+      ["Бесконечный режим","Все десять локаций идут в случайном порядке. С каждым этажом врагов больше, а их здоровье растёт. За победу над боссом выбери одно улучшение до конца забега. Патроны можно купить на привале."]);
     let step=0;
     function paint(){
       const [title,body]=pages[step];
       $("lessonTitle").textContent=title;$("lessonText").textContent=body;
       $("lessonStep").textContent=Dungeon.modes[mode].name+"   ·   "+(step+1)+" / "+pages.length;
-      $("lessonIcon").firstElementChild.setAttribute("d",icons[step]);
+      $("lessonIcon").firstElementChild.setAttribute("d",icons[step]??"M24 24C10 1 1 14 2 24S12 47 24 24S45 14 46 24S36 47 24 24Z");
       $("progress").style.setProperty("--done",(step+1)*100/pages.length+"%");
       $("prevLesson").disabled=!step;
       $("nextLesson").textContent=step===pages.length-1?"В бой":"Далее";
@@ -5722,12 +5984,14 @@ window.SiteUI=(()=>{
     const pages=steps();
     if(!touch)pages.splice(0,5);
     pages.push(...(en()?[
-      ["Supplies","Search for crystals near walls. Fire to interrupt a shotgun reload. A can lasts 20 seconds. Each new floor replenishes magazines and fuel on your first visit."],
+      ["Endless","Each cycle shuffles all ten locations without an immediate repeat. Enemies grow in number and health. Pick one upgrade per boss. Upgrades stack until the run ends."],
+      ["Supplies","Search for crystals near walls. Fire to interrupt a shotgun reload. A can lasts 20 seconds. You keep your loaded rounds between floors. The merchant sells ammo and has limited stock at each camp."],
       ["At camp",touch?"Tap the action button near a station. Tap the purse in your bag to count your coins.":"Press E near a station. Hover over the purse in your inventory to count your coins."],
       ["Runes","Mages sometimes drop runes. You can remove a rune at the altar for free. Only the sword can unleash a blade of light."],
       ["Saving","The run saves automatically on this device. Save at a campfire to keep a separate copy. Choose Load from the main menu to return to it."]
     ]:[
-      ["Припасы","Ищи кристаллы у стен. Дробовик заряжается по одному патрону. Огонь прервёт зарядку. Канистры хватает на 20 секунд. При первом спуске на новый этаж магазины и бак пополняются."],
+      ["Бесконечный режим","Все десять локаций идут в случайном порядке без повторов подряд. На каждом этаже врагов больше, а их здоровье растёт. За каждого босса выбери одно улучшение. Эффекты складываются до конца забега."],
+      ["Припасы","Ищи кристаллы у стен. Дробовик заряжается по одному патрону. Огонь прервёт зарядку. Канистры хватает на 20 секунд. При спуске патроны остаются в магазинах. Их можно докупить у торговца. Запас товаров ограничен на каждом привале."],
       ["В пещере",touch?"Нажми кнопку действия рядом с нужным местом. Чтобы узнать запас золота, коснись мешочка в сумке.":"Нажми E у нужного места. Чтобы узнать запас золота, наведи курсор на мешочек в инвентаре."],
       ["Руны","Руны иногда выпадают с магов. На алтаре можно бесплатно снять руну. Световой клинок доступен только для меча."],
       ["Сохранение","Забег автоматически сохраняется на устройстве. У костра можно записать его в отдельный слот. Чтобы вернуться к нему, выбери «Загрузить» в главном меню."]
@@ -5802,11 +6066,11 @@ window.SiteUI=(()=>{
   let previousState="";
   function status(scene){
     const {gear,ammo,player,camp}=scene;
-    const state=[prefs.language,player.hp,camp,gear.wanted,!!gear.shell,...ammo.loaded.map(Math.ceil),...ammo.reserve,...scene.enchant].join("|");
+    const state=[prefs.language,player.hp,scene.maxHp,camp,gear.wanted,!!gear.shell,...ammo.loaded.map(Math.ceil),...ammo.reserve,...scene.enchant].join("|");
     if(previousState===state)return;
     previousState=state;
-    $("vitals").style.setProperty("--hp",player.hp+"%");
-    $("hpValue").textContent=player.hp+" HP";
+    $("vitals").style.setProperty("--hp",player.hp*100/scene.maxHp+"%");
+    $("hpValue").textContent=Math.ceil(player.hp)+" HP";
     $("touchpad").classList.toggle("camp",camp);
     $("zoom").hidden=gear.wanted>=2;
     $("charge").hidden=gear.wanted===3;
@@ -5828,7 +6092,9 @@ window.SiteUI=(()=>{
     for(const [key,rule] of Object.entries(Dungeon.modes)){
       const b=document.createElement("button");
       b.type="button";b.dataset.mode=key;b.textContent=rule.name;
-      for(const text of ["Предметы "+rule.chance+"%","Твой урон ×"+format(rule.player),"Урон врагов ×"+format(rule.enemy)]){
+      const lines=key==="endless"?["Случайные этажи · Улучшения за боссов"]:
+        ["Предметы "+rule.chance+"%","Твой урон ×"+format(rule.player),"Урон врагов ×"+format(rule.enemy)];
+      for(const text of lines){
         const line=document.createElement("span");
         line.textContent=text;b.append(line);
       }
@@ -5958,20 +6224,29 @@ window.SiteUI=(()=>{
   const lockHint=$("lockHint");
   let mouseRequest=null,dragLook=false;
   let jumpQueued=false;
-  try {
-    game=D.restore(JSON.parse(localStorage.getItem(key)));
-  } catch { /* Закрытый режим может запрещать локальное хранилище. */ }
+  const runs=new Map();
+  function readRun(slot){
+    if(runs.has(slot))return runs.get(slot);
+    try{return D.restore(JSON.parse(localStorage.getItem(slot)))}catch{return null}
+  }
+  const endlessKey=key+".endless";
+  try{
+    const lastMode=localStorage.getItem(key+".mode");
+    game=readRun(lastMode==="endless"?endlessKey:key)??readRun(key)??readRun(endlessKey);
+  }catch{}
   const savedRun=Boolean(game);
   game ||= D.start();
   function save() {
     fuelChanged=false;
-    try{localStorage.setItem(key,JSON.stringify(game));return true}
+    const slot=D.endless(game)?endlessKey:key;
+    runs.set(slot,game);
+    try{localStorage.setItem(slot,JSON.stringify(game));localStorage.setItem(key+".mode",game.mode);return true}
     catch{$("storage").textContent="Автосохранение недоступно. Прогресс хранится до закрытия страницы.";return false}
   }
   function floorLabel(){
-    const n=D.floorOf(game,game.current);
+    const n=D.level(game)-1;
     if(site?.touch)return game.camp?"Привал":"Этаж "+(n+1);
-    return game.camp?"Привал "+(n+1)+" → "+(n+2):"Этаж "+(n+1)+" / "+game.floors.length;
+    return game.camp?"Привал "+(n+1)+" → "+(n+2):"Этаж "+(n+1)+" / "+(D.endless(game)?"∞":game.floors.length);
   }
   function hud(){
     const look=game.history[game.current];
@@ -5980,14 +6255,15 @@ window.SiteUI=(()=>{
     $("lives").textContent="♥".repeat(3-game.deaths)+"♡".repeat(game.deaths);
     $("lives").setAttribute("aria-label","Жизней осталось "+(3-game.deaths));
     $("title").textContent=site?.names?scene.template.name:site?.touch?"":scene.rules.name;
-    const stock=D.hasSupplies(game)?[D.supplies[look.stock],D.contents[look.item]]:
+    const stock=!game.camp&&D.hasSupplies(game)?[D.supplies[look.stock],D.contents[look.item]]:
       [game.taken.includes(game.current)?"Припасы собраны":"Припасов нет"];
     $("look").textContent=game.camp?"У костра, прилавка, алтаря или лежанки нажмите E":[D.ornaments[look.wall],...stock].join("  ·  ");
     $("begin").textContent=playing?"Пауза":"Начать игру";
     $("begin").ariaLabel=$("begin").textContent;
     if(site?.touch)site.status(scene);
     $("bagCount").textContent=[...game.inventory,...game.ammo.reserve].reduce((sum,n)=>sum+n,0);
-    $("bagKey").disabled=game.finished||$("overlay").classList.contains("death")&&!$("overlay").hidden;
+    $("mapKey").disabled=game.reward;
+    $("bagKey").disabled=game.reward||game.finished||$("overlay").classList.contains("death")&&!$("overlay").hidden;
     $("lose").disabled=game.finished||game.cleared.includes(game.current);
     $("begin").hidden=!$("overlay").hidden;
   }
@@ -6009,6 +6285,7 @@ window.SiteUI=(()=>{
   }
   function modal(title,caption,actions){
     stop();
+    $("overlay").classList.toggle("reward",game.reward);
     $("overlay").classList.toggle("death",title==="ПОТРАЧЕНО");
     $("overlay").dataset.paused=String(title==="Пауза");
     $("heading").textContent=title;
@@ -6020,13 +6297,34 @@ window.SiteUI=(()=>{
       }
       actions.push(["В меню",site.home]);
     }
-    for(const [text,handler] of actions){
+    for(const [text,handler,detail,rank] of actions){
       const b=document.createElement("button");
       b.textContent=text;b.type="button";b.onclick=handler;
+      if(detail){
+        const info=document.createElement("small"),badge=document.createElement("b");
+        info.textContent=detail;badge.textContent="+"+(rank+1);
+        b.append(badge,info);
+      }
       $("actions").appendChild(b);
     }
     $("overlay").hidden=false;
     hud();
+  }
+  function chooseUpgrade(){
+    const pile=game.drops.find(c=>c.room===game.current&&c.spawn===0);
+    const caption="Этаж "+D.level(game)+"  ·  Страж повержен  ·  На арене "+pile.amount+" зол.";
+    const choices=D.upgrades.map(([name,detail],i)=>[name,()=>{
+      if(!game.reward)return;
+      game=D.upgrade(game,i);
+      scene.player.hp=game.health;
+      scene.maxHp=D.maxHealth(game);
+      scene.ammo=game.ammo;
+      scene.rules=D.rules(game);
+      surroundings();save();hud();
+      announce(name+"  ·  +"+game.boosts[i],2);
+      start();
+    },detail,game.boosts[i]]);
+    modal("Выбери улучшение",caption,choices);
   }
   // Пока браузер не подтвердил захват, курсор остаётся видимым.
   // Отказ старого запроса после открытия карты не меняет состояние новой игры.
@@ -6055,6 +6353,7 @@ window.SiteUI=(()=>{
   lockHint.onclick=()=>captureMouse(true);
   function start(){
     if(playing||game.finished||bag.open||atlas.open||shop.open||altar.open||firepit.open)return;
+    if(game.reward){chooseUpgrade();return}
     Sound.init();
     Sound.score(scene);
     cancelAnimationFrame(raf);
@@ -6080,7 +6379,7 @@ window.SiteUI=(()=>{
       const open=new Set([game.current]);
       if(game.cleared.includes(node.id))for(const d of node.room.doors)open.add(d.to);
       scene.nearby.push({door,room:node.room,open,template:D.template(node.id),
-        floor:plan.floor,look:game.history[node.id],taken:!D.hasSupplies(game,node.id),preview:true});
+        floor:scene.floor,look:game.history[node.id],taken:!D.hasSupplies(game,node.id),preview:true});
     }
   }
   function announce(message,seconds=1.8){
@@ -6088,15 +6387,14 @@ window.SiteUI=(()=>{
   }
   function roomAt(pose){
     const template=D.template(game.current),room=plan.nodes.get(game.current).room,look=game.history[game.current];
-    const enemies=game.cleared.includes(game.current)?[]:room.mobs.map((m,i)=>({
-      ...m,spawn:i,max:m.hp,wind:0,cast:plan.floor+Math.floor(i/4),cool:Ranged.isShooter(m)?i*.24:0,hit:0,stride:0,walking:0
-    }));
+    const enemies=[];
     const player=pose||{...room.start,...Movement.initial(),hp:game.health,a:0,pitch:game.camp?(game.checkpoint===game.current?-.27:-.115):0};
     action.hidden=true;
     scene={room,look,template:game.camp?{name:"Пещера у костра"}:template,enemies,taken:game.camp||!D.hasSupplies(game),active:game.active,
       camp:game.camp,lit:game.checkpoint===game.current,drops:D.piles(game),nextSpawn:enemies.length,enchant:game.enchant,blades:[],swing:0,
       gear,slot:gear.slot,cooldown:timers[gear.slot],throttle:0,chain:0,ammo:game.ammo,
-      rules:D.modes[game.mode],impacts:[],hazards:[],player,damage:0,hit:0,flash:0,time:0,notice:"",floor:plan.floor};
+      rules:D.rules(game),maxHp:D.maxHealth(game),impacts:[],hazards:[],player,damage:0,hit:0,flash:0,time:0,notice:"",floor:D.theme(game,plan.floor)};
+    Room.populate(scene,game);
     if(playing)Sound.score(scene);
     surroundings();
     save();hud();
@@ -6118,15 +6416,14 @@ window.SiteUI=(()=>{
   function cross(door){
     const next=D.travel(game,door.to,scene.player.hp);
     if(next===game)return;
-    const stocked=next.ammo!==game.ammo;
-    const previous=door.arena?game.floors[plan.floor+1].main[0].id:game.current;
+    const previous=next.base!==game.base?0:door.arena?(game.floors[plan.floor+1]?.main[0].id??0):game.current;
     game=next;
     if(game.finished){save();finish();return}
     if(door.other){
       const p=scene.player;
       roomAt(Movement.through(p,door));
     }else{
-      if(stocked||game.camp){gear.shell=null;reloading=false}
+      gear.shell=null;reloading=false;
       if(game.camp||scene.camp){Sound.motor();fire=pending=aimHeld=false;keys.delete("KeyF")}
       plan=Passages.build(game);
       roomAt();
@@ -6137,7 +6434,7 @@ window.SiteUI=(()=>{
       }
     }
     announce(game.camp?"Привал":site?.names?scene.template.name:door.other?(scene.enemies.length?"Ворота закрыты":"Зачищено"):
-      "Этаж "+(plan.floor+1)+(stocked?"  ·  Оружие заряжено":""),1.6);
+      "Этаж "+D.level(game),1.6);
     render(scene);
   }
   function death(){
@@ -6149,10 +6446,11 @@ window.SiteUI=(()=>{
     load(false);
     if(game.number!==old.number){
       const f=D.floorOf(game,old.floors[0].main[0].id);
-      modal("ПОТРАЧЕНО","Третья гибель. Впереди новое подземелье. Первый зал прошлого забега теперь на "+(f+1)+"-м этаже.",
+      modal("ПОТРАЧЕНО",D.endless(game)?"Третья гибель. Пройдено этажей — "+(old.base+old.defeated.length):
+        "Третья гибель. Впереди новое подземелье. Первый зал прошлого забега теперь на "+(f+1)+"-м этаже.",
         [["Начать забег "+game.number,start]]);
     }else{
-      const returnTo=game.camp?"Возвращение к костру после этажа "+(plan.floor+1)+".":"Возвращение ко входу в зал.";
+      const returnTo=game.camp?"Возвращение к костру после этажа "+D.level(game)+".":"Возвращение ко входу в зал.";
       modal("ПОТРАЧЕНО","Гибель "+game.deaths+" из 3. "+returnTo+" Зачищенные комнаты сохранены.",
         [[game.camp?"Вернуться к костру":"Попробовать снова",start]]);
     }
@@ -6194,7 +6492,7 @@ window.SiteUI=(()=>{
       reloading=true;pending=false;
       announce(slot===2?"Заправка":"Перезарядка",.5);
     }else if(slot===2&&game.ammo.loaded[2]>0)announce("В баке ещё есть бензин");
-    else if(game.ammo.loaded[slot]===Ammo.capacity[slot])announce("Магазин полон");
+    else if(game.ammo.loaded[slot]===Ammo.limit(game.ammo,slot))announce("Магазин полон");
     else announce(slot===2?"Нет канистр  ·  Найдите припасы":"Нет запасных патронов  ·  Найдите припасы");
   }
   function equip(dt){
@@ -6254,18 +6552,27 @@ window.SiteUI=(()=>{
   }
   function resolveHits(attack,arg){
     const before=game,count=scene.enemies.length;
-    const targets=attack(scene,arg,m=>{game=D.drop(game,m)});
-    if(game!==before){scene.drops=D.piles(game);save()}
+    const targets=attack(scene,arg,m=>{
+      game=D.drop(game,m);
+      if(scene.rules.leech)scene.player.hp=Math.min(scene.maxHp,scene.player.hp+scene.rules.leech);
+    });
+    if(game!==before||scene.rules.leech&&count>scene.enemies.length){
+      game={...game,health:scene.player.hp};
+      scene.drops=D.piles(game);
+    }
     if(targets)scene.hit=.15;
+    if(count&&!scene.enemies.length&&Room.wave(scene))announce("Подкрепление",1.3);
     if(count&&!scene.enemies.length){
       scene.impacts.length=0;
       scene.player.poison=0;scene.player.push=null;
       game=D.clear(game);
       if(scene.template.boss)Sound.score(scene);
       surroundings();
-      save();hud();
+      hud();
       announce(scene.template.boss?"Страж повержен  ·  Путь открыт":"Зал зачищен  ·  Проходы открыты",2.3);
     }
+    if(game!==before)save();
+    if(game.reward){render(scene);chooseUpgrade()}
   }
   const pressed=(...codes)=>codes.some(k=>keys.has(k))?1:0;
   function move(obj,dx,dy,r){
@@ -6301,6 +6608,7 @@ window.SiteUI=(()=>{
     p.a+=turn*2.35*(pressed("ArrowRight")-pressed("ArrowLeft"));
     p.pitch=Math.max(-1.35,Math.min(1.35,p.pitch+turn*1.65*(pressed("ArrowUp")-pressed("ArrowDown"))));
     const door=Movement.advance(p,dt,{
+      speed:scene.rules.speed,
       aim:!scene.camp&&aimHeld&&ready&&gear.slot<2,
       forward:pressed("KeyW")-pressed("KeyS")+(site?.forward||0),side:pressed("KeyD")-pressed("KeyA")+(site?.side||0),
       sprint:pressed("ShiftLeft","ShiftRight")||site?.sprint,jump:jumpQueued||pressed("Space"),slide:slideQueued
@@ -6347,9 +6655,10 @@ window.SiteUI=(()=>{
     }else if(fuelChanged)save();
     spinSaw(dt,ready,trigger);
     if(scene.cooldown===0&&trigger){pending=false;shoot()}
-    resolveHits(Combat.advance,dt);
-    Sound.motor(scene.throttle,scene.hit>0);
     if(!playing)return;
+    resolveHits(Combat.advance,dt);
+    if(!playing)return;
+    Sound.motor(scene.throttle,scene.hit>0);
     Ranged.advance(scene,dt);
     Retinue.effects(scene,dt,Combat.hurt);
     if(!p.hp){death();return}
@@ -6443,7 +6752,7 @@ window.SiteUI=(()=>{
     const stored=save();
     render(scene);
     $("fireStatus").textContent=(stored?"Точка возрождения сохранена":"Точка действует до закрытия страницы")+
-      " · Между этажами "+(plan.floor+1)+" и "+(plan.floor+2);
+      " · Между этажами "+D.level(game)+" и "+(D.level(game)+1);
     const restore=$("restoreLives");
     $("saveSlot").hidden=!site;
     $("saveSlot").onclick=()=>Saves.open(game,gear.slot,i=>{
@@ -6476,7 +6785,7 @@ window.SiteUI=(()=>{
     }else if(target==="shop"){
       openPanel(()=>Inventory.trade(game,item=>{
         const next=D.buy(game,item);
-        if(next!==game){game=next;save();hud();Sound.coins()}
+        if(next!==game){game=next;scene.ammo=game.ammo;save();hud();Sound.coins()}
         return game;
       },()=>closePanel(shop)));
     }else if(target==="altar"){
@@ -6486,12 +6795,12 @@ window.SiteUI=(()=>{
         return game;
       },()=>closePanel(altar)));
     }else if(target==="bed"){
-      if(scene.player.hp>=100){announce("Здоровье уже полное");return}
+      if(scene.player.hp>=scene.maxHp){announce("Здоровье уже полное");return}
       action.hidden=true;
       game=D.rest(game);scene.player.hp=game.health;
       scene.restTime=1.6;
       scene.player.slide=scene.player.jump=scene.player.vy=0;
-      announce("После отдыха   ·   100 HP",3.4);save();
+      announce("После отдыха   ·   "+scene.maxHp+" HP",3.4);save();
     }
   }
   action.onclick=interact;
@@ -6502,7 +6811,7 @@ window.SiteUI=(()=>{
     game=result.game;
     p.hp=result.hp;
     scene.active=game.active;
-    const message=item===0 ? "Здоровье +"+(p.hp-before) : D.contents[item]+" · усиление действует";
+    const message=item===0 ? "Здоровье +"+(Math.ceil(p.hp)-Math.ceil(before)) : D.contents[item]+" · усиление действует";
     announce(message);
     save();hud();render(scene);
     Inventory.refresh(game,p.hp,message);
@@ -6664,9 +6973,14 @@ window.SiteUI=(()=>{
   }
   if(site){
     site.connect(savedRun,game.mode,mode=>{
+      if((mode==="endless")!==D.endless(game)){
+        game=readRun(mode==="endless"?endlessKey:key)??D.start(undefined,null,mode);
+        gear.wanted=0;
+        if(render)load(false);
+      }
       game.mode=mode;
       if(scene){
-        scene.rules=D.modes[mode];
+        scene.rules=D.rules(game);
         scene.taken=game.camp||!D.hasSupplies(game);
         surroundings();
       }
@@ -6678,7 +6992,8 @@ window.SiteUI=(()=>{
       }
       if(game.finished){finish();return}
       render(scene);
-      site.lesson(game.mode,start);
+      if(game.reward)chooseUpgrade();
+      else site.lesson(game.mode,start);
     },(action,down)=>{
       if(!playing)return;
       if(action==="weapon"){aimHeld=false;select(down);return}
