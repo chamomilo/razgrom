@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.7.1">
+<meta name="version" content="0.8.0">
 <title>Разгром • Три жизни</title>
 <style>
 *{box-sizing:border-box}
@@ -289,7 +289,7 @@ body:not(.at-menu) #sparks{display:none}
     </div>
     <p id="start-error" role="alert"></p>
   </section>
-  <div class="edition">Версия 0.7.1</div>
+  <div class="edition">Версия 0.8.0</div>
 </div>
 <div class="tools">
   <button id="sound" aria-label="Выключить звук" title="Выключить звук" aria-pressed="true">
@@ -303,7 +303,7 @@ body:not(.at-menu) #sparks{display:none}
   <div class="row"><h2 id="guide-title">Управление</h2><form method="dialog"><button class="dismiss" aria-label="Закрыть">×</button></form></div>
   <p>Пройди десять этажей и победи их стражей. Выбегай из светящихся кругов перед ударом босса или перепрыгивай их. Арки откроются после зачистки зала. После третьей гибели подземелье изменится.</p>
   <p>Ищи у стен тайники со светящимся кристаллом. Шанс найти припасы в зале зависит от сложности. При первом спуске на новый этаж магазины и бак пополняются.</p>
-  <p>Лучники и маги отмечают место удара на полу. Золотой круг означает стрелу, оранжевый — огонь, голубой — лёд, фиолетовые — веер. Выйди из круга или прыгни перед ударом. Лёд замедляет движение.</p>
+  <p>Цветные метки на полу предупреждают об опасности. Когда ты стоишь в зоне удара, внизу экрана идёт обратный отсчёт.</p>
   <p>Дробовик заряжается по одному патрону. Чтобы прервать зарядку, нажми огонь.</p>
   <div class="guide-keys">
     <div><kbd>W A S D</kbd>Движение</div><div><kbd>Мышь</kbd>Обзор</div>
@@ -812,8 +812,125 @@ if (typeof module !== "undefined" && module.exports) module.exports = Dungeon;
 
 </script>
 <script>
+// На каждом этаже свой отряд.
+const Retinue=(()=>{
+  const guard=(weapon,perk,damage,reach,wind,speed,extra={})=>
+    ({role:"guard",weapon,perk,damage,reach,wind,speed,...extra});
+  const archer=(shape,wind,perk="",extra={})=>
+    ({role:"archer",shape,wind,perk,spells:["arrow"],...extra});
+  const mage=(spell,shape,wind,perk="",extra={})=>
+    ({role:"mage",shape,wind,perk,spells:[spell],...extra});
+  const roster=[
+    [
+      guard("hammer","stone",24,1.92,.94,.83,{heavy:true,hp:1}),
+      archer("single",.76,"",{radius:1.24,damage:10}),
+      mage("stone","single",1.58,"",{radius:2.65,hp:-1})
+    ],[
+      guard("sword","double",12,1.57,.54,1.12,{skull:true}),
+      archer("pair",1.02),
+      mage("bone","fan",1.28)
+    ],[
+      guard("great","rush",18,1.66,.61,1,{hood:true}),
+      archer("fan",1.21),
+      mage("bell","ring",1.31)
+    ],[
+      guard("hammer","slam",22,2.1,1.05,.86,{heavy:true}),
+      archer("single",1.24,"",{damage:16,radius:2.16}),
+      mage("fire","line",1.34)
+    ],[
+      guard("spear","frost",16,2.38,.83,.97),
+      archer("single",.96,"frost"),
+      mage("ice","fan",1.23)
+    ],[
+      guard("scythe","drain",16,1.86,.75,1.04,{skull:true}),
+      archer("pair",1.1,"poison",{damage:8}),
+      mage("plague","fork",1.43,"poison")
+    ],[
+      guard("trident","push",18,2.24,.77,1),
+      archer("single",.94,"push"),
+      mage("tide","ring",1.42,"wave")
+    ],[
+      guard("sword","orbit",18,1.6,.53,1.21),
+      archer("diagonal",1.09),
+      mage("star","rotate",1.3)
+    ],[
+      guard("axe","rage",20,1.66,.68,1.06,{heavy:true}),
+      archer("fan",1.13,"drain"),
+      mage("blood","fork",1.37,"heal")
+    ],[
+      guard("great","eclipse",16,1.68,.47,1.12,{heavy:true,skull:true}),
+      archer("alternate",1.09),
+      mage("void","cycle",1.2,"",{spells:["fire","ice","void"]})
+    ]
+  ];
+  const all=roster.flat();
+  for(const [index,u] of all.entries()){
+    u.index=index;u.floor=Math.floor(index/3);
+  }
+  const get=(floor,role)=>roster[floor].find(unit=>unit.role===role);
+  const enraged=m=>m.unit?.perk==="rage"&&m.hp<=m.max/2;
+  const heavyTurn=m=>m.unit?.perk==="eclipse"&&m.second;
+  const reach=m=>m.boss?2.45:heavyTurn(m)?2.23:(m.unit?.reach??1.55);
+  function pace(m,distance){
+    if(enraged(m))return 1.72;
+    if(m.unit?.perk==="rush"&&distance>4)return 1.95;
+    return 1;
+  }
+  function windup(m){
+    const time=heavyTurn(m) ? .98 : (m.unit?.wind??.6);
+    m.wind=m.windLength=enraged(m) ? .7*time : time;
+  }
+  function swing(m){
+    const hit=heavyTurn(m)?28:enraged(m)?26:m.unit?.damage??(m.boss?36:20);
+    if(["double","eclipse"].includes(m.unit?.perk))m.second=!m.second;
+    m.cool=m.recovery=m.second ? .13 : 1.1;
+    return hit;
+  }
+  // Дополнительные эффекты срабатывают только при попадании.
+  function contact(scene,m){
+    const p=scene.player,perk=m.unit?.perk;
+    if(perk==="frost")p.frost=Math.max(p.frost,1.35);
+    if(perk==="poison"){p.poison=2;p.poisonTick=1}
+    if(perk==="drain"||perk==="heal"){
+      const target=perk==="drain"?m:scene.enemies.find(a=>a!==m&&!a.boss&&a.hp<a.max);
+      if(target&&target.hp<target.max){
+        target.hp=Math.min(target.max,target.hp+1);
+        target.healing=.45;
+      }
+    }
+    if(perk==="push"||perk==="wave"){
+      const origin=perk==="wave"?m.focus:m;
+      const d=Math.hypot(p.x-origin.x,p.y-origin.y);
+      if(d>.001)p.push={x:(p.x-origin.x)/d,y:(p.y-origin.y)/d,time:.24};
+    }
+  }
+  function effects(scene,dt,hurt){
+    const p=scene.player;
+    if(p.poison>0){
+      p.poisonTick-=dt;
+      while(p.poison&&p.poisonTick<=1e-8){
+        hurt(scene,4);p.poisonTick+=1;p.poison--;
+      }
+    }
+    if(p.push){
+      const q=p.push,t=Math.min(dt,q.time),delta=12*t*(q.time-t*.5)/.24;
+      const steps=Math.ceil(delta/.09);
+      for(let j=0;j<steps;j++){
+        const x=p.x+q.x*delta/steps,y=p.y+q.y*delta/steps;
+        if(!scene.room.fits(x,y,.24))break;
+        p.x=x;p.y=y;
+      }
+      q.time-=t;if(q.time<=0)p.push=null;
+    }
+  }
+  return {roster,all,get,enraged,reach,pace,windup,swing,contact,effects};
+})();
+if(typeof module!=="undefined"&&module.exports)module.exports=Retinue;
+
+</script>
+<script>
 // Каркас зала определяется только номером шаблона.
-const Room = ((catalogue) => {
+const Room = ((catalogue,retinue) => {
   function build(id,floor=0) {
     const {shape,columns,boss}=catalogue.template(id);
     const tier=boss?catalogue.bosses.indexOf(id):floor;
@@ -883,13 +1000,13 @@ const Room = ((catalogue) => {
     const ranks=boss ? [[-4,6],[4,6],[-5,-3],[5,-3],[-3,-7],[3,-7]] :
       [[-1.45,3.55],[1.45,3.05],[-4.15,.85],[4.15,1.3],
        [-.82,-3.9],[.82,-3.55],[-4.4,-6],[4.4,-6]];
-    const count=boss?[2,3,4,3,4,4,5,4,5,6][tier]:[4,6,8,6,7,7,8,7,8,8][tier];
+    const count=boss?[3,3,4,3,4,4,5,4,5,6][tier]:[4,6,8,6,7,7,8,7,8,8][tier];
     const mobs=ranks.slice(0,count).map(([x,y],i)=>{
       const role=boss ? (i===1||i===4?"archer":i===2||i===5?"mage":"guard") :
         (i%4===2?"archer":i%4===3?"mage":"guard");
-      const style=role==="archer"?6:role==="mage"?7:[0,1,2,0,2,1,0,2,1,(i+id)%3][tier];
-      return {x:cx+x,y:cy+y,boss:false,hp:3+Math.min(tier,2)+(tier>=7?1:0),
-        speed:1.18+(i%3)*.14+.035*tier,style,role};
+      const unit=retinue.get(tier,role);
+      return {x:cx+x,y:cy+y,boss:false,hp:3+Math.min(tier,2)+(tier>=7?1:0)+(unit.hp||0),
+        speed:(1.18+(i%3)*.14+.035*tier)*(unit.speed||1),style:unit.index,role,unit};
     });
     if(boss)mobs.unshift({x:cx,y:cy-1,boss:true,hp:14+5*tier,speed:1.6+.045*tier,
       style:tier<3?3+tier:5+tier,special:2.5,cycle:0});
@@ -948,7 +1065,8 @@ const Room = ((catalogue) => {
     }
   }
   return {build,field,visible,chase,separate};
-})(typeof module!=="undefined"&&module.exports ? require("./dungeon.js") : Dungeon);
+})(typeof module!=="undefined"&&module.exports ? require("./dungeon.js") : Dungeon,
+   typeof module!=="undefined"&&module.exports ? require("./retinue.js") : Retinue);
 if(typeof module!=="undefined"&&module.exports)module.exports=Room;
 
 </script>
@@ -1185,30 +1303,52 @@ if(typeof module!=="undefined"&&module.exports)module.exports=Combat;
 </script>
 <script>
 // Лучник и маг отмечают пол в начале замаха. Точка удара остаётся на месте.
-const Ranged=((Room,Combat)=>{
+const Ranged=((Room,Combat,Retinue)=>{
   const attacks={
     arrow:{damage:12,radius:1.65,color:0xffcb45,label:"Стрела"},
     fire:{damage:20,radius:2.25,color:0xff5726,label:"Огонь"},
     ice:{damage:8,radius:1.95,color:0x50dcff,label:"Лёд"},
-    void:{damage:8,radius:1.4,color:0xcc78ff,label:"Веер"}
+    void:{damage:8,radius:1.4,color:0xcc78ff,label:"Веер"},
+    stone:{damage:16,radius:2.65,color:0xff9b54,label:"Магия",sound:"fire"},
+    bone:{damage:12,radius:1.48,color:0x81ffcd,label:"Магия",sound:"ice"},
+    bell:{damage:16,radius:4.45,inner:1.45,color:0xe296ff,label:"Магия",sound:"void"},
+    plague:{damage:8,radius:1.6,color:0xb1ff36,label:"Магия",sound:"fire"},
+    tide:{damage:16,radius:5.2,inner:1.9,color:0x35b9ff,label:"Магия",sound:"ice"},
+    star:{damage:14,radius:1.55,color:0xffed91,label:"Магия",sound:"void"},
+    blood:{damage:12,radius:1.67,color:0xff375e,label:"Магия",sound:"fire"}
   };
   const spells=["fire","ice","void"];
-  const kind=m=>m.role==="archer"?"arrow":spells[m.cast%spells.length];
+  const kind=m=>{
+    const list=m.unit?.spells;
+    if(list)return list[m.cast%list.length];
+    return m.role==="archer"?"arrow":spells[m.cast%spells.length];
+  };
   const isShooter=m=>m.role==="archer"||m.role==="mage";
-  const duration=m=>m.role==="archer"?.92:1.16;
+  const duration=m=>m.unit?.wind??(m.role==="archer"?.92:1.16);
   const charge=m=>m.wind>0?1-m.wind/duration(m):0;
-  const inside=(focus,p)=>focus.spots.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<=attacks[focus.type].radius);
+  const inside=(focus,p)=>focus.spots.some(q=>{
+    const d=Math.hypot(p.x-q.x,p.y-q.y);
+    return d>=focus.inner&&d<=focus.radius;
+  });
 
   function lock(scene,m){
     const {x,y}=scene.player,type=kind(m),spots=[{x,y}];
-    if(type==="void"){
-      const a=Math.atan2(y-m.y,x-m.x),spacing=attacks.void.radius*2+.18;
-      for(const sign of [-1,1]){
-        const q={x:x-sign*Math.sin(a)*spacing,y:y+sign*Math.cos(a)*spacing};
-        if(scene.room.fits(q.x,q.y,.22)&&Room.visible(scene.room,m,q,.1))spots.push(q);
-      }
+    let shape=m.unit?.shape;
+    if(shape==="alternate")shape=m.cast%2?"line":"fan";
+    if(!shape||shape==="cycle")shape=type==="void"?"fan":type==="fire"&&m.unit?"pair":"single";
+    const spec=attacks[type],radius=m.unit?.radius??(type==="fire"&&shape==="line"?1.74:spec.radius);
+    const inner=spec.inner||0,spacing=2*radius+.18,a=Math.atan2(y-m.y,x-m.x);
+    const add=angle=>{
+      const q={x:x+Math.cos(angle)*spacing,y:y+Math.sin(angle)*spacing};
+      if(scene.room.fits(q.x,q.y,.22)&&Room.visible(scene.room,m,q,.1))spots.push(q);
+    };
+    if(shape==="pair")add(a);
+    if(shape==="fork"){add(a-1.09);add(a+1.09)}
+    if(["line","fan","diagonal","rotate"].includes(shape)){
+      const axis=a+({line:0,fan:2,diagonal:1,rotate:m.cast%4}[shape])*Math.PI/4;
+      add(axis);add(axis+Math.PI);
     }
-    m.focus={x,y,type,spots};
+    m.focus={x,y,type,spots,radius,inner};
     m.wind=duration(m);
   }
   function act(scene,m,dt,dist){
@@ -1220,13 +1360,14 @@ const Ranged=((Room,Combat)=>{
     }
     m.wind=Math.max(0,m.wind-dt);
     if(m.wind>0)return {};
-    const {type,spots}=m.focus;
+    const {type,spots,radius,inner}=m.focus;
     // Урон проверяется только в момент удара, один раз за весь веер.
     if(p.jump<=.6&&inside(m.focus,p)){
-      Combat.hurt(scene,attacks[type].damage);
+      Combat.hurt(scene,m.unit?.damage??attacks[type].damage);
       if(type==="ice")p.frost=1.65;
+      Retinue.contact(scene,m);
     }
-    scene.impacts.push({type,spots,age:0});
+    scene.impacts.push({type,spots,radius,inner,age:0});
     m.cast++;m.focus=null;m.cool=bow?1.72:2.16;
     return {fired:type};
   }
@@ -1240,7 +1381,7 @@ const Ranged=((Room,Combat)=>{
   function draw(m,scene){
     for(const enemy of scene.enemies){
       if(!enemy.focus)continue;
-      const {type,spots}=enemy.focus,{radius:r,color}=attacks[type],progress=charge(enemy);
+      const {type,spots,radius:r,inner}=enemy.focus,{color}=attacks[type],progress=charge(enemy);
       for(const q of spots){
         // Верхушки видны даже вблизи, когда край круга ниже поля зрения.
         for(let i=0;i<16;i++){
@@ -1249,33 +1390,34 @@ const Ranged=((Room,Combat)=>{
           m.pipe(color,[x,.04,y],[x,h,y],.027,.004,4,3);
           if(!(i%2))m.diamond(color,x,h+.065,y,.085,.17,3);
         }
+        if(inner)continue;
         // Разные знаки на полу помогают отличать атаки и без цвета.
         const line=(a,b,c,d)=>m.pipe(color,[q.x+a,.055,q.y+b],[q.x+c,.055,q.y+d],.034,.034,5,3);
         if(type==="arrow"){
           line(0,-.52,0,.53);
           for(const s of [-1,1]){line(0,-.52,s*.26,-.22);line(0,.27,s*.17,.46)}
-        }else if(type==="ice"){
+        }else if(type==="ice"||type==="star"){
           for(let j=0;j<6;j++){
             const a=tau*j/6,x=Math.cos(a),y=Math.sin(a);
             line(0,0,x*.62,y*.62);
             for(const s of [-1,1])line(x*.31,y*.31,x*.45-s*y*.13,y*.45+s*x*.13);
           }
-        }else if(type==="fire"){
+        }else if(type==="fire"||type==="blood"||type==="stone"){
           for(const s of [-1,1]){
             line(0,-.78,s*.43,.14);line(s*.43,.14,0,.6);line(0,.6,0,-.09);
           }
         }else for(let j=-1;j<=1;j++)line(0,.43,j*.41,j?-.23:-.54);
       }
     }
-    for(const {type,spots,age} of scene.impacts){
-      const {color,radius:r}=attacks[type],t=age/lifetime,fade=1-t;
+    for(const {type,spots,age,radius:r,inner} of scene.impacts){
+      const {color}=attacks[type],t=age/lifetime,fade=1-t;
       for(const q of spots){
         const point=(i,d,h)=>[q.x+d*Math.cos(i*tau/40),h,q.y+d*Math.sin(i*tau/40)];
-        const d=r*(1-fade*fade);
+        const d=inner+(r-inner)*(1-fade*fade);
         for(let i=0;i<40;i++)m.face(color,point(i,d,.067),point(i+1,d,.067),
           point(i+1,d+.14*fade,.067),point(i,d+.14*fade,.067),3);
         for(let i=0;i<40;i+=4){
-          const dist=r*(i%8?.34:.66),base=point(i,dist,.04);
+          const dist=inner+(r-inner)*(i%8?.34:.66),base=point(i,dist,.04);
           const h=(i%8?1.35:.94)*Math.min(1,.37+t*5)*fade;
           if(type==="arrow"){
             const end=point(i,dist+.13*h,h);
@@ -1284,8 +1426,8 @@ const Ranged=((Room,Combat)=>{
               const vane=point(i+sign*.72,dist+.13*h,h*.94);
               m.face(color,point(i,dist+.085*h,h*.66),vane,end,null,3);
             }
-          }else if(type==="ice"){
-            m.pipe(0x9feaff,base,point(i,dist+.23*h,h),.19*fade,0,5,3);
+          }else if(["ice","bone","stone","tide"].includes(type)){
+            m.pipe(color,base,point(i,dist+.23*h,h),.19*fade,0,5,3);
           }else if(type==="fire"){
             m.pipe(color,base,point(i,dist+.15*fade,h),.24*fade,0,7,3);
             m.pipe(0xffc33e,base,point(i,dist-.17*fade,h*.74),.154*fade,0,6,3);
@@ -1296,7 +1438,8 @@ const Ranged=((Room,Combat)=>{
   }
   return {isShooter,kind,charge,inside,attacks,act,advance,draw};
 })(typeof module!=="undefined"&&module.exports?require("./room"):Room,
-   typeof module!=="undefined"&&module.exports?require("./combat"):Combat);
+   typeof module!=="undefined"&&module.exports?require("./combat"):Combat,
+   typeof module!=="undefined"&&module.exports?require("./retinue"):Retinue);
 if(typeof module!=="undefined"&&module.exports)module.exports=Ranged;
 
 </script>
@@ -1663,6 +1806,91 @@ const Fighters=(()=>{
     {plate:0x272038,trim:0xad6dac,cloth:0x420f44,eyes:0xff5fc8,weapon:"great",wing:true,king:true,skull:true}
   ];
   const names=Dungeon.depths.map(d=>d.boss);
+  const palettes=[
+    [0x80776d,0xeab660,0x522d17],[0x52686c,0xe5cc92,0x154d49],
+    [0x545272,0xccab86,0x573778],[0x482f2b,0xf39039,0x982419],
+    [0x8dbcd2,0xcefbff,0x315491],[0x495537,0x93bd47,0x25481e],
+    [0x337488,0xedc97d,0x17455d],[0x45406f,0xf7ba4f,0x282468],
+    [0x802134,0xffac69,0x5c101f],[0x382248,0xce80da,0x452342]
+  ];
+  const outfits=Retinue.all.map(u=>{
+    const [plate,trim,cloth]=palettes[u.floor],bow=u.role==="archer",mage=u.role==="mage";
+    return {plate,trim,cloth,eyes:Dungeon.depths[u.floor].light,weapon:u.weapon,bow,mage,
+      hood:u.hood||mage||bow&&u.floor!==0&&u.floor!==6,heavy:u.heavy,
+      skull:u.skull||u.floor===1||u.floor===9,tier:u.floor};
+  });
+  function insignia(m,s){
+    const {tier,eyes,plate,trim,cloth,bow,mage}=s;
+    const crest=mage?1.18:bow?.82:1;
+    for(const sign of [-1,1]){
+      const x=d=>d*sign;
+      if(tier===0){
+        for(let i=0;i<3;i++){
+          m.box(plate,x(.34+.05*i),1.51-i*.081,0,.24,.135,.39,1);
+          m.box(trim,x(.34+.05*i),1.49-i*.081,.194,.23,.023,.032);
+        }
+        m.diamond(eyes,x(.36),1.48,.21,.076,.148,3);
+      }else if(tier===1){
+        for(let j=0;j<3;j++){
+          const end=[x(.44+.09*j),1.76-.12*j,.06];
+          m.pipe(bone,[x(.26),1.38-.05*j,.06],end,.056,.025,7,8);
+          m.orb(bone,...end,.048,.052,.049,8,6);
+        }
+      }else if(tier===2){
+        for(let j=0;j<4;j++){
+          const tip=x(.3+(.62-j*.085)*crest);
+          m.face(j%2?trim:cloth,[x(.18),1.56-.1*j,-.13],[tip,2.1-.22*j,-.36],
+            [tip-x(.07),1.88-.2*j,-.34],[x(.19),1.4-.1*j,-.2],5);
+        }
+        m.post(trim,x(.25),1.26,.158,.073,.136,.029,8,5);
+        m.orb(eyes,x(.25),1.25,.16,.031,.031,.031,3,6);
+      }else if(tier===3){
+        m.box(ironDark,x(.338),1.55,-.12,.224,.28,.31,5);
+        for(let j=0;j<3;j++)m.box(eyes,x(.338),1.47+.073*j,.041,.19,.023,.018,3);
+        m.post(ironDark,x(.32),1.62,-.205,.09,.36*crest,.13,8);
+        m.post(eyes,x(.32),1.62+.36*crest,-.205,.12,.038,.113,8,3);
+      }else if(tier===4){
+        for(let j=0;j<3;j++){
+          const end=[x(.41+.114*j),1.52+(.62-.14*j)*crest,-.09];
+          m.pipe(j===1?eyes:0x9bdcff,[x(.257+.06*j),1.43,-.1],end,.116,0,4,j===1?3:5);
+        }
+      }else if(tier===5){
+        horn(m,[[x(.16),1.72,-.09],[x(.37),1.97,-.11],[x(.48),2.09,-.09],[x(.44),2.28,-.026]],0x90764c,.063);
+        m.pipe(trim,[x(.35),1.94,-.1],[x(.32),2.14,-.045],.045,.005,6);
+        for(let j=0;j<3;j++)m.orb(j===1?eyes:0x768331,x(.26+j*.088),1.57-.031*j,.081,.072,.089,.073,j===1?3:6,7);
+      }else if(tier===6){
+        for(let j=0;j<3;j++){
+          const h=1.94-j*.1;
+          m.face(j===1?trim:0x1589a8,[x(.115),h,.01],[x(.48-j*.066),h+.15,-.14],
+            [x(.27),h-.132,-.13],[x(.136),h-.076,.01],5);
+        }
+        m.diamond(eyes,x(.19),1.77,.029,.083,.167,3);
+      }else if(tier===7){
+        for(let j=0;j<4;j++){
+          const a=j*.43,b=(j+1)*.43;
+          m.pipe(gilt,[x(.42*Math.cos(a)),1.94+.41*Math.sin(a),-.19],
+            [x(.42*Math.cos(b)),1.94+.41*Math.sin(b),-.19],.029,.025,6,5);
+          m.diamond(eyes,x(.42*Math.cos(a)),1.94+.41*Math.sin(a),-.19,.063,.107,3);
+        }
+      }else if(tier===8){
+        m.pipe(trim,[x(.22),1.23,-.17],[x(.41),2.17,-.27],.028,.018,6,5);
+        m.face(cloth,[x(.41),2.13,-.27],[x(.69),2.08,-.28],[x(.74),1.4,-.23],[x(.35),1.74,-.29],6);
+        m.diamond(eyes,x(.54),1.91,-.235,.06,.212,3);
+      }else{
+        horn(m,[[x(.12),1.91,0],[x(.31),2.05,0],[x(.39),2.29,-.06],[x(.26),2.39,-.07]],trim,.072);
+        for(let j=0;j<3;j++){
+          const tip=x(.33+(.55-.09*j)*crest);
+          m.face(0x392141,[x(.15),1.52-.08*j,-.16],[tip,1.98-.26*j,-.27],[tip,1.58-.18*j,-.26],null,6);
+          m.pipe(eyes,[x(.15),1.52-.08*j,-.16],[tip,1.98-.26*j,-.27],.017,.005,5,3);
+        }
+      }
+    }
+    if(mage){
+      m.diamond(eyes,0,2.16,.025,.146,.212,3);
+      m.post(trim,0,2.025,-.03,.168,.029,.175,12,5);
+    }
+  }
+  const ironDark=0x2d2526;
   function horn(m,points,col,root){
     for(let i=1;i<points.length;i++){
       const n=points.length-1;
@@ -1762,10 +1990,18 @@ const Fighters=(()=>{
   }
   function blade(m,s){
     const {weapon:w,trim}=s;
-    const long=w==="scythe"||w==="hammer";
+    const long=w==="scythe"||w==="hammer"||w==="spear"||w==="trident";
     m.post(leather,0,long?-.67:-.31,0,.034,long?1.64:.56,.034,10,6);
     for(let j=0;j<4;j++)m.post(trim,0,-.14+j*.087,0,.037,.019,.037,10,5);
-    if(w==="hammer"){
+    if(w==="spear"||w==="trident"){
+      m.post(trim,0,.78,0,.047,.18,.072,8);
+      m.diamond(s.eyes,0,1.14,0,.159,.59,3);
+      if(w==="trident")for(const sign of [-1,1]){
+        m.pipe(trim,[0,.78,0],[sign*.2,.87,0],.041,.033,6);
+        m.post(trim,sign*.2,.87,0,.038,.32,.022,6);
+        m.diamond(s.eyes,sign*.2,1.18,0,.085,.24,3);
+      }
+    }else if(w==="hammer"){
       m.box(s.plate,0,.86,0,.621,.293,.266,5);
       for(const d of [-1,1]){
         m.box(trim,d*.235,.86,0,.058,.312,.281,5);
@@ -1832,13 +2068,14 @@ const Fighters=(()=>{
       m.pipe(brass,a,[a[0]+.085*sign,a[1]+.161,a[2]],.05,0,6,5);
     }
   }
-  function longbow(m,bow,nock,draw){
+  function longbow(m,bow,nock,draw,s){
     for(const dir of [-1,1]){
       const [x,y,z]=bow;
       const curve=[[x,y,z],[x+.07*dir,y+.27*dir,z+.046],
         [x+.141*dir,y+.53*dir,z-.048],[x+.183*dir,y+.739*dir,z-.207-.057*draw],
         [x+.21*dir,y+.85*dir,z-.183-.057*draw]];
-      for(let i=1;i<curve.length;i++)m.pipe(i===4?gilt:0x834824,curve[i-1],curve[i],.042-i*.004,.037-i*.004,8,i===4?5:7);
+      for(let i=1;i<curve.length;i++)m.pipe(i===4?s.trim:s.plate,curve[i-1],curve[i],.042-i*.004,.037-i*.004,8,i===4?5:7);
+      m.diamond(s.eyes,...curve[3],.063,.105,3);
       m.pipe(0xf6e6c6,curve[4],nock,.006,.006,5,6);
     }
     const tip=[bow[0]+.02,bow[1]+.045,nock[2]+.89];
@@ -1854,13 +2091,15 @@ const Fighters=(()=>{
     m.diamond(s.eyes,0,.994,0,.186,.39,3);
   }
   function draw(m,actor,scene,part){
-    const {player:p,time}=scene,s=styles[actor.style],hit=actor.hit>0;
+    const {player:p,time}=scene,s=actor.unit?outfits[actor.style]:styles[actor.style],hit=actor.hit>0;
     const target=actor.focus||p,angle=Math.atan2(target.x-actor.x,target.y-actor.y);
-    const swing=s.bow||s.mage?0:actor.wind>0?1-actor.wind/.6:Math.max(0,(actor.cool-.78)/.32);
+    const recover=actor.recovery||1.1;
+    const swing=s.bow||s.mage?0:actor.wind>0?1-actor.wind/(actor.windLength||.6):
+      Math.max(0,1-(recover-actor.cool)/Math.min(.32,recover));
     const draw=Ranged.charge(actor),lift=Math.min(1,draw*2.7);
     const gait=Math.sin(actor.stride)*actor.walking,breath=Math.sin(time*2.7+actor.style);
     const bob=Math.abs(gait)*.034+.009*breath;
-    const key="knight/"+actor.style+"/";
+    const key=(actor.unit?"retinue/":"knight/")+actor.style+"/";
     m.group(actor.x,0,actor.y,angle,actor.boss?1.93:1,()=>{
       for(const side of [-1,1]){
         const step=gait*side,up=Math.max(0,side*Math.cos(actor.stride))*.103*actor.walking;
@@ -1884,11 +2123,18 @@ const Fighters=(()=>{
             [(x+.052)*1.63,.32+.029*Math.cos(j),drift-.16],[x*1.63,.26+.076*Math.sin(j),drift-.159],6);
         }
         if(s.wing){wing(m,1,time);wing(m,-1,time)}
+        if(actor.unit)part(m,key+"insignia",q=>insignia(q,s));
+        if(actor.healing||Retinue.enraged(actor)){
+          for(let j=0;j<6;j++){
+            const a=j*Math.PI/3+time*3,h=(time*1.4+j/6)%1;
+            m.diamond(actor.healing?0x9aff84:0xff2a1c,.57*Math.cos(a),.28+1.6*h,.57*Math.sin(a),.07,.19,3);
+          }
+        }
         part(m,key+"body"+hit,q=>body(q,s,hit));
         m.group(0,0,.025,-.08*gait,1,()=>part(m,key+"head",q=>head(q,s)));
         const bow=[.25-.15*lift,1.184+.334*lift,.512+.218*lift];
         const nock=[.035,1.235+.339*lift,.357-.142*draw];
-        if(s.bow)longbow(m,bow,nock,draw);
+        if(s.bow)longbow(m,bow,nock,draw,s);
         for(const dir of [-1,1]){
           const striking=dir<0,guard=dir>0&&!s.king&&!s.wing;
           const arm=dir*.338;
@@ -1927,7 +2173,7 @@ const Fighters=(()=>{
               }
             }
           }else if(striking){
-            const strike=actor.cool>.78?(1-swing)*1.67:0;
+            const strike=actor.cool>0&&swing>0?(1-swing)*1.67:0;
             m.group(...hand,0,1,()=>part(m,key+"weapon",q=>blade(q,s)),
               .31-swing*.99+strike,.34+.081*gait);
           }else if(guard){
@@ -2710,8 +2956,8 @@ function makeRenderer(canvas) {
     uniform vec2 middle;
     uniform vec3 shadows[12];
     uniform int markCount;
-    uniform vec4 marks[8];
-    uniform vec3 markColors[8];
+    uniform vec4 marks[12];
+    uniform vec4 markColors[12];
     uniform sampler2D grain;
     out vec4 color;
     float hash(vec2 p){
@@ -2799,14 +3045,15 @@ function makeRenderer(canvas) {
         for(int i=0;i<markCount;i++){
           vec4 mark=marks[i];
           float r=length(pos.xz-mark.xy)/mark.z;
-          if(r>1.12)continue;
-          float border=abs(1.-r);
+          float inner=markColors[i].w;
+          if(r>1.12||r<inner)continue;
+          float border=inner>0.?min(abs(1.-r),r-inner):abs(1.-r);
           float rim=1.-smoothstep(.012,.029,border);
           float glow=1.-smoothstep(.0,.12,border);
-          float pulse=1.-smoothstep(.008,.025,abs(r-(.29+.70*mark.w)));
+          float pulse=1.-smoothstep(.008,.025,abs(r-mix(max(.29,inner),.99,mark.w)));
           float fill=(1.-smoothstep(.96,1.,r))*(.12+.19*mark.w);
-          outc=mix(outc,markColors[i],fill+.34*glow);
-          outc+=markColors[i]*(rim+.54*pulse+.18*glow);
+          outc=mix(outc,markColors[i].rgb,fill+.34*glow);
+          outc+=markColors[i].rgb*(rim+.54*pulse+.18*glow);
         }
       }
       if(mat==0.)outc+=vec3(.11,.12,.17)*pow(1.-clamp(dot(norm,v),0.,1.),4.);
@@ -2855,22 +3102,22 @@ function makeRenderer(canvas) {
   const u={};
   for(const name of ["eye","view","lights","firelight","t","flash","weapon","middle","shadows","zoom","lens","marks","markColors","markCount"])u[name]=gl.getUniformLocation(program,name);
   // В зале не более двух лучников и двух магов с тремя кругами на каждого.
-  const marks=new Float32Array(8*4),colors=new Float32Array(8*3);
+  const marks=new Float32Array(12*4),colors=new Float32Array(12*4);
   function targets(enemies){
     let count=0;
     for(const m of enemies){
       if(!m.focus)continue;
-      const {color,radius}=Ranged.attacks[m.focus.type];
+      const {color}=Ranged.attacks[m.focus.type],{radius,inner}=m.focus;
       for(const q of m.focus.spots){
         marks.set([q.x,q.y,radius,Ranged.charge(m)],count*4);
-        colors.set([(color>>16)/255,((color>>8)&255)/255,(color&255)/255],count*3);
+        colors.set([(color>>16)/255,((color>>8)&255)/255,(color&255)/255,inner/radius],count*4);
         count++;
       }
     }
     gl.uniform1i(u.markCount,count);
     if(count){
       gl.uniform4fv(u.marks,marks);
-      gl.uniform3fv(u.markColors,colors);
+      gl.uniform4fv(u.markColors,colors);
     }
   }
   const dynamic=gl.createBuffer(),halls=new Map();
@@ -2988,9 +3235,8 @@ function makeRenderer(canvas) {
       if(m.wind>0){
         if(Ranged.isShooter(m)){
           const a=Ranged.attacks[Ranged.kind(m)],color="#"+a.color.toString(16).padStart(6,"0");
-          c.fillStyle="#130c13cf";c.fillRect(x-48,y-47,96,31);
-          label(a.label,x,y-25,18,color,"center");
-          c.fillStyle=color;c.fillRect(x-48,y-19,96*Ranged.charge(m),3);
+          c.fillStyle="#130c13cf";c.fillRect(x-42,y-23,84,6);
+          c.fillStyle=color;c.fillRect(x-42,y-23,84*Ranged.charge(m),6);
         }else label("!",x,y-15,37,'#ffb256','center');
       }
     }
@@ -3007,6 +3253,7 @@ function makeRenderer(canvas) {
     }
     if(p.slide>0||p.run>.5)label(p.slide>0?"ПОДКАТ":"БЕГ",W-30,46,22,"#ffe4b2","right");
     if(p.frost>0)label("ЗАМЕДЛЕНИЕ",W-30,76,19,"#9ce7ff","right");
+    if(p.poison>0)label("ОТРАВЛЕНИЕ",W-30,p.frost>0?102:76,19,"#b5ef50","right");
     // Взгляд прямо или через прицел скрывает пол у ног. Дублируем только угрозы под игроком.
     const danger=enemies.filter(m=>m.focus&&Ranged.inside(m.focus,p)).sort((a,b)=>a.wind-b.wind);
     for(const [i,m] of danger.entries()){
@@ -3617,6 +3864,7 @@ window.SiteUI=(()=>{
     scene.hit=.15;
     if(!scene.enemies.length){
       scene.impacts.length=0;
+      scene.player.poison=0;scene.player.push=null;
       game=D.clear(game);
       surroundings();
       save();hud();
@@ -3671,17 +3919,20 @@ window.SiteUI=(()=>{
     Sound.motor(scene.throttle,scene.hit>0);
     if(!playing)return;
     Ranged.advance(scene,dt);
+    Retinue.effects(scene,dt,Combat.hurt);
+    if(!p.hp){death();return}
     const costs=enemies.length?Room.field(room,p):null;
     for(const m of enemies){
       m.cool-=dt;
       m.hit=Math.max(0,m.hit-dt);
-      const range=m.boss?2.45:1.55,dist=Math.hypot(m.x-p.x,m.y-p.y);
+      if(m.healing)m.healing=Math.max(0,m.healing-dt);
+      const range=Retinue.reach(m),dist=Math.hypot(m.x-p.x,m.y-p.y);
       const shooter=Ranged.isShooter(m);
       const action=shooter?Ranged.act(scene,m,dt,dist):null;
       const walking=shooter?(action.pursue||action.retreat):!m.wind&&dist>range;
       m.walking+=((walking?1:0)-m.walking)*(1-Math.exp(-dt*9));
       if(shooter&&!action.pursue){
-        if(action.fired)Sound.cast(action.fired);
+        if(action.fired)Sound.cast(Ranged.attacks[action.fired].sound||action.fired);
         if(action.retreat){
           const step=dt*m.speed/Math.max(.1,dist);
           move(m,(m.x-p.x)*step,(m.y-p.y)*step,.24);m.stride-=dt*m.speed*6;
@@ -3689,19 +3940,24 @@ window.SiteUI=(()=>{
       }else if(!shooter&&m.wind>0){
         m.wind-=dt;
         if(m.wind<=0){
-          m.wind=0;m.cool=1.1;
-          if(dist<range+.36&&Room.visible(room,m,p)&&(m.boss||p.jump<.78)){
-            Combat.hurt(scene,m.boss?36:20);
+          m.wind=0;
+          const power=Retinue.swing(m);
+          if(dist<range+.36&&Room.visible(room,m,p)&&(m.boss||m.unit?.perk==="slam"||p.jump<.78)){
+            Combat.hurt(scene,power);
+            Retinue.contact(scene,m);
             if(!p.hp){death();return}
           }
         }
       }else if(!shooter&&dist<range&&Room.visible(room,m,p)){
-        if(m.cool<=0)m.wind=.6;
+        if(m.cool<=0)Retinue.windup(m);
       }else{
         const q=Room.chase(room,m,p,costs);
-        const vx=q.x-m.x,vy=q.y-m.y,s=Math.min(1,dt*m.speed/Math.max(.001,Math.hypot(vx,vy)));
-        move(m,s*vx,s*vy,.20);
-        m.stride+=Math.hypot(s*vx,s*vy)*6;
+        const vx=q.x-m.x,vy=q.y-m.y,s=Math.min(1,dt*m.speed*Retinue.pace(m,dist)/Math.max(.001,Math.hypot(vx,vy)));
+        const arc=(m.unit?.perk==="orbit"&&dist>2.3&&q===p) ? .72*Math.sin(scene.time*1.6) : 0;
+        const x=m.x,y=m.y;
+        move(m,s*(vx-arc*vy),s*(vy+arc*vx),.20);
+        if(arc&&m.x===x&&m.y===y)move(m,s*vx,s*vy,.20);
+        m.stride+=Math.hypot(m.x-x,m.y-y)*6;
       }
     }
     Room.separate(room,enemies);
