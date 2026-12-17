@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="0.14.1">
+<meta name="version" content="0.14.2">
 <title>Разгром • Три жизни</title>
 <style>
 *{box-sizing:border-box}
@@ -531,7 +531,7 @@ dialog{overscroll-behavior:contain}
     </div>
     <p id="start-error" role="alert"></p>
   </section>
-  <div class="edition">Версия 0.14.1</div>
+  <div class="edition">Версия 0.14.2</div>
   <a id="androidLink" href="https://chamomilo.github.io/razgrom/android/" target="_blank" rel="noopener" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Android APK
   </a>
@@ -967,11 +967,16 @@ const Dungeon = ((A) => {
       if(template(game.current).maze)return [level(game)<6?heights.goblin:heights.orc];
       return shuffle(regularSizes,pick);
     }
-    // В бесконечном забеге оба вида встречаются уже в первой четвёрке.
-    const middle=shuffle(regularSizes,pick);
-    return [...shuffle([heights.goblin,heights.orc,...middle.slice(0,2)],pick),middle[2]];
+    // У каждой полной волны есть стая, копейщик и бойцы текущего этажа.
+    const {goblin,orc}=heights;
+    return [...shuffle([goblin,goblin,goblin,goblin,orc],pick),
+      ...shuffle(regularSizes,pick),goblin,goblin];
   }
-  const sizeAt=(scene,spawn)=>scene.sizes?scene.sizes[spawn%scene.sizes.length]:1;
+  function sizeAt(scene,index,count){
+    // Если в последнем подкреплении мало мест, не дробим стаю.
+    if(scene.rules.hpScale&&count<5)return regularSizes[index%regularSizes.length];
+    return scene.sizes[index%scene.sizes.length];
+  }
   const species=size=>size===heights.goblin?"goblin":size===heights.orc?"orc":null;
 
   function interior(last, pick) {
@@ -1048,6 +1053,15 @@ const Dungeon = ((A) => {
     const floors=game.floors.slice(),history={...game.history};
     for(let i=1;i<floors.length;i+=2){
       const f=floors[i];
+      if(!endless(game)&&i!==1&&i!==7){
+        // Сохраняем старые лабиринты, если в них уже побывали или оставили добычу.
+        if(f.maze&&!f.maze.cells.some(({id})=>game.current===id||game.cleared.includes(id)||
+            game.taken.includes(id)||game.drops.some(d=>d.room===id))){
+          const {maze:old,...base}=f;
+          floors[i]=base;
+        }
+        continue;
+      }
       if(f.maze)continue;
       const layout=maze(f,game.seed);
       floors[i]={...f,maze:layout};
@@ -1521,6 +1535,11 @@ const Retinue=(()=>{
     u.index=index;u.floor=Math.floor(index/3);
   }
   const get=(floor,role)=>roster[floor].find(unit=>unit.role===role);
+  const monsters=roster.map(([{floor,index}])=>({
+    goblin:guard("sword","",2,1.55,.38,3.1,{floor,index,hp:1.5}),
+    orc:guard("spear","",14,2.1,.64,1.4,{floor,index,hp:7,heavy:true})
+  }));
+  const monster=(floor,species)=>monsters[floor][species];
   const enraged=m=>m.unit?.perk==="rage"&&m.hp<=m.max/2;
   const heavyTurn=m=>m.unit?.perk==="eclipse"&&m.second;
   const reach=m=>m.boss?2.45:(heavyTurn(m)?2.23:(m.unit?.reach??1.55))*(m.size??1);
@@ -1576,7 +1595,7 @@ const Retinue=(()=>{
       q.time-=t;if(q.time<=0)p.push=null;
     }
   }
-  return {roster,all,get,enraged,reach,pace,windup,swing,contact,effects};
+  return {roster,all,get,monster,enraged,reach,pace,windup,swing,contact,effects};
 })();
 if(typeof module!=="undefined"&&module.exports)module.exports=Retinue;
 
@@ -1692,7 +1711,9 @@ const Room = ((catalogue,retinue) => {
     if(game.camp||template.secret||game.cleared.includes(game.current))return;
     scene.sizes=catalogue.sizes(game);
     const boss=template.boss;
-    const count=catalogue.endless(game)?(boss?6:7)+catalogue.level(game)-1:room.mobs.length;
+    const swarm=scene.sizes.length===1&&catalogue.species(scene.sizes[0])==="goblin";
+    scene.waveLimit=swarm?8:waveSize;
+    const count=swarm?16:catalogue.endless(game)?(boss?6:7)+catalogue.level(game)-1:room.mobs.length;
     scene.population=scene.nextSpawn=count;
     scene.waiting=count-Number(boss&&game.defeated.includes(game.current));
     wave(scene);
@@ -1701,14 +1722,18 @@ const Room = ((catalogue,retinue) => {
     if(!scene.waiting||scene.enemies.length)return false;
     const {room,player:p,enemies,rules}=scene;
     const first=scene.template.boss?1:0;
-    const limit=Math.min(scene.waiting,waveSize);
+    const limit=Math.min(scene.waiting,scene.waveLimit);
+    const leader=first&&scene.population===scene.waiting?1:0;
     for(let i=0;i<limit;i++){
       const spawn=scene.population-scene.waiting;
       const m=room.mobs[spawn]??room.mobs[first+(spawn-first)%(room.mobs.length-first)];
-      const size=m.boss?1:catalogue.sizeAt(scene,spawn);
+      const size=m.boss?1:catalogue.sizeAt(scene,i-leader,limit-leader);
+      const species=catalogue.species(size);
+      const unit=species?retinue.monster(scene.floor,species):m.unit;
+      const role=unit?.role??m.role;
       // Общая база на роль сохраняет рост HP при случайной смене локации.
-      const base=m.boss?35:m.role==="mage"?3.5:m.role==="archer"?4:4.5;
-      const hp=rules.hpScale?base*rules.hpScale:m.hp;
+      const base=m.boss?35:species==="goblin"?unit.hp:role==="mage"?3.5:role==="archer"?4:4.5;
+      const hp=rules.hpScale?base*rules.hpScale:species?unit.hp:m.hp;
       let {x,y}=m;
       if(spawn>=room.mobs.length||rules.hpScale&&!m.boss&&Math.hypot(x-p.x,y-p.y)<3){
         // Ищем позицию в стороне от игрока и колонн.
@@ -1720,10 +1745,10 @@ const Room = ((catalogue,retinue) => {
           x=u;y=v;break;
         }
       }
-      const species=catalogue.species(size);
-      const speed=m.speed*(species==="goblin"?1.2:species==="orc"?.89:1);
-      enemies.push({...m,x,y,spawn,size,species,speed,hp,max:hp,wind:0,cast:scene.floor+Math.floor(spawn/4),
-        cool:m.role==="mage"||m.role==="archer"?i*.24:0,hit:0,stride:0,walking:0,
+      const speed=species?unit.speed+(species==="goblin"?(i%3)*.18:0):m.speed;
+      enemies.push({...m,x,y,spawn,size,species,speed,hp,max:hp,role,unit,style:unit?.index??m.style,
+        wind:0,cast:scene.floor+Math.floor(spawn/4),throwWait:species==="orc"?.18+i*.31:0,
+        cool:role==="mage"||role==="archer"?i*.24:0,hit:0,stride:0,walking:0,
         rise:spawn>=room.mobs.length?.65:0});
       scene.waiting--;
     }
@@ -2463,6 +2488,7 @@ if(typeof module!=="undefined"&&module.exports)module.exports=Combat;
 const Ranged=((Room,Combat,Retinue)=>{
   const attacks={
     arrow:{damage:12,radius:1.65,color:0xffcb45,label:"Стрела"},
+    spear:{damage:10,radius:.52,color:0xff984a,label:"Копьё",sound:"arrow"},
     fire:{damage:20,radius:2.25,color:0xff5726,label:"Огонь"},
     ice:{damage:8,radius:1.95,color:0x50dcff,label:"Лёд"},
     void:{damage:8,radius:1.4,color:0xcc78ff,label:"Веер"},
@@ -2477,13 +2503,14 @@ const Ranged=((Room,Combat,Retinue)=>{
   };
   const spells=["fire","ice","void"];
   const kind=m=>{
+    if(m.species==="orc")return "spear";
     if(m.caster)return "spike";
     const list=m.unit?.spells;
     if(list)return list[m.cast%list.length];
     return m.role==="archer"?"arrow":spells[m.cast%spells.length];
   };
-  const isShooter=m=>m.role==="archer"||m.role==="mage";
-  const duration=m=>m.caster ? 1.05 : m.unit?.wind??(m.role==="archer"?.92:1.16);
+  const isShooter=m=>m.role==="archer"||m.role==="mage"||m.focus?.type==="spear";
+  const duration=m=>m.species==="orc"?.86:m.caster ? 1.05 : m.unit?.wind??(m.role==="archer"?.92:1.16);
   const charge=m=>m.wind>0?1-m.wind/duration(m):0;
   const inside=(focus,p)=>focus.spots.some(q=>{
     const d=Math.hypot(p.x-q.x,p.y-q.y);
@@ -2510,8 +2537,30 @@ const Ranged=((Room,Combat,Retinue)=>{
     m.focus={x,y,type,spots,radius,inner};
     m.wind=duration(m);
   }
+  const spearSpeed=13;
+  function launch(scene,m){
+    const target=m.focus,angle=Math.atan2(target.x-m.x,target.y-m.y);
+    // Учитываем смещение руки относительно центра орка и длину оружия.
+    const size=m.size,offset=.27*size;
+    const x=m.x-offset*Math.cos(angle),y=m.y+offset*Math.sin(angle);
+    const dx=target.x-x,dy=target.y-y,d=Math.hypot(dx,dy);
+    // Баллистическая дуга пересекает отмеченную точку на высоте 1,1 м.
+    const s={x,y,h:2.1,size,vx:dx/d,vy:dy/d,slope:.014*d-1/d};
+    if(scene.room.fits(x,y,.06)&&fly(scene,s,1.45*size/spearSpeed))scene.spears.push(s);
+  }
   function act(scene,m,dt,dist){
     const p=scene.player,bow=m.role==="archer";
+    // null передаёт управление ближнему бою. Начатый выпад доводим до конца.
+    if(m.species==="orc"){
+      m.throwWait=Math.max(0,(m.throwWait||0)-dt);
+      m.throwTime=Math.max(0,(m.throwTime||0)-dt);
+      if(dist<=Retinue.reach(m)){
+        if(m.focus){m.focus=null;m.wind=0}
+        return null;
+      }
+      if(m.wind&&!m.focus)return null;
+      if(m.throwWait||m.cool>0)return {pursue:true};
+    }else if(!isShooter(m))return null;
     if(!m.wind){
       if(dist>(bow?19:16)||!Room.visible(scene.room,m,p,.12))return {pursue:true};
       if(m.cool>0)return {retreat:dist<4.2};
@@ -2520,6 +2569,11 @@ const Ranged=((Room,Combat,Retinue)=>{
     m.wind=Math.max(0,m.wind-dt);
     if(m.wind>0)return {};
     const {type,spots,radius,inner}=m.focus;
+    if(type==="spear"){
+      launch(scene,m);
+      m.focus=null;m.throwWait=2.4;m.throwTime=.35;m.cool=.48;
+      return {fired:type};
+    }
     // Урон проверяется только в момент удара, один раз за весь веер.
     if(p.jump<=.6&&inside(m.focus,p)){
       Combat.hurt(scene,m.unit?.damage??attacks[type].damage);
@@ -2530,14 +2584,36 @@ const Ranged=((Room,Combat,Retinue)=>{
     m.cast++;m.focus=null;m.cool=bow?1.72:2.16;
     return {fired:type};
   }
-  // После удара остаётся лишь короткий визуальный эффект.
+  function fly(scene,s,dt){
+    const p=scene.player;
+    // Короткие шаги не дают пролететь сквозь колонну или игрока при низком FPS.
+    for(let left=spearSpeed*dt;left>0;){
+      const step=Math.min(left,.08);
+      left-=step;
+      s.x+=s.vx*step;s.y+=s.vy*step;
+      s.h+=step*(s.slope-.014*step);s.slope-=.028*step;
+      if(s.h<=0||!scene.room.fits(s.x,s.y,.06))return false;
+      if(Math.hypot(p.x-s.x,p.y-s.y)<.43&&s.h>=p.jump&&s.h<=p.jump+1.85-.95*p.low){
+        Combat.hurt(scene,attacks.spear.damage);
+        return false;
+      }
+    }
+    return true;
+  }
   const lifetime=.43;
   function advance(scene,dt){
+    const spears=scene.spears;
+    if(spears)for(let i=spears.length-1;i>=0;i--)if(!fly(scene,spears[i],dt))spears.splice(i,1);
     const list=scene.impacts;
     for(let i=list.length-1;i>=0;i--)if((list[i].age+=dt)>=lifetime)list.splice(i,1);
   }
   const tau=Math.PI*2;
   function draw(m,scene){
+    for(const s of scene.spears){
+      m.along([s.x,s.h,s.y],[s.x+s.vx,s.h+s.slope,s.y+s.vy],()=>{
+        m.group(0,-1.45*s.size,0,0,s.size,()=>Fighters.spear(m,true));
+      });
+    }
     for(const enemy of scene.enemies){
       if(!enemy.focus)continue;
       const {type,spots,radius:r,inner}=enemy.focus,{color}=attacks[type],progress=charge(enemy);
@@ -2552,7 +2628,7 @@ const Ranged=((Room,Combat,Retinue)=>{
         if(inner)continue;
         // Разные знаки на полу помогают отличать атаки и без цвета.
         const line=(a,b,c,d)=>m.pipe(color,[q.x+a,.055,q.y+b],[q.x+c,.055,q.y+d],.034,.034,5,3);
-        if(type==="arrow"){
+        if(type==="arrow"||type==="spear"){
           line(0,-.52,0,.53);
           for(const s of [-1,1]){line(0,-.52,s*.26,-.22);line(0,.27,s*.17,.46)}
         }else if(type==="ice"||type==="star"){
@@ -3609,11 +3685,11 @@ const Fighters=(()=>{
       hood:u.hood||mage||bow&&u.floor!==0&&u.floor!==6,heavy:u.heavy,
       skull:u.skull||u.floor===1||u.floor===9,tier:u.floor};
   });
-  // Сохраняем оружие и боевую роль отряда. У каждого вида свой силуэт и комплект брони.
+  // Цвет ткани зависит от этажа, оружие и броня — от вида.
   const clans={
-    goblin:outfits.map(s=>({...s,skin:0x9dca48,shade:0x597725,plate:0x664635,
+    goblin:outfits.map(s=>({...s,weapon:"sword",bow:false,mage:false,skin:0x9dca48,shade:0x597725,plate:0x664635,
       trim:0xd59948,eyes:0xffe235,goblin:true,heavy:false,skull:false,hood:false})),
-    orc:outfits.map(s=>({...s,skin:0x62974c,shade:0x365235,plate:0x47454a,
+    orc:outfits.map(s=>({...s,weapon:"spear",bow:false,mage:false,skin:0x62974c,shade:0x365235,plate:0x47454a,
       trim:0xd49551,eyes:0xff521f,orc:true,heavy:true,skull:false,hood:false}))
   };
   function insignia(m,s){
@@ -3867,7 +3943,26 @@ const Fighters=(()=>{
         [(x+.046)*1.24,hem+(i%2)*.028,.208],[x*1.24,hem-.043,.211],6);
     }
   }
+  // Одна модель для оружия в руке и в полёте. Остриё на высоте 1,45.
+  function spear(m,flying=false){
+    m.post(0x865131,0,-.67,0,.042,1.71,.036,10,6);
+    m.post(steel,0,-.73,0,.023,.12,.052,8,5);
+    for(let i=0;i<5;i++)m.post(leather,0,-.15+i*.064,0,.047,.045,.047,8,6);
+    m.post(steel,0,.86,0,.066,.19,.05,8,5);
+    for(const h of [-.61,.81,.94])m.post(gilt,0,h,0,.06,.044,.061,8,5);
+    m.diamond(flying?0xff6623:bright,0,1.21,0,.234,.48,flying?3:5);
+    m.diamond(0xffe691,0,1.33,0,.158,.24,3);
+    if(flying)for(let i=0;i<4;i++){
+      const a=i*Math.PI/2,x=Math.cos(a),z=Math.sin(a);
+      m.pipe(0xff984a,[.09*x,1.17,.09*z],[.2*x,.54,.2*z],.034,.002,4,3);
+    }
+    for(const side of [-1,1]){
+      m.pipe(brass,[0,1.09,0],[side*.115,.98,0],.042,.006,5,5);
+      m.face(0xc43720,[0,-.55,0],[side*.116,-.62,0],[side*.087,-.4,0],[0,-.31,0],6);
+    }
+  }
   function blade(m,s){
+    if(s.orc)return spear(m);
     const {weapon:w,trim}=s;
     const long=w==="scythe"||w==="hammer"||w==="spear"||w==="trident";
     m.post(leather,0,long?-.67:-.31,0,.034,long?1.64:.56,.034,10,6);
@@ -3985,9 +4080,12 @@ const Fighters=(()=>{
     const delta=pose?aim-actor.slam.angle:0;
     const angle=pose?actor.slam.angle+Math.atan2(Math.sin(delta),Math.cos(delta))*pose.recover:aim;
     const recover=actor.recovery||1.1;
-    const swing=s.bow||s.mage||actor.caster?0:actor.wind>0?1-actor.wind/(actor.windLength||.6):
+    const swing=s.bow||s.mage||actor.caster||actor.focus?0:actor.wind>0?1-actor.wind/(actor.windLength||.6):
       Math.max(0,1-(recover-actor.cool)/Math.min(.32,recover));
     const draw=Ranged.charge(actor),lift=Math.min(1,draw*2.7);
+    const aiming=s.orc&&actor.focus?Math.min(1,draw*1.6):0;
+    const castForward=aiming*Math.max(0,(draw-.77)/.23);
+    const thrust=actor.wind>0?Math.max(0,(swing-.74)/.26):swing;
     const gait=Math.sin(actor.stride)*actor.walking,breath=Math.sin(time*2.7+actor.style);
     const bend=pose?.strike||0,pitch=pose?.pitch||0;
     const bob=pose?-.14*bend:Math.abs(gait)*.034+.009*breath;
@@ -4045,6 +4143,13 @@ const Fighters=(()=>{
           const shoulder=[arm,1.467,0];
           let elbow=[arm*1.26,1.162+(striking?.208*swing:0),.084+.071*gait*dir];
           let hand=striking?[-.444,1.11+swing*.436,.381+.098*swing]:[.412,guard?1.27:.984,.397];
+          if(s.orc&&striking){
+            const release=actor.throwTime>0?actor.throwTime/.35:0;
+            const forward=thrust+release+castForward;
+            elbow=[-.61,1.16+.42*aiming+.21*forward,.09-.36*aiming+.23*forward];
+            hand=[-.48+.21*forward,1.11+.65*aiming-.145*castForward+.5*release,
+              .38-.63*aiming+.25*castForward-.32*swing+.6*thrust-.38*release+.46*Math.sin(Math.PI*release)];
+          }
           if(pose){
             const {lift:raised,arc}=pose;
             if(striking){
@@ -4102,10 +4207,11 @@ const Fighters=(()=>{
           }else if(striking){
             const strike=actor.cool>0&&swing>0?(1-swing)*1.67:0;
             const tilt=pose?.lift||0;
-            const weaponPitch=pose ? .31-.92*tilt+1.05*bend : .31-swing*.99+strike;
-            const roll=pose ? .34*(1-bend)-.21*tilt : .34+.081*gait;
+            const weaponPitch=s.orc?.43+1.08*aiming+1.22*Math.min(1,swing*2.1):
+              pose ? .31-.92*tilt+1.05*bend : .31-swing*.99+strike;
+            const roll=s.orc?-.12*thrust:pose ? .34*(1-bend)-.21*tilt : .34+.081*gait;
             m.group(...hand,0,1,()=>{
-              part(m,key+"weapon",q=>blade(q,s));
+              if(!actor.throwTime)part(m,key+"weapon",q=>blade(q,s));
               if(pose){
                 for(const sign of [-1,1]){
                   m.box(0xff9f23,sign*.237,.86,0,.056,.326,.298,3);
@@ -4124,7 +4230,7 @@ const Fighters=(()=>{
       },pitch);
     });
   }
-  return {draw,names};
+  return {draw,names,spear};
 })();
 
 </script>
@@ -5890,6 +5996,7 @@ const Locale=(()=>{
     ["ЗАМЕДЛЕНИЕ","SLOWED"],
     ["ОТРАВЛЕНИЕ","POISONED"],
     ["Стрела","Arrow"],
+    ["Копьё","Spear"],
     ["Огонь","Fire"],
     ["Лёд","Ice"],
     ["Веер","Fan"],
@@ -6255,7 +6362,7 @@ window.SiteUI=(()=>{
       ["Dodge",touch?"Move out of glowing circles. Tap the up arrow to jump or the sliding figure to slide. Clear the hall and walk through an open arch.":"Step out of glowing circles. Jump with Space or slide with C. Clear the hall and walk through an open arch."],
       ["Stock up",touch?"Walk up to crystals, gold and runes. Open Bag to use supplies. Map shows cleared rooms. Tap Pause for settings.":"Walk up to crystals, gold and runes. Use Tab for inventory, M for the map and Esc for settings in the pause menu."],
       ["Make camp","After a boss, rest on the hay, trade or enchant a weapon. Use the fire to set a checkpoint, save to a slot or recover lost lives for 35 gold. Three deaths start a new run."],
-      ["Labyrinths and secrets","Even floors have winding routes. Purple arches lead to side rooms. Look for fine cracks in the stone. A bullet may reveal a room missing from the map."]
+      ["Labyrinths and secrets","Look for purple arches on floors 2 and 8 in the campaign and every even floor in Endless. Shoot fine cracks in the stone to reveal a room missing from the map."]
     ]:[
       ["Движение",touch?"Веди левый джойстик до края, чтобы бежать. Проведи пальцем по залу, чтобы повернуть камеру.":"Ходи клавишами WASD. Зажми Shift, чтобы бежать. Поворачивай камеру мышью или стрелками."],
       ["Прицел и огонь",touch?"Зажми красную кнопку для атаки. Двигай палец по ней, чтобы вести огонь на ходу. Кнопка прицела приближает цель. Помощь работает с пулемётом и дробовиком.":"Нажми левую кнопку мыши или F для атаки. Зажми правую кнопку, чтобы прицелиться из пулемёта или дробовика."],
@@ -6263,7 +6370,7 @@ window.SiteUI=(()=>{
       ["Уклонение",touch?"Выбегай из светящихся кругов. Стрелка вверх отвечает за прыжок, фигурка рядом — за подкат. После зачистки пройди через открытую арку.":"Выбегай из светящихся кругов. Пробел отвечает за прыжок, C — за подкат. После зачистки пройди через открытую арку."],
       ["Припасы",touch?"Подходи к кристаллам, монетам и рунам. Открой сумку, чтобы использовать припасы. На карте видны зачищенные залы. Настройки доступны в паузе.":"Подходи к кристаллам, монетам и рунам. Tab открывает инвентарь, M — карту. Настройки доступны в меню паузы по Esc."],
       ["Привал","После босса отдохни на сене, загляни к торговцу или алтарю. Костёр даёт точку возрождения, позволяет выбрать слот сохранения и вернуть жизни за 35 монет. После трёх смертей начнётся новый забег."],
-      ["Лабиринты и тайники","На чётных этажах ищи обходы за фиолетовыми арками. Заметишь тонкую трещину в кладке — выстрели в неё. За стеной может быть комната, которой нет на карте."]
+      ["Лабиринты и тайники","Ищи фиолетовые арки на 2-м и 8-м этажах кампании и на каждом чётном этаже в бесконечном режиме. Выстрели в тонкую трещину в кладке, чтобы открыть тайник. На карте его нет."]
     ];
     return pages;
   }
@@ -6304,16 +6411,16 @@ window.SiteUI=(()=>{
     const pages=steps();
     if(!touch)pages.splice(0,5);
     pages.push(...(en()?[
-      ["Campaign","Each floor has its own defenders. Goblins occupy the extra maze rooms on floors 2 and 4. Orcs guard those on floors 6, 8 and 10. Only Endless mixes them in one squad."],
-      ["Goblins and orcs","Goblins are small and quick. Aim lower to hit them. Orcs tower over the others and have a longer melee reach."],
+      ["Campaign","Each floor has its own defenders. Goblins occupy the extra labyrinth rooms on floor 2. Orcs guard those on floor 8. Only Endless mixes them in one squad."],
+      ["Goblins and orcs","Small, fast goblins rush you in packs. Their hits are weak. Aim low and keep moving. Tall orcs throw spears and thrust up close. Dodge sideways or take cover behind a pillar."],
       ["Endless","Each cycle shuffles all ten locations without an immediate repeat. Enemies grow in number and health. Pick one upgrade per boss. Upgrades stack until the run ends."],
       ["Supplies","Search for crystals near walls. Fire to interrupt a shotgun reload. A can lasts 20 seconds. You keep your loaded rounds between floors. The merchant sells ammo and has limited stock at each camp."],
       ["At camp",touch?"Tap the action button near a station. Tap the purse in your bag to count your coins.":"Press E near a station. Hover over the purse in your inventory to count your coins."],
       ["Runes","Mages sometimes drop runes. You can remove a rune at the altar for free. Only the sword can unleash a blade of light."],
       ["Saving","The run saves automatically on this device. Save at a campfire to keep a separate copy. Choose Load from the main menu to return to it."]
     ]:[
-      ["Кампания","У каждого этажа свой отряд. В дополнительных комнатах лабиринта на 2-м и 4-м этажах живут гоблины, на 6-м, 8-м и 10-м — орки. Вместе они встречаются только в бесконечном режиме."],
-      ["Гоблины и орки","Гоблины низкие и быстрые. Целься чуть ниже. Орки выше остальных и в ближнем бою достают дальше."],
+      ["Кампания","У каждого этажа свой отряд. В дополнительных комнатах лабиринта на 2-м этаже живут гоблины, на 8-м — орки. Вместе они встречаются только в бесконечном режиме."],
+      ["Гоблины и орки","Маленькие гоблины быстро налетают стаей, но бьют слабо. Целься ниже и двигайся. Высокие орки метают копья и колют ими вблизи. Уходи в сторону или прячься за колонной."],
       ["Бесконечный режим","Все десять локаций идут в случайном порядке без повторов подряд. На каждом этаже врагов больше, а их здоровье растёт. За каждого босса выбери одно улучшение. Эффекты складываются до конца забега."],
       ["Припасы","Ищи кристаллы у стен. Дробовик заряжается по одному патрону. Огонь прервёт зарядку. Канистры хватает на 20 секунд. При спуске патроны остаются в магазинах. Их можно докупить у торговца. Запас товаров ограничен на каждом привале."],
       ["В пещере",touch?"Нажми кнопку действия рядом с нужным местом. Чтобы узнать запас золота, коснись мешочка в сумке.":"Нажми E у нужного места. Чтобы узнать запас золота, наведи курсор на мешочек в инвентаре."],
@@ -6720,7 +6827,7 @@ window.SiteUI=(()=>{
     scene={room,look,template:game.camp?{name:"Пещера у костра"}:template,enemies,taken:game.camp||!D.hasSupplies(game),active:game.active,
       camp:game.camp,lit:game.checkpoint===game.current,drops:D.piles(game),nextSpawn:enemies.length,enchant:game.enchant,blades:[],swing:0,
       gear,slot:gear.slot,cooldown:timers[gear.slot],throttle:0,chain:0,ammo:game.ammo,
-      rules:D.rules(game),maxHp:D.maxHealth(game),impacts:[],hazards:[],player,damage:0,hit:0,flash:0,time:0,notice:"",floor:D.theme(game,plan.floor)};
+      rules:D.rules(game),maxHp:D.maxHealth(game),impacts:[],spears:[],hazards:[],player,damage:0,hit:0,flash:0,time:0,notice:"",floor:D.theme(game,plan.floor)};
     Room.populate(scene,game);
     if(playing)Sound.score(scene);
     surroundings();
@@ -6902,6 +7009,7 @@ window.SiteUI=(()=>{
     if(count&&!scene.enemies.length&&Room.wave(scene))announce("Подкрепление",1.3);
     if(count&&!scene.enemies.length){
       scene.impacts.length=0;
+      scene.spears.length=0;
       scene.player.poison=0;scene.player.push=null;
       game=D.clear(game);
       if(scene.template.boss)Sound.score(scene);
@@ -7021,8 +7129,8 @@ window.SiteUI=(()=>{
       }
       if(m.healing)m.healing=Math.max(0,m.healing-dt);
       const range=Retinue.reach(m),dist=Math.hypot(m.x-p.x,m.y-p.y);
-      const shooter=Ranged.isShooter(m);
-      const action=shooter?Ranged.act(scene,m,dt,dist):null;
+      const action=Ranged.act(scene,m,dt,dist);
+      const shooter=!!action;
       const walking=shooter?(action.pursue||action.retreat):!m.wind&&dist>range;
       m.walking+=((walking?1:0)-m.walking)*(1-Math.exp(-dt*9));
       if(shooter&&!action.pursue){
@@ -7042,7 +7150,7 @@ window.SiteUI=(()=>{
             if(!p.hp){death();return}
           }
         }
-      }else if(!shooter&&dist<range&&Room.visible(room,m,p)){
+      }else if(!shooter&&dist<=range&&Room.visible(room,m,p)){
         if(m.cool<=0)Retinue.windup(m);
       }else{
         const q=Room.chase(room,m,p,costs);
