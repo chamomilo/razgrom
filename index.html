@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.7.0">
+<meta name="version" content="0.7.1">
 <title>Разгром • Три жизни</title>
 <style>
 *{box-sizing:border-box}
@@ -289,7 +289,7 @@ body:not(.at-menu) #sparks{display:none}
     </div>
     <p id="start-error" role="alert"></p>
   </section>
-  <div class="edition">Версия 0.7.0</div>
+  <div class="edition">Версия 0.7.1</div>
 </div>
 <div class="tools">
   <button id="sound" aria-label="Выключить звук" title="Выключить звук" aria-pressed="true">
@@ -303,7 +303,8 @@ body:not(.at-menu) #sparks{display:none}
   <div class="row"><h2 id="guide-title">Управление</h2><form method="dialog"><button class="dismiss" aria-label="Закрыть">×</button></form></div>
   <p>Пройди десять этажей и победи их стражей. Выбегай из светящихся кругов перед ударом босса или перепрыгивай их. Арки откроются после зачистки зала. После третьей гибели подземелье изменится.</p>
   <p>Ищи у стен тайники со светящимся кристаллом. Шанс найти припасы в зале зависит от сложности. При первом спуске на новый этаж магазины и бак пополняются.</p>
-  <p>Уходи от стрел подкатом и прячься от заклинаний за колоннами. Лёд замедляет движение. Дробовик заряжается по одному патрону. Чтобы прервать зарядку, нажми огонь.</p>
+  <p>Лучники и маги отмечают место удара на полу. Золотой круг означает стрелу, оранжевый — огонь, голубой — лёд, фиолетовые — веер. Выйди из круга или прыгни перед ударом. Лёд замедляет движение.</p>
+  <p>Дробовик заряжается по одному патрону. Чтобы прервать зарядку, нажми огонь.</p>
   <div class="guide-keys">
     <div><kbd>W A S D</kbd>Движение</div><div><kbd>Мышь</kbd>Обзор</div>
     <div><kbd>Shift</kbd>Бег</div><div><kbd>ЛКМ</kbd>Атака</div>
@@ -1183,92 +1184,117 @@ if(typeof module!=="undefined"&&module.exports)module.exports=Combat;
 
 </script>
 <script>
-// Координата h — высота над полом. Цель фиксируется перед выпуском снаряда.
+// Лучник и маг отмечают пол в начале замаха. Точка удара остаётся на месте.
 const Ranged=((Room,Combat)=>{
   const attacks={
-    arrow:{speed:13,gravity:5,damage:12,radius:.05,color:0xffcf78,label:"Стрела"},
-    fire:{speed:6.4,gravity:0,damage:20,radius:.18,color:0xff6224,label:"Огонь"},
-    ice:{speed:9,gravity:0,damage:8,radius:.11,color:0x55deff,label:"Лёд"},
-    void:{speed:7.6,gravity:0,damage:8,radius:.1,color:0xe081ff,label:"Веер"}
+    arrow:{damage:12,radius:1.65,color:0xffcb45,label:"Стрела"},
+    fire:{damage:20,radius:2.25,color:0xff5726,label:"Огонь"},
+    ice:{damage:8,radius:1.95,color:0x50dcff,label:"Лёд"},
+    void:{damage:8,radius:1.4,color:0xcc78ff,label:"Веер"}
   };
   const spells=["fire","ice","void"];
   const kind=m=>m.role==="archer"?"arrow":spells[m.cast%spells.length];
   const isShooter=m=>m.role==="archer"||m.role==="mage";
   const duration=m=>m.role==="archer"?.92:1.16;
   const charge=m=>m.wind>0?1-m.wind/duration(m):0;
-  function release(scene,m){
-    const type=kind(m),spec=attacks[type],target=m.focus;
-    const a=Math.atan2(target.x-m.x,target.y-m.y),sn=Math.sin(a),cs=Math.cos(a);
-    const offset=type==="arrow"?.09:.39;
-    const from={x:m.x+.46*sn+offset*cs,y:m.y+.46*cs-offset*sn};
-    if(!Room.visible(scene.room,m,from,spec.radius)||!scene.room.fits(from.x,from.y,spec.radius))return;
-    const dx=target.x-from.x,dy=target.y-from.y;
-    const heading=Math.atan2(dx,dy),time=Math.max(.08,Math.hypot(dx,dy)/spec.speed);
-    const h=type==="arrow"?1.57:1.54;
-    for(const angle of type==="void"?[-.235,0,.235]:[0]){
-      scene.missiles.push({...from,h,type,life:4,vx:Math.sin(heading+angle)*spec.speed,
-        vy:Math.cos(heading+angle)*spec.speed,vh:(target.h-h)/time+.5*spec.gravity*time});
+  const inside=(focus,p)=>focus.spots.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<=attacks[focus.type].radius);
+
+  function lock(scene,m){
+    const {x,y}=scene.player,type=kind(m),spots=[{x,y}];
+    if(type==="void"){
+      const a=Math.atan2(y-m.y,x-m.x),spacing=attacks.void.radius*2+.18;
+      for(const sign of [-1,1]){
+        const q={x:x-sign*Math.sin(a)*spacing,y:y+sign*Math.cos(a)*spacing};
+        if(scene.room.fits(q.x,q.y,.22)&&Room.visible(scene.room,m,q,.1))spots.push(q);
+      }
     }
-    return type;
+    m.focus={x,y,type,spots};
+    m.wind=duration(m);
   }
-  // Пока нет прямой видимости, стрелок пользуется тем же поиском пути, что и пехота.
   function act(scene,m,dt,dist){
     const p=scene.player,bow=m.role==="archer";
-    if(dist>(bow?19:16)||!Room.visible(scene.room,m,p,.12)){
-      m.wind=0;m.focus=null;
-      return {pursue:true};
+    if(!m.wind){
+      if(dist>(bow?19:16)||!Room.visible(scene.room,m,p,.12))return {pursue:true};
+      if(m.cool>0)return {retreat:dist<4.2};
+      lock(scene,m);
     }
-    if(!m.wind&&m.cool<=0)m.wind=duration(m);
-    if(m.wind>0){
-      if(!m.focus||m.wind>.33)m.focus={x:p.x,y:p.y,h:1.22+p.jump-.63*p.low};
-      m.wind=Math.max(0,m.wind-dt);
-      if(!m.wind){
-        const fired=release(scene,m);
-        m.cast++;m.focus=null;m.cool=bow?1.72:2.16;
-        return {fired};
-      }
+    m.wind=Math.max(0,m.wind-dt);
+    if(m.wind>0)return {};
+    const {type,spots}=m.focus;
+    // Урон проверяется только в момент удара, один раз за весь веер.
+    if(p.jump<=.6&&inside(m.focus,p)){
+      Combat.hurt(scene,attacks[type].damage);
+      if(type==="ice")p.frost=1.65;
     }
-    return {retreat:!m.wind&&dist<4.2};
+    scene.impacts.push({type,spots,age:0});
+    m.cast++;m.focus=null;m.cool=bow?1.72:2.16;
+    return {fired:type};
   }
+  // После удара остаётся лишь короткий визуальный эффект.
+  const lifetime=.43;
   function advance(scene,dt){
-    const {missiles,room,player:p}=scene;
-    for(let i=missiles.length-1;i>=0;i--){
-      const q=missiles[i],a=attacks[q.type];
-      q.life-=dt;
-      // Короткие шаги исключают пролёт сквозь колонну или игрока на редких кадрах.
-      const steps=Math.max(1,Math.ceil(dt*Math.hypot(a.speed,q.vh)/.08)),t=dt/steps;
-      for(let j=0;j<steps&&q.life>0;j++){
-        q.x+=q.vx*t;q.y+=q.vy*t;
-        q.h+=q.vh*t-.5*a.gravity*t*t;q.vh-=a.gravity*t;
-        if(q.h<=0||q.h>=9||!room.fits(q.x,q.y,a.radius)){q.life=0;break}
-        if(Math.hypot(q.x-p.x,q.y-p.y)>.29+a.radius)continue;
-        if(q.h<p.jump-a.radius||q.h>p.jump+1.79-.91*p.low+a.radius)continue;
-        Combat.hurt(scene,a.damage);
-        if(q.type==="ice")p.frost=1.65;
-        q.life=0;
+    const list=scene.impacts;
+    for(let i=list.length-1;i>=0;i--)if((list[i].age+=dt)>=lifetime)list.splice(i,1);
+  }
+  const tau=Math.PI*2;
+  function draw(m,scene){
+    for(const enemy of scene.enemies){
+      if(!enemy.focus)continue;
+      const {type,spots}=enemy.focus,{radius:r,color}=attacks[type],progress=charge(enemy);
+      for(const q of spots){
+        // Верхушки видны даже вблизи, когда край круга ниже поля зрения.
+        for(let i=0;i<16;i++){
+          const a=tau*i/16,x=q.x+r*Math.cos(a),y=q.y+r*Math.sin(a);
+          const h=(i%2?.28:.68)+.17*progress+.08*Math.sin(8*scene.time+i);
+          m.pipe(color,[x,.04,y],[x,h,y],.027,.004,4,3);
+          if(!(i%2))m.diamond(color,x,h+.065,y,.085,.17,3);
+        }
+        // Разные знаки на полу помогают отличать атаки и без цвета.
+        const line=(a,b,c,d)=>m.pipe(color,[q.x+a,.055,q.y+b],[q.x+c,.055,q.y+d],.034,.034,5,3);
+        if(type==="arrow"){
+          line(0,-.52,0,.53);
+          for(const s of [-1,1]){line(0,-.52,s*.26,-.22);line(0,.27,s*.17,.46)}
+        }else if(type==="ice"){
+          for(let j=0;j<6;j++){
+            const a=tau*j/6,x=Math.cos(a),y=Math.sin(a);
+            line(0,0,x*.62,y*.62);
+            for(const s of [-1,1])line(x*.31,y*.31,x*.45-s*y*.13,y*.45+s*x*.13);
+          }
+        }else if(type==="fire"){
+          for(const s of [-1,1]){
+            line(0,-.78,s*.43,.14);line(s*.43,.14,0,.6);line(0,.6,0,-.09);
+          }
+        }else for(let j=-1;j<=1;j++)line(0,.43,j*.41,j?-.23:-.54);
       }
-      if(q.life<=0)missiles.splice(i,1);
+    }
+    for(const {type,spots,age} of scene.impacts){
+      const {color,radius:r}=attacks[type],t=age/lifetime,fade=1-t;
+      for(const q of spots){
+        const point=(i,d,h)=>[q.x+d*Math.cos(i*tau/40),h,q.y+d*Math.sin(i*tau/40)];
+        const d=r*(1-fade*fade);
+        for(let i=0;i<40;i++)m.face(color,point(i,d,.067),point(i+1,d,.067),
+          point(i+1,d+.14*fade,.067),point(i,d+.14*fade,.067),3);
+        for(let i=0;i<40;i+=4){
+          const dist=r*(i%8?.34:.66),base=point(i,dist,.04);
+          const h=(i%8?1.35:.94)*Math.min(1,.37+t*5)*fade;
+          if(type==="arrow"){
+            const end=point(i,dist+.13*h,h);
+            m.pipe(0xb47036,base,end,.023,.016,6,7);
+            for(const sign of [-1,1]){
+              const vane=point(i+sign*.72,dist+.13*h,h*.94);
+              m.face(color,point(i,dist+.085*h,h*.66),vane,end,null,3);
+            }
+          }else if(type==="ice"){
+            m.pipe(0x9feaff,base,point(i,dist+.23*h,h),.19*fade,0,5,3);
+          }else if(type==="fire"){
+            m.pipe(color,base,point(i,dist+.15*fade,h),.24*fade,0,7,3);
+            m.pipe(0xffc33e,base,point(i,dist-.17*fade,h*.74),.154*fade,0,6,3);
+          }else m.diamond(color,base[0],h*.62,base[2],.32*fade,h,3);
+        }
+      }
     }
   }
-  function draw(mesh,q,time){
-    const a=attacks[q.type],head=[q.x,q.h,q.y];
-    const back=d=>[q.x-q.vx*d/a.speed,q.h-q.vh*d/a.speed,q.y-q.vy*d/a.speed];
-    if(q.type==="arrow"){
-      mesh.pipe(0xc2874a,back(.89),head,.019,.016,7,7);
-      mesh.pipe(0xffe6ac,back(.12),head,.057,0,6,3);
-      mesh.pipe(0xfba351,back(.91),back(.68),.054,.015,5,3);
-      return;
-    }
-    const r=a.radius;
-    mesh.pipe(a.color,back(.64),head,0,r,8,3);
-    if(q.type==="ice")mesh.pipe(0xccfaff,head,back(-.3),r,0,6,3);
-    else mesh.orb(0xffe6af,...head,r*.86,r*.86,r*.86,3,8);
-    for(let i=0;i<6;i++){
-      const angle=time*9+i*Math.PI/3,b=back(.03*i),v=Math.cos(angle)*r,w=Math.sin(angle)*r;
-      mesh.pipe(a.color,[b[0]+v,b[1]+w,b[2]-v],back(.36+i*.048),r*.32,0,5,3);
-    }
-  }
-  return {isShooter,kind,charge,attacks,act,advance,draw};
+  return {isShooter,kind,charge,inside,attacks,act,advance,draw};
 })(typeof module!=="undefined"&&module.exports?require("./room"):Room,
    typeof module!=="undefined"&&module.exports?require("./combat"):Combat);
 if(typeof module!=="undefined"&&module.exports)module.exports=Ranged;
@@ -1455,7 +1481,7 @@ const Sound=(()=>{
   }
   function cast(type){
     if(!ctx||!enabled)return;
-    if(type==="arrow"){burst(0,8400,.14,.23);burst(.06,3100,.31,.11);return}
+    if(type==="arrow"){burst(0,6800,.1,.24);burst(.012,510,.26,.45);return}
     const tone=ctx.createOscillator(),gain=ctx.createGain(),t=ctx.currentTime;
     const hz={fire:190,ice:1240,void:460}[type];
     tone.type="triangle";tone.frequency.setValueAtTime(hz,t);
@@ -2635,7 +2661,7 @@ const Models=(()=>{
       }
     }
     for(const enemy of scene.enemies)Fighters.draw(m,enemy,scene,part);
-    for(const shot of scene.missiles)Ranged.draw(m,shot,time);
+    Ranged.draw(m,scene);
     Guardians.draw(m,scene);
     return m.buffer();
   }
@@ -2683,6 +2709,9 @@ function makeRenderer(canvas) {
     uniform bool weapon;
     uniform vec2 middle;
     uniform vec3 shadows[12];
+    uniform int markCount;
+    uniform vec4 marks[8];
+    uniform vec3 markColors[8];
     uniform sampler2D grain;
     out vec4 color;
     float hash(vec2 p){
@@ -2766,6 +2795,19 @@ function makeRenderer(canvas) {
           vec2 offset=(pos.xz-shadows[i].xy)*vec2(.85,1.2);
           outc*=.31+.69*smoothstep(.03,1.,dot(offset,offset)*shadows[i].z);
         }
+        // На камне и ковре граница круга совпадает с радиусом урона.
+        for(int i=0;i<markCount;i++){
+          vec4 mark=marks[i];
+          float r=length(pos.xz-mark.xy)/mark.z;
+          if(r>1.12)continue;
+          float border=abs(1.-r);
+          float rim=1.-smoothstep(.012,.029,border);
+          float glow=1.-smoothstep(.0,.12,border);
+          float pulse=1.-smoothstep(.008,.025,abs(r-(.29+.70*mark.w)));
+          float fill=(1.-smoothstep(.96,1.,r))*(.12+.19*mark.w);
+          outc=mix(outc,markColors[i],fill+.34*glow);
+          outc+=markColors[i]*(rim+.54*pulse+.18*glow);
+        }
       }
       if(mat==0.)outc+=vec3(.11,.12,.17)*pow(1.-clamp(dot(norm,v),0.,1.),4.);
       if(mat==3.)outc=tint*1.26;
@@ -2811,7 +2853,26 @@ function makeRenderer(canvas) {
   gl.enable(gl.DEPTH_TEST);
   gl.clearColor(.062,.04,.088,1);
   const u={};
-  for(const name of ["eye","view","lights","firelight","t","flash","weapon","middle","shadows","zoom","lens"])u[name]=gl.getUniformLocation(program,name);
+  for(const name of ["eye","view","lights","firelight","t","flash","weapon","middle","shadows","zoom","lens","marks","markColors","markCount"])u[name]=gl.getUniformLocation(program,name);
+  // В зале не более двух лучников и двух магов с тремя кругами на каждого.
+  const marks=new Float32Array(8*4),colors=new Float32Array(8*3);
+  function targets(enemies){
+    let count=0;
+    for(const m of enemies){
+      if(!m.focus)continue;
+      const {color,radius}=Ranged.attacks[m.focus.type];
+      for(const q of m.focus.spots){
+        marks.set([q.x,q.y,radius,Ranged.charge(m)],count*4);
+        colors.set([(color>>16)/255,((color>>8)&255)/255,(color&255)/255],count*3);
+        count++;
+      }
+    }
+    gl.uniform1i(u.markCount,count);
+    if(count){
+      gl.uniform4fv(u.marks,marks);
+      gl.uniform3fv(u.markColors,colors);
+    }
+  }
   const dynamic=gl.createBuffer(),halls=new Map();
   let visible;
   function paint(buf,size){
@@ -2884,6 +2945,7 @@ function makeRenderer(canvas) {
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform1f(u.t,time);gl.uniform1f(u.flash,flash);gl.uniform1i(u.weapon,0);
     gl.uniform1f(u.zoom,zoom);
+    targets(enemies);
     for(const neighbor of scene.nearby){
       const pose=Passages.transform(neighbor.door,p);
       drawHall(neighbor,{...pose,pitch:p.pitch},y);
@@ -2913,14 +2975,6 @@ function makeRenderer(canvas) {
       const flame=c.createRadialGradient(x,y,0,x,y,Math.min(450,s*1.7));
       flame.addColorStop(0,flameColor+"99");flame.addColorStop(.24,flameColor+"39");flame.addColorStop(1,flameColor+"00");
       c.fillStyle=flame;c.fillRect(x-2*s,y-2*s,s*4,s*4);
-    }
-    for(const q of scene.missiles){
-      const loc=project(q.x,q.h,q.y);
-      if(!loc||!Room.visible(r,p,q))continue;
-      const [x,y,scale]=loc,a=Ranged.attacks[q.type],radius=Math.min(148,scale*a.radius*4.2);
-      const glow=c.createRadialGradient(x,y,0,x,y,radius),color="#"+a.color.toString(16).padStart(6,"0");
-      glow.addColorStop(0,color+"d0");glow.addColorStop(1,color+"00");
-      c.fillStyle=glow;c.fillRect(x-radius,y-radius,2*radius,2*radius);
     }
     c.globalCompositeOperation="source-over";
     for(const m of enemies){
@@ -2953,6 +3007,21 @@ function makeRenderer(canvas) {
     }
     if(p.slide>0||p.run>.5)label(p.slide>0?"ПОДКАТ":"БЕГ",W-30,46,22,"#ffe4b2","right");
     if(p.frost>0)label("ЗАМЕДЛЕНИЕ",W-30,76,19,"#9ce7ff","right");
+    // Взгляд прямо или через прицел скрывает пол у ног. Дублируем только угрозы под игроком.
+    const danger=enemies.filter(m=>m.focus&&Ranged.inside(m.focus,p)).sort((a,b)=>a.wind-b.wind);
+    for(const [i,m] of danger.entries()){
+      const spec=Ranged.attacks[m.focus.type],color="#"+spec.color.toString(16).padStart(6,"0");
+      const x=W/2,base=H-41-i*47;
+      c.fillStyle="#100b10e6";c.fillRect(x-104,base-33,208,42);
+      const dial=(end,tint)=>{
+        c.strokeStyle=tint;c.lineWidth=3;c.beginPath();
+        c.arc(x-80,base-12,12,-Math.PI/2,Math.PI*(end*2-.5));c.stroke();
+      };
+      dial(1,color+"50");dial(Ranged.charge(m),color);
+      c.fillStyle=color;c.beginPath();c.arc(x-80,base-12,4,0,Math.PI*2);c.fill();
+      const seconds=(Math.ceil(m.wind*10)/10).toFixed(1).replace(".",",");
+      label(spec.label.toUpperCase()+"   "+seconds+" с",x+16,base-5,20,color,"center");
+    }
     if(scene.open.size){
       const options=[];
       for(const d of r.doors){
@@ -3392,7 +3461,7 @@ window.SiteUI=(()=>{
     const player=pose||{...room.start,...Movement.initial(),hp:100,a:0,pitch:0};
     scene={room,look,template,enemies,taken:!D.hasSupplies(game),active:game.active,
       gear,slot:gear.slot,cooldown:timers[gear.slot],throttle:0,chain:0,ammo:game.ammo,
-      rules:D.modes[game.mode],missiles:[],hazards:[],player,damage:0,hit:0,flash:0,time:0,notice:"",floor:plan.floor};
+      rules:D.modes[game.mode],impacts:[],hazards:[],player,damage:0,hit:0,flash:0,time:0,notice:"",floor:plan.floor};
     if(template.id===game.floors[plan.floor].main[0].id)announce(D.depths[plan.floor].name,2.5);
     surroundings();
     save();hud();
@@ -3547,7 +3616,7 @@ window.SiteUI=(()=>{
     if(!targets)return;
     scene.hit=.15;
     if(!scene.enemies.length){
-      scene.missiles.length=0;
+      scene.impacts.length=0;
       game=D.clear(game);
       surroundings();
       save();hud();
@@ -3601,6 +3670,7 @@ window.SiteUI=(()=>{
     if(scene.cooldown===0&&trigger){pending=false;shoot()}
     Sound.motor(scene.throttle,scene.hit>0);
     if(!playing)return;
+    Ranged.advance(scene,dt);
     const costs=enemies.length?Room.field(room,p):null;
     for(const m of enemies){
       m.cool-=dt;
@@ -3635,7 +3705,6 @@ window.SiteUI=(()=>{
       }
     }
     Room.separate(room,enemies);
-    Ranged.advance(scene,dt);
     if(scene.template.boss){
       const warning=Guardians.advance(scene,dt);
       if(warning){
