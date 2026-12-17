@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.8.0">
+<meta name="version" content="0.9.0">
 <title>Разгром • Три жизни</title>
 <style>
 *{box-sizing:border-box}
@@ -289,7 +289,7 @@ body:not(.at-menu) #sparks{display:none}
     </div>
     <p id="start-error" role="alert"></p>
   </section>
-  <div class="edition">Версия 0.8.0</div>
+  <div class="edition">Версия 0.9.0</div>
 </div>
 <div class="tools">
   <button id="sound" aria-label="Выключить звук" title="Выключить звук" aria-pressed="true">
@@ -881,7 +881,7 @@ const Retinue=(()=>{
     m.wind=m.windLength=enraged(m) ? .7*time : time;
   }
   function swing(m){
-    const hit=heavyTurn(m)?28:enraged(m)?26:m.unit?.damage??(m.boss?36:20);
+    const hit=heavyTurn(m)?28:enraged(m)?26:m.unit?.damage??(m.boss?36:m.minion?10:20);
     if(["double","eclipse"].includes(m.unit?.perk))m.second=!m.second;
     m.cool=m.recovery=m.second ? .13 : 1.1;
     return hit;
@@ -1009,7 +1009,8 @@ const Room = ((catalogue,retinue) => {
         speed:(1.18+(i%3)*.14+.035*tier)*(unit.speed||1),style:unit.index,role,unit};
     });
     if(boss)mobs.unshift({x:cx,y:cy-1,boss:true,hp:14+5*tier,speed:1.6+.045*tier,
-      style:tier<3?3+tier:5+tier,special:2.5,cycle:0});
+      style:tier<3?3+tier:5+tier,special:2.5,cycle:0,
+      ...(tier===1?{caster:true,role:"mage",hp:36,special:.6,altitude:0,shield:false}:{})});
     return {width,height,cx,cy,blocked,fits,grid,start,supply,relic,lamps,hangings,storage,mobs};
   }
 
@@ -1052,6 +1053,7 @@ const Room = ((catalogue,retinue) => {
   function separate(room,mobs){
     for(let i=0;i<mobs.length;i++)for(let j=i+1;j<mobs.length;j++){
       const a=mobs[i],b=mobs[j];
+      if(a.altitude>2.2||b.altitude>2.2)continue;
       const dx=b.x-a.x,dy=b.y-a.y,dist=Math.hypot(dx,dy);
       const gap=(a.boss||b.boss?1.64:1.07)-dist;
       if(gap<=0)continue;
@@ -1059,7 +1061,7 @@ const Room = ((catalogue,retinue) => {
       const push=(m,s)=>{
         if(room.fits(m.x+s*x,m.y+s*y,.2)){m.x+=s*x;m.y+=s*y}
       };
-      const share=a.boss ? .15 : b.boss ? .85 : .5;
+      const share=a.slam||a.caster ? 0 : b.slam||b.caster ? 1 : a.boss ? .15 : b.boss ? .85 : .5;
       push(a,-gap*share);
       push(b,gap*(1-share));
     }
@@ -1274,14 +1276,14 @@ const Combat=((R,M)=>{
         if(front<=0||front>=nearest)continue;
         if(saw&&Math.hypot(dx,dy)>(m.boss?2.95:2.1))continue;
         if(shotgun&&front>14)continue;
-        const height=eye+slope*front;
+        const height=eye+slope*front-(m.altitude||0);
         const pad=saw?.3:0;
         if(height < -pad||height>(m.boss?4.1:2.13)+pad)continue;
         if(Math.abs(dx*cos+dy*sin)>(m.boss?1.05:.56)+pad)continue;
         if(!R.visible(room,p,m))continue;
         target=m;nearest=front;
       }
-      if(target)hits.set(target,(hits.get(target)||0)+1);
+      if(target&&!target.shield)hits.set(target,(hits.get(target)||0)+1);
     }
     for(const [target,count] of hits){
       target.hp-=.75*(scene.rules?.player??1)*Math.min(shotgun?8:1,count)*(boost&&!saw?2:1);
@@ -1311,6 +1313,7 @@ const Ranged=((Room,Combat,Retinue)=>{
     void:{damage:8,radius:1.4,color:0xcc78ff,label:"Веер"},
     stone:{damage:16,radius:2.65,color:0xff9b54,label:"Магия",sound:"fire"},
     bone:{damage:12,radius:1.48,color:0x81ffcd,label:"Магия",sound:"ice"},
+    spike:{damage:16,radius:1.75,color:0x5affea,label:"Кость"},
     bell:{damage:16,radius:4.45,inner:1.45,color:0xe296ff,label:"Магия",sound:"void"},
     plague:{damage:8,radius:1.6,color:0xb1ff36,label:"Магия",sound:"fire"},
     tide:{damage:16,radius:5.2,inner:1.9,color:0x35b9ff,label:"Магия",sound:"ice"},
@@ -1319,12 +1322,13 @@ const Ranged=((Room,Combat,Retinue)=>{
   };
   const spells=["fire","ice","void"];
   const kind=m=>{
+    if(m.caster)return "spike";
     const list=m.unit?.spells;
     if(list)return list[m.cast%list.length];
     return m.role==="archer"?"arrow":spells[m.cast%spells.length];
   };
   const isShooter=m=>m.role==="archer"||m.role==="mage";
-  const duration=m=>m.unit?.wind??(m.role==="archer"?.92:1.16);
+  const duration=m=>m.caster ? 1.05 : m.unit?.wind??(m.role==="archer"?.92:1.16);
   const charge=m=>m.wind>0?1-m.wind/duration(m):0;
   const inside=(focus,p)=>focus.spots.some(q=>{
     const d=Math.hypot(p.x-q.x,p.y-q.y);
@@ -1436,7 +1440,7 @@ const Ranged=((Room,Combat,Retinue)=>{
       }
     }
   }
-  return {isShooter,kind,charge,inside,attacks,act,advance,draw};
+  return {isShooter,kind,charge,inside,attacks,lock,act,advance,draw};
 })(typeof module!=="undefined"&&module.exports?require("./room"):Room,
    typeof module!=="undefined"&&module.exports?require("./combat"):Combat,
    typeof module!=="undefined"&&module.exports?require("./retinue"):Retinue);
@@ -1444,9 +1448,113 @@ if(typeof module!=="undefined"&&module.exports)module.exports=Ranged;
 
 </script>
 <script>
-// Перед ударом остаётся видимая разметка на полу. Зона фиксируется при замахе.
-const Guardians=((D,C)=>{
+// Зоны атак и их отрисовка используют одно игровое время.
+const Guardians=((D,C,R)=>{
   const tau=Math.PI*2;
+  const hammer={delay:1.28,recovery:.64,speed:9.5,range:20.5,height:.52,damage:20};
+  function beginSlam(scene,boss){
+    const p=scene.player;
+    boss.wind=boss.cool=0;
+    const zone={pattern:0,x:boss.x,y:boss.y,angle:Math.atan2(p.x-boss.x,p.y-boss.y),
+      delay:hammer.delay,remaining:hammer.delay,r:0,spent:false,
+      distance:Math.hypot(p.x-boss.x,p.y-boss.y),height:p.jump||0};
+    boss.slam=zone;
+    scene.hazards.push(zone);
+  }
+  function advanceWave(scene,boss,z,dt,impact){
+    const p=scene.player;
+    const distance=Math.hypot(p.x-z.x,p.y-z.y),height=p.jump||0;
+    const previous=z.remaining,oldRadius=z.r;
+    z.remaining-=dt;
+    if(z.remaining<=0){
+      if(previous>0)impact?.("slam");
+      if(-z.remaining>=hammer.recovery)boss.slam=null;
+      const front=-z.remaining*hammer.speed;
+      z.r=Math.min(front,hammer.range);
+      // Пересечение движущегося гребня. Прыжок тоже завершает проверку этой волны.
+      if(!z.spent&&distance<=front){
+        const gap=Math.max(0,z.distance-oldRadius);
+        const t=gap/Math.max(1e-8,gap+front-distance);
+        const crossing=z.distance+(distance-z.distance)*t;
+        if(crossing<=hammer.range&&z.height+(height-z.height)*t<=hammer.height){
+          C.hurt(scene,hammer.damage);
+        }
+        z.spent=true;
+      }
+      if(front>=hammer.range)return true;
+    }
+    z.distance=distance;z.height=height;
+    return false;
+  }
+  const ritual={strikes:3,pause:.26,minions:10,rest:4.5,flight:4.2};
+  function summon(scene,boss){
+    // В центре двора свободны два кольца. Пропускаем места под ногами игрока и свиты.
+    let count=0;
+    for(const radius of [5.4,3.2]){
+      for(let i=0;i<ritual.minions&&count<ritual.minions;i++){
+        const a=tau*(i+(radius<4 ? .5 : 0))/ritual.minions;
+        const x=boss.x+radius*Math.cos(a),y=boss.y+radius*Math.sin(a);
+        const distance=m=>Math.hypot(m.x-x,m.y-y);
+        if(!scene.room.fits(x,y,.5)||distance(scene.player)<2.5||scene.enemies.some(m=>distance(m)<1.25))continue;
+        scene.enemies.push({x,y,role:"guard",style:15,minion:true,boss:false,hp:1.5,max:1.5,
+          speed:1.45+.12*(count%3),cool:.8,wind:0,hit:0,stride:0,walking:0,rise:.5+.06*(count%4)});
+        count++;
+      }
+    }
+    boss.shield=true;
+    boss.flightTime=0;
+  }
+  function advanceKing(scene,boss,dt,impact){
+    const {player:p,hazards,enemies}=scene;
+    // Кость после удара остаётся на экране, но уже не может задеть игрока.
+    for(let i=hazards.length-1;i>=0;i--){
+      if(hazards[i].age!==undefined&&(hazards[i].age+=dt)>=.55)hazards.splice(i,1);
+    }
+    if(boss.shield){
+      if(enemies.some(m=>m.minion)){
+        boss.flightTime+=dt;
+        const t=Math.min(1,boss.flightTime/1.1);
+        boss.altitude=t*t*(3-2*t)*(ritual.flight+.16*Math.sin(2.5*boss.flightTime));
+        return;
+      }
+      boss.shield=false;
+      boss.breakHeight=boss.altitude;
+      boss.shatter=.6;
+      boss.special=ritual.rest;
+      impact?.("break");
+    }
+    boss.shatter=Math.max(0,(boss.shatter||0)-dt);
+    if(boss.altitude>0){
+      boss.altitude=Math.max(0,boss.altitude-5.6*dt);
+      return;
+    }
+    if(!boss.focus){
+      boss.special-=dt;
+      if(boss.special>0)return;
+      R.lock(scene,boss);
+      hazards.push(boss.focus);
+      return D.depths[1].attack;
+    }
+    boss.wind=Math.max(0,boss.wind-dt);
+    if(boss.wind>0)return;
+    const spike=boss.focus;
+    spike.age=0;
+    boss.focus=null;
+    if(p.jump<=.6&&R.inside(spike,p)){
+      C.hurt(scene,R.attacks.spike.damage);
+      p.slide=0;
+      p.jump=Math.max(.02,p.jump);
+      p.vy=7.2;
+    }
+    if(++boss.cycle===ritual.strikes){
+      boss.cycle=0;
+      summon(scene,boss);
+      impact?.("summon");
+    }else{
+      boss.special=ritual.pause;
+      impact?.("spike");
+    }
+  }
   function prepare(scene,boss){
     const {floor,player:p,hazards}=scene;
     const heading=Math.atan2(p.y-boss.y,p.x-boss.x);
@@ -1461,7 +1569,7 @@ const Guardians=((D,C)=>{
         spot(p.x+Math.cos(a)*d,p.y+Math.sin(a)*d,r,delay,damage);
       }
     };
-    if(pattern===0)spot(p.x,p.y,3.2,1.35,22);
+    if(pattern===0)beginSlam(scene,boss);
     if(pattern===1){
       spot(p.x,p.y,1.8,1.1,18);
       circle(5,3.9,1.18,1.65,14,i);
@@ -1500,10 +1608,11 @@ const Guardians=((D,C)=>{
     boss.special=5.8-floor*.16;
     return D.depths[floor].attack;
   }
-  function advance(scene,dt){
+  function advance(scene,dt,impact){
     const {hazards,enemies,player:p}=scene;
     const boss=enemies.find(m=>m.boss);
     if(!boss){hazards.length=0;return}
+    if(boss.caster)return advanceKing(scene,boss,dt,impact);
     boss.special-=dt;
     let warning;
     if(boss.special<=0)warning=prepare(scene,boss);
@@ -1511,6 +1620,10 @@ const Guardians=((D,C)=>{
     boss.grace=Math.max(0,(boss.grace||0)-dt);
     for(let i=hazards.length-1;i>=0;i--){
       const zone=hazards[i];
+      if(zone.pattern===0){
+        if(advanceWave(scene,boss,zone,dt,impact))hazards.splice(i,1);
+        continue;
+      }
       zone.remaining-=dt;
       if(zone.remaining>0)continue;
       if(zone.remaining<=-zone.linger){hazards.splice(i,1);continue}
@@ -1525,9 +1638,104 @@ const Guardians=((D,C)=>{
     }
     return warning;
   }
+  function drawWave(m,z){
+    const t=-z.remaining;
+    const point=(a,d,h)=>[z.x+d*Math.cos(a),h,z.y+d*Math.sin(a)];
+    const band=(d1,h1,d2,h2,tint,n=96)=>{
+      for(let i=0;i<n;i++){
+        const a=tau*i/n,b=tau*(i+1)/n;
+        m.face(tint,point(a,d1,h1),point(b,d1,h1),point(b,d2,h2),point(a,d2,h2),3);
+      }
+    };
+    if(t<0){
+      const ready=1+t/z.delay;
+      band(1.38,.05,1.46,.05,0xff8826,48);
+      band(1.48+1.6*(1-ready),.045,1.51+1.6*(1-ready),.045,0xffdf83,48);
+      for(let i=0;i<12;i++){
+        const a=tau*i/12;
+        m.pipe(0xffaf39,point(a,1.41,.03),point(a,1.41,.14+ready*.42),.042,0,5,3);
+      }
+      return;
+    }
+    const r=z.r;
+    if(r>.02){
+      const height=hammer.height*Math.min(1,.35+r);
+      // Передняя кромка совпадает с радиусом, по которому считается попадание.
+      band(r,.046,r*.998,height,0xe66a16);
+      band(r*.998,height,Math.max(0,r-.16),height*.96,0xffeda1);
+      band(Math.max(0,r-.16),height*.96,Math.max(0,r-.63),.047,0xff8a1b);
+      if(r>1)band(r-.84,.05,r-.98,.07,0xffc054);
+      for(let i=0;i<56;i++){
+        const a=tau*i/56,d=r-.18-.27*Math.cos(11*i);
+        const h=.12+.62*Math.abs(Math.sin(i*3.48+t*8));
+        if(d>0)m.pipe(i%3?0xffbe48:0xfff0a2,point(a,d,.06),point(a,d+.16,h),.055,0,4,3);
+      }
+    }
+    if(t>=.62)return;
+    // Удар приходится чуть впереди правой ноги стража.
+    const origin=point(Math.PI/2-z.angle+.30,2.60,.07);
+    for(let i=0;i<26;i++){
+      const a=i*2.4,d=t*(2.3+(i%6)*.72),h=t*(2.7+(i%5)*.88-10*t);
+      if(h<=0)continue;
+      const x=origin[0]+Math.cos(a)*d,y=origin[2]+Math.sin(a)*d;
+      const size=(.07+(i%4)*.03)*(1-t);
+      if(i%2)m.diamond(0xffd065,x,h+.08,y,size,size*2,3);
+      else m.group(x,h+.08,y,a+t*8,1,()=>m.box(0x73645a,0,0,0,size,size*1.35,size),a-t*7);
+    }
+  }
+  function drawSpike(m,z){
+    if(z.age===undefined)return; // До удара метку и таймер рисует Ranged.
+    const t=z.age/.55,h=2.16*Math.min(1,t*4.8,(1-t)*2.1);
+    const ivory=0xffe6b7,glow=R.attacks.spike.color;
+    m.group(z.x,h,z.y,.35,1,()=>{
+      m.profile(ivory,0,0,[[-2.25,.33,.32],[-1.28,.19,.19],[-.65,.21,.21],
+        [-.26,.34,.29],[-.06,.31,.25]],10,8);
+      for(const side of [-1,1])m.orb(ivory,side*.195,-.14,0,.225,.21,.31,8,9);
+      m.post(glow,0,-.52,0,.255,.045,.268,10,3);
+    });
+    for(let i=0;i<16;i++){
+      const a=i*tau/16,d=.39+t*(1+i%3*.35),y=(i%2?.91:.58)*4*t*(1-t);
+      m.diamond(i%2?glow:ivory,z.x+d*Math.cos(a),y,z.y+d*Math.sin(a),.12*(1-t),.34*(1-t),i%2?3:8);
+    }
+  }
+  function drawShield(m,boss,time){
+    const light=0x5cfce1,dark=0x189590;
+    const broken=!boss.shield,elapsed=broken?1-boss.shatter/.6:0;
+    const y=2.1+(broken?boss.breakHeight:boss.altitude);
+    const r=2.62+.04*Math.sin(time*5)+elapsed*2.35;
+    const point=(a,b)=>[boss.x+r*Math.cos(a)*Math.cos(b),y+r*Math.sin(b),boss.y+r*Math.sin(a)*Math.cos(b)];
+    for(let i=0;i<12;i++){
+      const a=i*tau/12+time*.36;
+      if(broken){
+        for(let j=-2;j<=2;j++){
+          const [x,h,z]=point(a+.12*j,j*.59);
+          m.group(x,h-3*elapsed*elapsed,z,a,1-elapsed,()=>{
+            m.diamond(j%2?light:dark,0,0,0,.21,.59,3);
+          },elapsed*5+i,j+elapsed*7);
+        }
+        continue;
+      }
+      for(const s of [-1,1]){
+        // Рёбра купола сходятся в светящихся узлах, оставляя босса видимым.
+        for(let j=0;j<4;j++){
+          const u=a+j*tau/48,v=u+tau/48;
+          m.face(light,point(u,s*.49),point(v,s*.49),point(v,s*.473),point(u,s*.473),3);
+          const b=j*Math.PI/8,c=b+Math.PI/8;
+          if(i%2===0)m.face(dark,point(a,s*b),point(a,s*c),point(a+.014,s*c),point(a+.014,s*b),3);
+        }
+        m.pipe(dark,point(a,s*.48),point(a+tau/24,0),.014,.014,4,3);
+        m.pipe(dark,point(a+tau/24,0),point(a+tau/12,s*.48),.014,.014,4,3);
+      }
+      m.diamond(i%2?light:0xc0fff0,...point(a,0),.13,.37,3);
+    }
+  }
   function draw(m,scene){
     const light=D.depths[scene.floor].light;
+    const king=scene.enemies.find(a=>a.caster);
+    if(king?.shield||king?.shatter)drawShield(m,king,scene.time);
     for(const z of scene.hazards){
+      if(z.type==="spike"){drawSpike(m,z);continue}
+      if(z.pattern===0){drawWave(m,z);continue}
       const live=z.remaining<=0,progress=1-Math.max(0,z.remaining)/z.delay;
       const n=z.r>3?48:20;
       const point=(i,r,h)=>[z.x+r*Math.cos(i*tau/n),h,z.y+r*Math.sin(i*tau/n)];
@@ -1551,9 +1759,10 @@ const Guardians=((D,C)=>{
       }
     }
   }
-  return {advance,draw};
+  return {advance,draw,hammer};
 })(typeof module!=="undefined"&&module.exports?require("./dungeon"):Dungeon,
-   typeof module!=="undefined"&&module.exports?require("./combat"):Combat);
+   typeof module!=="undefined"&&module.exports?require("./combat"):Combat,
+   typeof module!=="undefined"&&module.exports?require("./ranged"):Ranged);
 if(typeof module!=="undefined"&&module.exports)module.exports=Guardians;
 
 </script>
@@ -1633,11 +1842,25 @@ const Sound=(()=>{
     tone.connect(gain);gain.connect(master);tone.start();tone.stop(t+.41);
     burst(0,hz*4,.42,.18);
   }
+  function raiseHammer(){
+    if(!ctx||!enabled)return;
+    burst(0,780,.42,.25);burst(.38,1740,.36,.15);burst(.92,470,.31,.32);
+  }
+  function slam(){
+    if(!ctx||!enabled)return;
+    const t=ctx.currentTime,boom=ctx.createOscillator(),level=ctx.createGain();
+    boom.frequency.setValueAtTime(145,t);
+    boom.frequency.exponentialRampToValueAtTime(36,t+.32);
+    level.gain.setValueAtTime(.73,t);level.gain.exponentialRampToValueAtTime(.001,t+.94);
+    boom.connect(level);level.connect(master);boom.start(t);boom.stop(t+.96);
+    burst(0,2300,.17,.64);burst(.018,520,.92,.78);
+    for(let i=1;i<=5;i++)burst(.045+i*.053,1600+i*540,.135,.13/i);
+  }
   function shell(){
     if(!ctx||!enabled)return;
     burst(0,3500,.078,.31);burst(.052,7900,.10,.27);
   }
-  return {init,shot,motor,toggle,draw,cast,shell};
+  return {init,shot,motor,toggle,draw,cast,raiseHammer,slam,shell};
 })();
 
 </script>
@@ -1803,7 +2026,8 @@ const Fighters=(()=>{
     {plate:0x2d8192,trim:0xe4be68,cloth:0x132d43,eyes:0x47efff,weapon:"hammer",king:true},
     {plate:0x353461,trim:0xffce65,cloth:0x2e1967,eyes:0xffdb72,weapon:"sword",hood:true,wing:true},
     {plate:0x922737,trim:0xcc9b65,cloth:0x4d1017,eyes:0xff3939,weapon:"axe",heavy:true,king:true,skull:true},
-    {plate:0x272038,trim:0xad6dac,cloth:0x420f44,eyes:0xff5fc8,weapon:"great",wing:true,king:true,skull:true}
+    {plate:0x272038,trim:0xad6dac,cloth:0x420f44,eyes:0xff5fc8,weapon:"great",wing:true,king:true,skull:true},
+    {plate:0x486465,trim:0xb89c68,cloth:0x174440,eyes:0x60ffe1,weapon:"sword",skull:true,minion:true}
   ];
   const names=Dungeon.depths.map(d=>d.boss);
   const palettes=[
@@ -1946,6 +2170,23 @@ const Fighters=(()=>{
   }
   function body(m,s,hit){
     const {trim,cloth}=s,plate=hit?0xce897a:s.plate;
+    if(s.minion){
+      const ivory=hit?0xff7b5c:bone;
+      m.post(ivory,0,.91,-.054,.05,.73,.045,7,8);
+      m.post(ivory,0,1.22,.134,.023,.24,.036,6,8);
+      m.diamond(s.eyes,0,1.34,.04,.116,.22,3);
+      for(const side of [-1,1]){
+        m.pipe(ivory,[0,.86,0],[.17*side,.996,0],.06,.092,7,8);
+        m.pipe(ivory,[0,1.47,0],[.337*side,1.466,0],.037,.053,7,8);
+        for(let j=0;j<5;j++){
+          const x=side*(.172+.018*j),y=1.162+j*.064;
+          m.pipe(ivory,[0,y+.031,-.055],[x,y,-.021],.019,.025,6,8);
+          m.pipe(ivory,[x,y,-.021],[x*.75,y-.041,.119],.025,.022,6,8);
+          m.pipe(ivory,[x*.75,y-.041,.119],[.007*side,y+.016,.14],.022,.013,6,8);
+        }
+      }
+      return;
+    }
     m.profile(seam,0,0,[[.83,.235,.153],[1.19,.166,.128],[1.42,.267,.158],[1.552,.229,.127]],14,9);
     for(let j=0;j<3;j++){
       const h=1.04+j*.077;
@@ -2090,20 +2331,43 @@ const Fighters=(()=>{
     }
     m.diamond(s.eyes,0,.994,0,.186,.39,3);
   }
+  function slamPose(z){
+    const smooth=x=>{const k=Math.max(0,Math.min(1,x));return k*k*(3-2*k)};
+    const up=smooth((z.delay-z.remaining)/.69);
+    const down=smooth(1-z.remaining/.34);
+    const recover=smooth((-z.remaining-.12)/(Guardians.hammer.recovery-.12));
+    const lift=up*(1-down),strike=down*(1-recover);
+    return {lift,strike,recover,arc:Math.sin(Math.PI*down),pitch:.48*strike-.145*lift};
+  }
   function draw(m,actor,scene,part){
     const {player:p,time}=scene,s=actor.unit?outfits[actor.style]:styles[actor.style],hit=actor.hit>0;
-    const target=actor.focus||p,angle=Math.atan2(target.x-actor.x,target.y-actor.y);
+    const target=actor.focus||p,aim=Math.atan2(target.x-actor.x,target.y-actor.y);
+    const pose=actor.slam?slamPose(actor.slam):null;
+    const delta=pose?aim-actor.slam.angle:0;
+    const angle=pose?actor.slam.angle+Math.atan2(Math.sin(delta),Math.cos(delta))*pose.recover:aim;
     const recover=actor.recovery||1.1;
-    const swing=s.bow||s.mage?0:actor.wind>0?1-actor.wind/(actor.windLength||.6):
+    const swing=s.bow||s.mage||actor.caster?0:actor.wind>0?1-actor.wind/(actor.windLength||.6):
       Math.max(0,1-(recover-actor.cool)/Math.min(.32,recover));
     const draw=Ranged.charge(actor),lift=Math.min(1,draw*2.7);
     const gait=Math.sin(actor.stride)*actor.walking,breath=Math.sin(time*2.7+actor.style);
-    const bob=Math.abs(gait)*.034+.009*breath;
+    const bend=pose?.strike||0,pitch=pose?.pitch||0;
+    const bob=pose?-.14*bend:Math.abs(gait)*.034+.009*breath;
     const key=(actor.unit?"retinue/":"knight/")+actor.style+"/";
-    m.group(actor.x,0,actor.y,angle,actor.boss?1.93:1,()=>{
+    const height=actor.rise ? -1.99*Math.min(1,actor.rise*2) : actor.altitude||0;
+    if(actor.rise)for(let i=0;i<8;i++){
+      const a=i*Math.PI/4+time*2;
+      m.diamond(s.eyes,actor.x+.58*Math.cos(a),.2,actor.y+.58*Math.sin(a),.07,actor.rise*.8,3);
+    }
+    m.group(actor.x,height,actor.y,angle,actor.boss?1.93:1,()=>{
       for(const side of [-1,1]){
         const step=gait*side,up=Math.max(0,side*Math.cos(actor.stride))*.103*actor.walking;
-        const hip=[side*.132,.923+bob,0],knee=[side*.146,.525+up,.078+step*.117],foot=[side*.143,.12+up,step*.266];
+        const hip=[side*.132,.923+bob,0],knee=[side*(.146+.05*bend),.525+up-.064*bend,.078+step*.117+.149*bend],foot=[side*.143,.12+up,step*.266];
+        if(s.minion){
+          m.pipe(bone,hip,knee,.047,.061,7,8);
+          m.pipe(bone,knee,foot,.052,.034,7,8);
+          m.pipe(bone,foot,[foot[0],foot[1]-.07,foot[2]+.18],.047,.062,7,8);
+          continue;
+        }
         m.pipe(seam,hip,knee,.128,.09,9,9);
         m.pipe(s.plate,knee,foot,.103,.067,10,5);
         m.group(...foot,side*.082,1,()=>part(m,key+"boot",q=>{
@@ -2116,8 +2380,8 @@ const Fighters=(()=>{
           q.pipe(s.trim,[0,-.072,.123],[0,.086,.113],.012,.011,5,5);
         }));
       }
-      m.group(0,bob,0,.084*gait-.19*swing,1,()=>{
-        for(let j=-5;j<5;j++){
+      m.group(0,bob+.94*(1-Math.cos(pitch)),-.94*Math.sin(pitch),.084*gait-.19*swing,1,()=>{
+        if(!s.minion)for(let j=-5;j<5;j++){
           const x=j*.052,drift=-.19-.069*Math.sin(time*2+j*.54),z=-.132+.3*Math.abs(x);
           m.face(j%2?s.cloth:s.cloth+0x0b0806,[x,1.51,z],[x+.053,1.51,z],
             [(x+.052)*1.63,.32+.029*Math.cos(j),drift-.16],[x*1.63,.26+.076*Math.sin(j),drift-.159],6);
@@ -2136,11 +2400,21 @@ const Fighters=(()=>{
         const nock=[.035,1.235+.339*lift,.357-.142*draw];
         if(s.bow)longbow(m,bow,nock,draw,s);
         for(const dir of [-1,1]){
-          const striking=dir<0,guard=dir>0&&!s.king&&!s.wing;
+          const striking=dir<0,guard=dir>0&&!s.king&&!s.wing&&!s.minion;
           const arm=dir*.338;
           const shoulder=[arm,1.467,0];
           let elbow=[arm*1.26,1.162+(striking?.208*swing:0),.084+.071*gait*dir];
           let hand=striking?[-.444,1.11+swing*.436,.381+.098*swing]:[.412,guard?1.27:.984,.397];
+          if(pose){
+            const {lift:raised,arc}=pose;
+            if(striking){
+              elbow=[-.475-.114*raised,1.162+.55*raised-.033*bend+.22*arc,.231-.22*raised+.083*bend+.135*arc];
+              hand=[-.444-.09*raised+.039*bend,1.11+.88*raised-.27*bend+.07*arc,.381-.14*raised+.199*bend+.31*arc];
+            }else{
+              elbow=[.475+.11*bend,1.16+.087*raised,.084-.26*bend];
+              hand=[.412+.13*raised+.23*bend,1.27+.11*raised-.14*bend,.397-.33*bend];
+            }
+          }
           if(s.bow){
             hand=striking?nock:bow;
             elbow=striking?[-.475,1.26+.26*lift,.231-.39*draw]:[.32,1.194+.23*lift,.353];
@@ -2148,6 +2422,19 @@ const Fighters=(()=>{
           if(s.mage){
             hand=striking?[-.53,1.14+.09*lift,.265]:[.395,1.026+.39*lift,.48];
             if(!striking)elbow[1]+=.092*lift;
+          }
+          if(actor.caster&&!striking){
+            const cast=actor.shield?1:lift;
+            elbow=[.48+.12*cast,1.16+.2*cast,.084+.08*cast];
+            hand=[.412+.21*cast,.984+.79*cast,.397+.09*cast];
+            if(cast)m.orb(s.eyes,hand[0],hand[1]+.15,hand[2],.14*cast,.14*cast,.14*cast,3,8);
+          }
+          if(s.minion){
+            m.pipe(bone,shoulder,elbow,.051,.041,7,8);
+            m.pipe(bone,elbow,hand,.047,.037,7,8);
+            m.orb(bone,...hand,.063,.072,.064,8,6);
+            if(striking)m.group(...hand,0,1,()=>part(m,key+"weapon",q=>blade(q,s)),.29-swing,.31);
+            continue;
           }
           m.pipe(seam,shoulder,elbow,.103,.084,10,9);
           m.pipe(s.plate,elbow,hand,.102,.074,10,5);
@@ -2174,8 +2461,18 @@ const Fighters=(()=>{
             }
           }else if(striking){
             const strike=actor.cool>0&&swing>0?(1-swing)*1.67:0;
-            m.group(...hand,0,1,()=>part(m,key+"weapon",q=>blade(q,s)),
-              .31-swing*.99+strike,.34+.081*gait);
+            const tilt=pose?.lift||0;
+            const weaponPitch=pose ? .31-.92*tilt+1.05*bend : .31-swing*.99+strike;
+            const roll=pose ? .34*(1-bend)-.21*tilt : .34+.081*gait;
+            m.group(...hand,0,1,()=>{
+              part(m,key+"weapon",q=>blade(q,s));
+              if(pose){
+                for(const sign of [-1,1]){
+                  m.box(0xff9f23,sign*.237,.86,0,.056,.326,.298,3);
+                  m.diamond(0xffe994,0,.86,sign*.148,.175,.245,3);
+                }
+              }
+            },weaponPitch,roll);
           }else if(guard){
             m.group(hand[0]-.035,hand[1]-.08,hand[2]+.057,-.19,s.heavy?1.17:1,
               ()=>part(m,key+"shield",q=>shield(q,s)));
@@ -2184,7 +2481,7 @@ const Fighters=(()=>{
             m.diamond(s.eyes,hand[0],hand[1]-.25,hand[2]+.13,.178,.296,3);
           }
         }
-      });
+      },pitch);
     });
   }
   return {draw,names};
@@ -2954,7 +3251,8 @@ function makeRenderer(canvas) {
     uniform float flash;
     uniform bool weapon;
     uniform vec2 middle;
-    uniform vec3 shadows[12];
+    uniform vec3 shadows[18];
+    uniform int shadowCount;
     uniform int markCount;
     uniform vec4 marks[12];
     uniform vec4 markColors[12];
@@ -3037,7 +3335,7 @@ function makeRenderer(canvas) {
         outc+=metal*vec3(.18,.19,.21)*smoothstep(.74,.97,refl.y);
       }
       if(pos.y<.03 && !weapon && (mat==2.||mat==4.)){
-        for(int i=0;i<12;i++){
+        for(int i=0;i<shadowCount;i++){
           vec2 offset=(pos.xz-shadows[i].xy)*vec2(.85,1.2);
           outc*=.31+.69*smoothstep(.03,1.,dot(offset,offset)*shadows[i].z);
         }
@@ -3100,7 +3398,7 @@ function makeRenderer(canvas) {
   gl.enable(gl.DEPTH_TEST);
   gl.clearColor(.062,.04,.088,1);
   const u={};
-  for(const name of ["eye","view","lights","firelight","t","flash","weapon","middle","shadows","zoom","lens","marks","markColors","markCount"])u[name]=gl.getUniformLocation(program,name);
+  for(const name of ["eye","view","lights","firelight","t","flash","weapon","middle","shadows","shadowCount","zoom","lens","marks","markColors","markCount"])u[name]=gl.getUniformLocation(program,name);
   // В зале не более двух лучников и двух магов с тремя кругами на каждого.
   const marks=new Float32Array(12*4),colors=new Float32Array(12*4);
   function targets(enemies){
@@ -3173,7 +3471,7 @@ function makeRenderer(canvas) {
     const shadows=[zone.taken?-2:r.supply.x,r.supply.y,.84,r.relic.x,r.relic.y,.84];
     for(const obj of r.storage)shadows.push(obj.x,obj.y,.84);
     for(const m of zone.enemies||[])shadows.push(m.x,m.y,m.boss ? .53 : 1.55);
-    while(shadows.length<36)shadows.push(-2,-2,1);
+    gl.uniform1i(u.shadowCount,shadows.length/3);
     gl.uniform3fv(u.shadows,shadows);
     paint(mesh.buf,mesh.size);
   }
@@ -3225,10 +3523,10 @@ function makeRenderer(canvas) {
     }
     c.globalCompositeOperation="source-over";
     for(const m of enemies){
-      const spot=project(m.x,m.boss?4.44:2.39,m.y);
+      const spot=project(m.x,m.boss?4.44+(m.altitude||0):2.39,m.y);
       if(!spot||!Room.visible(r,p,m))continue;
       const [x,y]=spot;
-      if(m.hp<m.max){
+      if(m.hp<m.max&&!m.shield){
         c.fillStyle="#200d16";c.fillRect(x-42,y-10,84,6);
         c.fillStyle="#ff6353";c.fillRect(x-42,y-10,84*m.hp/m.max,6);
       }
@@ -3249,7 +3547,8 @@ function makeRenderer(canvas) {
     if(boss){
       label(Fighters.names[scene.floor],W/2,36,23,"#ffe0b0","center");
       c.fillStyle="#27141b";c.fillRect(W/2-195,48,390,6);
-      c.fillStyle="#cf3a36";c.fillRect(W/2-195,48,390*boss.hp/boss.max,6);
+      c.fillStyle=boss.shield?"#4cffe5":"#cf3a36";c.fillRect(W/2-195,48,390*boss.hp/boss.max,6);
+      if(boss.shield)label("ЩИТ   ·   СКЕЛЕТОВ   "+enemies.filter(m=>m.minion).length,W/2,80,19,"#80ffe9","center");
     }
     if(p.slide>0||p.run>.5)label(p.slide>0?"ПОДКАТ":"БЕГ",W-30,46,22,"#ffe4b2","right");
     if(p.frost>0)label("ЗАМЕДЛЕНИЕ",W-30,76,19,"#9ce7ff","right");
@@ -3877,6 +4176,16 @@ window.SiteUI=(()=>{
     if(room.fits(obj.x+dx,obj.y,r))obj.x+=dx;
     if(room.fits(obj.x,obj.y+dy,r))obj.y+=dy;
   }
+  function bossImpact(event){
+    if(event==="slam"){Sound.slam();return}
+    if(event==="summon"){
+      Sound.cast("void");
+      announce("Костяной щит",1.3);
+    }else if(event==="break"){
+      Sound.cast("ice");
+      announce("Щит разрушен",1.4);
+    }else Sound.cast("fire");
+  }
   function update(dt){
     const {room,player:p,enemies,look}=scene;
     scene.time+=dt;
@@ -3925,6 +4234,14 @@ window.SiteUI=(()=>{
     for(const m of enemies){
       m.cool-=dt;
       m.hit=Math.max(0,m.hit-dt);
+      if(m.rise>0){
+        m.rise=Math.max(0,m.rise-dt);
+        continue;
+      }
+      if(m.caster||m.boss&&scene.floor===0&&(m.slam||m.special<=dt)){
+        m.walking*=Math.exp(-dt*12);
+        continue;
+      }
       if(m.healing)m.healing=Math.max(0,m.healing-dt);
       const range=Retinue.reach(m),dist=Math.hypot(m.x-p.x,m.y-p.y);
       const shooter=Ranged.isShooter(m);
@@ -3962,9 +4279,10 @@ window.SiteUI=(()=>{
     }
     Room.separate(room,enemies);
     if(scene.template.boss){
-      const warning=Guardians.advance(scene,dt);
+      const warning=Guardians.advance(scene,dt,bossImpact);
       if(warning){
-        Sound.cast(["fire","void","ice"][scene.floor%3]);
+        if(scene.floor===0)Sound.raiseHammer();
+        else Sound.cast(["fire","void","ice"][scene.floor%3]);
         announce(warning+"  ·  Уклоняйся!",1.05);
       }
     }
