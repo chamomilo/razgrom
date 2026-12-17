@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.9.1">
+<meta name="version" content="0.10.0">
 <title>Разгром • Три жизни</title>
 <style>
 *{box-sizing:border-box}
@@ -65,11 +65,67 @@ kbd{font:600 13px ui-monospace,monospace;color:#f5d6a6}
 #then{color:#b5a9b5}
 button:disabled{opacity:.5;cursor:default}
 #bagCount{display:inline-block;min-width:1.55em;padding:0 .36em;margin-left:6px;border-radius:3px;background:#e8bc78;color:#261913;font-size:13px;font-weight:700}
-#inventory{width:min(1050px,95vw);max-height:94dvh;padding:26px 30px 19px;color:#f6e5c7;
+#inventory,#shop,#altar,#firepit{width:min(1050px,95vw);max-height:94dvh;padding:26px 30px 19px;color:#f6e5c7;
   background:radial-gradient(ellipse at 20% 0,#452d25aa,transparent 58%),linear-gradient(125deg,#211c24,#15131b 75%);
   border:1px solid #c2975e;border-radius:5px;outline:1px solid #765334;outline-offset:-6px;
   box-shadow:0 24px 80px #040205cc,inset 0 0 40px #09071088}
-#inventory::backdrop{background:#07050caa;backdrop-filter:blur(3px)}
+#inventory::backdrop,#shop::backdrop,#altar::backdrop,#firepit::backdrop{background:#07050caa;backdrop-filter:blur(3px)}
+#levels button[data-fire=true]::after{content:" ◆";color:#ff994b;font-size:.75em}
+#firepit{width:min(490px,94vw);padding:24px;line-height:1.55;background:radial-gradient(ellipse at 42% -20%,#66311c,#24171a 62%,#151319)}
+#firepit h2{font-size:clamp(20px,4vw,27px);margin:0}
+#fireStatus{font-size:15px;color:#f7ce95;margin:14px 0}
+#firepit .balance{display:flex;align-items:center;justify-content:space-between;margin:18px 0;padding:16px 0;border-block:1px solid #795034}
+#fireHearts{color:#ff7462;letter-spacing:5px;font:34px Georgia}
+#fireGold{font:bold 20px system-ui;color:#ffd782}
+#restoreLives{width:100%;font-size:16px;font-weight:650;color:#321b11;padding:13px;border:1px solid #edc574;background:linear-gradient(#ffda98,#e8ae63)}
+#restoreLives:disabled{background:#271f22;color:#e1c3ab;border-color:#785948;opacity:.8}
+#fireInfo{font-size:14px;color:#f4dccc;margin:14px 0 0;text-align:center}
+#altar{width:min(686px,96vw);padding:24px;border-color:#bc94db;outline-color:#6b5382;
+  background:radial-gradient(ellipse at 60% -30%,#503552,#1c1625 58%,#120f17)}
+#altar h2{font-size:clamp(20px,4vw,27px);margin:0;color:#ffe8c9}
+#weaponChoice{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:18px 0}
+#weaponChoice button{background:#251d31;border-color:#61476a;padding:10px 4px;font-size:15px}
+#weaponChoice button[aria-pressed=true]{color:#ffe8bc;border-color:#ddbbfc;background:#51355b}
+#socket{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0 15px;color:#dfc4ff}
+#removeRune{padding:8px 12px;font-size:14px;background:#1a1521;color:#e3c3fa;border-color:#77598f}
+#removeRune:disabled{display:none}
+#altar .supply{grid-template-columns:52px 1fr 132px;min-height:84px;border-color:#4c3952;padding:10px 0}
+#altar .supply button:enabled{background:#d7adf7;box-shadow:none;border-color:#ecd5ff}
+#altarInfo{font-size:14px;margin:0;padding:14px 0 2px;color:#d4c2e0;line-height:1.55;border-top:1px solid #4c3952}
+#runeBag{border-top:1px solid #604b39;padding:12px 0;display:flex;gap:8px 18px;flex-wrap:wrap;font-size:14px;color:#ead6fa;align-items:center}
+#runeBag span{display:inline-flex;align-items:center;gap:7px}
+.glyph{display:grid;place-items:center;width:49px;aspect-ratio:1;border:1px solid currentColor;border-radius:4px;
+  font:700 29px Georgia;background:radial-gradient(#49344c,#15111d);text-shadow:0 0 11px currentColor}
+#runeBag .glyph{width:26px;font-size:18px}
+@media(max-width:550px){
+  #altar{padding:16px}
+  #weaponChoice{grid-template-columns:repeat(2,1fr)}
+  #altar .supply{grid-template-columns:50px 1fr;gap:6px 12px}
+  #altar .glyph{grid-row:span 2}
+}
+#campAction{position:absolute;z-index:5;bottom:15%;left:50%;transform:translateX(-50%);white-space:nowrap;
+  background:#211b14ed;box-shadow:0 4px 20px #0008,inset 0 0 0 3px #312916;color:#ffe8b5;
+  padding:12px 24px;font-weight:650;letter-spacing:.03em;border:1px solid #e7af5f}
+#purse{position:relative;display:grid;place-items:center;flex:none;padding:2px;width:48px;height:46px;
+  border-color:#967340;background:radial-gradient(#67401f,#251913 83%)}
+#purse svg{width:42px;height:40px}
+#purseTip{display:none;position:absolute;right:-4px;top:calc(100% + 6px);z-index:2;
+  background:#211711;border:1px solid #d6a657;box-shadow:0 4px 16px #0009;border-radius:4px;
+  padding:10px 15px;white-space:nowrap;font-size:16px;font-weight:bold;color:#ffdc88}
+#purse:is(:hover,:focus,:focus-visible) #purseTip{display:block}
+#shop{width:min(610px,94vw);padding:24px 26px}
+#shop h2{font:700 clamp(20px,4vw,27px) system-ui;margin:0}
+#shop .balance{display:flex;align-items:center;justify-content:space-between;margin:9px 0 15px;color:#d4be9e}
+#shopGold{font:bold 19px system-ui;color:#ffda8b;font-variant-numeric:tabular-nums}
+#shop .supply{grid-template-columns:58px 1fr 130px;min-height:96px}
+#shopInfo{line-height:1.55}
+@media(max-width:540px){
+  #shop{padding:18px}
+  #shop .supply{grid-template-columns:48px 1fr;gap:8px 13px}
+  #shop .supply svg{grid-row:span 2}
+  #shop .supply button{padding:7px}
+  #shop .balance{font-size:14px}
+}
 .bag-header h2{display:flex;align-items:center;gap:14px;color:#ffdfaa;font-size:32px;letter-spacing:.035em;text-shadow:0 2px 6px #050308}
 .bag-header h2:before{content:"";width:13px;height:13px;transform:rotate(45deg);background:#ffd082;box-shadow:inset 0 0 0 3px #442d21;outline:1px solid #c7985f;margin-left:4px}
 .bag-close{color:#e1cbb0;background:none;border-color:transparent;padding:6px 0 6px 8px;font-size:14px}
@@ -289,7 +345,7 @@ body:not(.at-menu) #sparks{display:none}
     </div>
     <p id="start-error" role="alert"></p>
   </section>
-  <div class="edition">Версия 0.9.1</div>
+  <div class="edition">Версия 0.10.0</div>
 </div>
 <div class="tools">
   <button id="sound" aria-label="Выключить звук" title="Выключить звук" aria-pressed="true">
@@ -305,12 +361,16 @@ body:not(.at-menu) #sparks{display:none}
   <p>Ищи у стен тайники со светящимся кристаллом. Шанс найти припасы в зале зависит от сложности. При первом спуске на новый этаж магазины и бак пополняются.</p>
   <p>Цветные метки на полу предупреждают об опасности. Когда ты стоишь в зоне удара, внизу экрана идёт обратный отсчёт.</p>
   <p>Дробовик заряжается по одному патрону. Чтобы прервать зарядку, нажми огонь.</p>
+  <p>Подбирай монеты и наведи курсор на мешочек в инвентаре, чтобы увидеть сумму. На привале нажми E у прилавка для покупки или у лежанки для бесплатного восстановления HP.</p>
+  <p>Нажми E у костра, чтобы бесплатно сохранить точку возрождения. Восстановление всех потерянных сердечек стоит 35 монет. После третьей гибели начнётся новый забег.</p>
+  <p>Руны для оружия выпадают с магов. На алтаре выбери оружие и установи руну. Снять её и вернуть в инвентарь можно бесплатно. Световой клинок доступен только для меча.</p>
   <div class="guide-keys">
     <div><kbd>W A S D</kbd>Движение</div><div><kbd>Мышь</kbd>Обзор</div>
     <div><kbd>Shift</kbd>Бег</div><div><kbd>ЛКМ</kbd>Атака</div>
     <div><kbd>C</kbd>Подкат</div><div><kbd>ПКМ</kbd>Прицел</div>
     <div><kbd>Пробел</kbd>Прыжок</div><div><kbd>R</kbd>Зарядить / заправить</div>
-    <div><kbd>Tab</kbd>Инвентарь</div><div><kbd>1 2 3</kbd>Смена оружия</div>
+    <div><kbd>Tab</kbd>Инвентарь</div><div><kbd>1 2 3 4</kbd>Смена оружия</div>
+    <div><kbd>4</kbd>Меч</div><div><kbd>E</kbd>Действие на привале</div>
     <div><kbd>M</kbd>Карта</div><div><kbd>V</kbd>Звук</div>
     <div><kbd>Esc</kbd>Пауза</div><div><kbd>F</kbd>Атака с клавиатуры</div>
   </div>
@@ -337,6 +397,7 @@ body:not(.at-menu) #sparks{display:none}
 <section id="stage" aria-label="Подземелье">
 <canvas id="view" width="1280" height="720" aria-label="Вид от первого лица"></canvas>
 <canvas id="hud" width="1280" height="720" aria-hidden="true"></canvas>
+<button type="button" id="campAction" hidden></button>
 <div id="overlay" hidden><h2 id="heading"></h2><p id="caption"></p><div class="row" id="actions"></div></div>
 </section>
 <footer>
@@ -344,7 +405,7 @@ body:not(.at-menu) #sparks{display:none}
 <div class="row"><button id="begin" type="button">Начать игру</button><button type="button" id="lose">Испытать гибель</button></div>
 </footer>
 <div id="controls"><kbd>WASD</kbd> движение　 <kbd>Shift</kbd> бег　 <kbd>C</kbd> подкат　 <kbd>Пробел</kbd> прыжок　 <kbd>Мышь</kbd> или <kbd>Стрелки</kbd> обзор　 <kbd>ЛКМ</kbd> или <kbd>F</kbd> огонь　 <kbd>ПКМ</kbd> прицел　 <kbd>Esc</kbd> пауза
-<div><kbd>1</kbd> пулемёт　 <kbd>2</kbd> дробовик　 <kbd>3</kbd> бензопила　 <kbd>Колесо</kbd> сменить оружие　 <kbd>R</kbd> перезарядка / заправка　 <kbd>Tab</kbd> инвентарь　 <kbd>V</kbd> <span id="audioState">звук включён</span></div>
+<div><kbd>1</kbd> пулемёт　 <kbd>2</kbd> дробовик　 <kbd>3</kbd> бензопила　 <kbd>4</kbd> меч　 <kbd>E</kbd> действие　 <kbd>Колесо</kbd> сменить оружие　 <kbd>R</kbd> перезарядка / заправка　 <kbd>Tab</kbd> инвентарь　 <kbd>V</kbd> <span id="audioState">звук включён</span></div>
 <div id="cameraHint">После боя пройдите через открытую арку. Зажмите ПКМ для обзора до начала игры.</div></div>
 </main>
 <dialog id="inventory" aria-labelledby="bag-title" aria-describedby="bag-note">
@@ -356,6 +417,20 @@ body:not(.at-menu) #sparks{display:none}
     <span>Здоровье</span>
     <meter min="0" max="100" value="100" aria-label="Здоровье"></meter>
     <b class="health-value"></b>
+    <button type="button" id="purse" aria-label="Мешочек золота" aria-describedby="purseTip">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <radialGradient id="pouch" cx=".35" cy=".3" r=".7"><stop stop-color="#f8c071"/><stop offset=".46" stop-color="#ae5d2b"/><stop offset="1" stop-color="#502014"/></radialGradient>
+          <linearGradient id="specie" x2=".6" y2="1"><stop stop-color="#fff5a2"/><stop offset=".5" stop-color="#ffc84b"/><stop offset="1" stop-color="#b55b0b"/></linearGradient>
+        </defs>
+        <path d="M22 18 14 6 24 8 30 3 35 7 46 5 38 18C47 27 57 34 54 48 52 59 10 60 7 47 4 35 16 24 22 18Z" fill="url(#pouch)" stroke="#ffca7b" stroke-width="1.5"/>
+        <path d="M24 18 20 9M30 17 30 6M36 17 41 9M22 23Q12 36 16 43M36 23Q48 34 44 47" fill="none" stroke="#75361b" stroke-width="2.5"/>
+        <path d="M21 16Q29 19 39 15M20 20Q30 23 40 19Q50 21 51 31" fill="none" stroke="#ffda75" stroke-width="3" stroke-linecap="round"/>
+        <g fill="url(#specie)" stroke="#7f430d" stroke-width="1.6"><circle cx="29" cy="38" r="11"/><circle cx="48" cy="48" r="10"/><circle cx="37" cy="53" r="8"/></g>
+        <path d="M29 30 34 38 29 46 24 38ZM48 41 52 48 48 55 44 48Z" fill="#b5640b"/>
+      </svg>
+      <span id="purseTip" role="tooltip"></span>
+    </button>
   </div>
   <div class="bag-columns">
   <section class="items">
@@ -457,8 +532,38 @@ body:not(.at-menu) #sparks{display:none}
   </div>
   </section>
   </div>
+  <div id="runeBag" hidden></div>
   <p class="bag-note" id="bag-note" role="status"></p>
   <div class="bag-hint"><span>Ⅱ &nbsp; Пауза</span><span><kbd>↑ ↓</kbd> Выбор　 <kbd>Enter</kbd> Подтвердить</span></div>
+</dialog>
+<dialog id="firepit" aria-labelledby="fireName" aria-describedby="fireStatus">
+  <div class="row bag-header">
+    <h2 id="fireName">Костёр</h2>
+    <button class="bag-close" type="button">Закрыть <kbd>Esc</kbd></button>
+  </div>
+  <p id="fireStatus"></p>
+  <div class="balance"><span id="fireHearts"></span><b id="fireGold"></b></div>
+  <button type="button" id="restoreLives"></button>
+  <p id="fireInfo" role="status"></p>
+</dialog>
+<dialog id="shop" aria-labelledby="shopName">
+  <div class="row bag-header">
+    <h2 id="shopName">Лавка у костра</h2>
+    <button class="bag-close" type="button">Закрыть <kbd>Esc</kbd></button>
+  </div>
+  <div class="balance">В мешочке <b id="shopGold"></b></div>
+  <div id="wares"></div>
+  <p id="shopInfo" class="bag-note" role="status"></p>
+</dialog>
+<dialog id="altar" aria-labelledby="altarName">
+  <div class="row bag-header">
+    <h2 id="altarName">Алтарь рун</h2>
+    <button class="bag-close" type="button">Закрыть <kbd>Esc</kbd></button>
+  </div>
+  <div id="weaponChoice" role="group" aria-label="Выбери оружие"></div>
+  <div id="socket"><strong></strong><button id="removeRune" type="button">Снять руну</button></div>
+  <div id="inscriptions"></div>
+  <p id="altarInfo" role="status"></p>
 </dialog>
 <dialog id="atlas" aria-labelledby="mapHead">
   <div class="row"><h2 id="mapHead">Карта подземелья</h2><button type="button" id="closeMap">Закрыть</button></div>
@@ -575,6 +680,16 @@ const Dungeon = ((A) => {
     nightmare: {name:"Кошмарная",chance:30,player:.5,enemy:2}
   };
   const healing = 55;
+  const prices = [15,45,35];
+  const runes=[
+    {name:"Пламенная руна",label:"Пламя",color:0xff6a23,description:"Поджигает цель на 2 секунды, сохраняя урон удара."},
+    {name:"Руна заморозки",label:"Заморозка",color:0x5ad9ff,description:"Вдвое замедляет движение врага на 2 секунды."},
+    {name:"Руна отравления",label:"Яд",color:0xa8ed42,description:"Отравляет цель на 4 секунды и постепенно наносит урон."},
+    {name:"Руна зачарования",label:"Световой клинок",color:0xffef98,description:"Только для меча. Каждый взмах выпускает световой клинок."}
+  ];
+  const lifeCost=35;
+  const travelState=()=>({camp:false,checkpoint:null,revivals:0,health:100,gold:0,drops:[],purchases:[0,0,0],
+    runes:runes.map(()=>0),enchant:[null,null,null,null]});
   const emptyBag = () => ({inventory:contents.map(()=>0),active:[]});
   const names = ["Склеп", "Бастион", "Часовня", "Ротонда", "Галерея", "Арсенал"];
 
@@ -672,14 +787,15 @@ const Dungeon = ((A) => {
     }
     return {
       version:2, number:(previous?.number || 0)+1, seed, deaths:0, floors, mode:previous?.mode??"normal",
-      current:floors[0].main[0].id, cleared:[], taken:[], ...emptyBag(), ammo:A.fresh(), history, before, finished:false
+      current:floors[0].main[0].id, cleared:[], taken:[], ...emptyBag(), ...travelState(), ammo:A.fresh(), history, before, finished:false
     };
   }
 
   function die(game,seed) {
     if (game.finished) return game;
     if (game.deaths === 2) return start(seed,game);
-    return {...game, deaths:game.deaths+1, active:[], ammo:{...A.fresh(),reserve:game.ammo.reserve.slice()}};
+    return {...game, deaths:game.deaths+1, health:100, active:[], ammo:{...A.fresh(),reserve:game.ammo.reserve.slice()},
+      ...(game.checkpoint===null?{}:{current:game.checkpoint,camp:true})};
   }
 
   function clear(game) {
@@ -709,7 +825,7 @@ const Dungeon = ((A) => {
   }
 
   function take(game) {
-    if (game.finished || !hasSupplies(game)) return game;
+    if (game.finished || game.camp || !hasSupplies(game)) return game;
     const inventory=game.inventory.slice();
     inventory[game.history[game.current].item]++;
     const reserve=loot(game).map((count,i)=>game.ammo.reserve[i]+count);
@@ -728,12 +844,68 @@ const Dungeon = ((A) => {
     const inventory=game.inventory.slice();
     inventory[item]--;
     const active=item===0 ? game.active : [...game.active,item];
-    return {game:{...game,inventory,active},hp:item===0 ? Math.min(100,hp+healing) : hp};
+    const health=item===0 ? Math.min(100,hp+healing) : hp;
+    return {game:{...game,inventory,active,health},hp:health};
   }
 
+  // За каждым противником закреплён один бросок на весь забег, в том числе после смерти.
+  function coinRoll(seed,room,spawn){
+    const pick=random(seed^Math.imul(room,0x19660d)^Math.imul(spawn+1,0x85ebca6b));
+    return pick(100)<8 ? 10+pick(37) : 0;
+  }
+  function runeRoll(seed,room,spawn){
+    const pick=random(seed^Math.imul(room,0x632be5ab)^Math.imul(spawn+1,0x27d4eb2d));
+    return pick(100)<2?pick(runes.length):null;
+  }
+  function drop(game,{spawn,x,y,role}){
+    const room=game.current;
+    if(game.camp||game.finished||game.drops.some(c=>c.room===room&&c.spawn===spawn))return game;
+    const amount=coinRoll(game.seed,room,spawn);
+    const rune=role==="mage"?runeRoll(game.seed,room,spawn):null;
+    if(!amount&&rune===null)return game;
+    return {...game,drops:[...game.drops,{room,spawn,x,y,amount,rune,taken:false}]};
+  }
+  const piles=game=>game.camp?[]:game.drops.filter(c=>c.room===game.current&&!c.taken);
+  function collect(game,p){
+    const near=piles(game).filter(c=>Math.hypot(p.x-c.x,p.y-c.y)<1.55);
+    if(!near.length)return game;
+    const gold=game.gold+near.reduce((sum,c)=>sum+c.amount,0);
+    const stock=game.runes.slice();
+    for(const c of near)if(c.rune!==null)stock[c.rune]++;
+    return {...game,gold,runes:stock,drops:game.drops.map(c=>near.includes(c)?{...c,taken:true}:c)};
+  }
+  function enchant(game,slot,rune){
+    if(!game.camp||!Number.isInteger(slot)||slot<0||slot>=game.enchant.length)return game;
+    if(rune!==null&&(!Number.isInteger(rune)||!game.runes[rune]||rune===3&&slot!==3))return game;
+    const old=game.enchant[slot];
+    if(old===rune)return game;
+    const stock=game.runes.slice(),equipped=game.enchant.slice();
+    if(old!==null)stock[old]++;
+    if(rune!==null)stock[rune]--;
+    equipped[slot]=rune;
+    return {...game,runes:stock,enchant:equipped};
+  }
+  function buy(game,item){
+    if(!game.camp||!Number.isInteger(item)||!prices[item]||game.gold<prices[item])return game;
+    const inventory=game.inventory.slice(),purchases=game.purchases.slice();
+    inventory[item]++;purchases[item]++;
+    return {...game,inventory,purchases,gold:game.gold-prices[item]};
+  }
+  function rest(game){
+    return game.camp?{...game,health:100}:game;
+  }
+  function checkpoint(game,health){
+    if(!game.camp||game.finished)return game;
+    return {...game,checkpoint:game.current,health};
+  }
+  function restoreLives(game){
+    if(!game.camp||game.finished||game.checkpoint!==game.current||!game.deaths||game.gold<lifeCost)return game;
+    return {...game,deaths:0,gold:game.gold-lifeCost,revivals:game.revivals+1};
+  }
   function exits(game) {
     if (game.finished || !game.cleared.includes(game.current)) return [];
     const n = floorOf(game,game.current), f = game.floors[n];
+    if(game.camp)return [game.floors[n+1].main[0].id,f.boss];
     if (game.current === f.boss) return [game.floors[n+1]?.main[0].id ?? 0,f.main[5].id];
     const back = f.side.find(r=>r.id === game.current);
     if (back) return [back.from];
@@ -753,11 +925,22 @@ const Dungeon = ((A) => {
     // Назад можно выйти только после зачистки. Снова зайти за бесплатной заправкой нельзя.
     const replenish=to>from&&!game.cleared.includes(id);
     const ammo=replenish?{...A.fresh(),reserve:game.ammo.reserve.slice()}:game.ammo;
-    return {...game,current:id,ammo,active:from===to?game.active:[]};
+    return {...game,current:id,camp:false,ammo,active:from===to||game.camp?game.active:[]};
+  }
+
+  // Межэтажный проход связан с ареной верхнего этажа. В сам зал ведёт отдельный выход из пещеры.
+  function travel(game,id,health){
+    if(!exits(game).includes(id))return game;
+    const from=floorOf(game,game.current),to=floorOf(game,id);
+    if(!game.camp&&id&&from!==to){
+      return {...game,current:game.floors[Math.min(from,to)].boss,camp:true,health,active:[]};
+    }
+    return {...enter(game,id),health};
   }
 
   // В старых сохранениях все взятые припасы уже применены.
   function restore(saved) {
+    if(saved)saved={...travelState(),...saved};
     if (saved && saved.mode===undefined) saved={...saved,mode:"normal"};
     if (saved && saved.inventory===undefined && saved.active===undefined) saved={...saved,...emptyBag()};
     if (saved && saved.ammo===undefined) saved={...saved,ammo:A.fresh()};
@@ -795,6 +978,33 @@ const Dungeon = ((A) => {
       if (!game.floors.every((f,i)=>f.boss===bosses[i] && f.main.length===6 && f.side.length===2 &&
           f.side.every(r=>f.main.some(parent=>parent.id===r.from)))) return false;
       const present = [...ids,...arenas];
+      if(typeof game.camp!=="boolean"||game.camp&&(game.finished||!arenas.slice(0,-1).includes(game.current)||!game.cleared.includes(game.current))||
+        !Number.isFinite(game.health)||game.health<=0||game.health>100||
+        !Number.isSafeInteger(game.gold)||game.gold<0||!Array.isArray(game.drops)||
+        !Array.isArray(game.purchases)||game.purchases.length!==prices.length||
+        !game.purchases.every(n=>Number.isSafeInteger(n)&&n>=0))return false;
+      const drops=new Set();
+      let total=0;
+      const stock=runes.map(()=>0);
+      for(const c of game.drops){
+        const key=c.room+"/"+c.spawn;
+        if(drops.has(key)||!present.includes(c.room)||!Number.isSafeInteger(c.spawn)||c.spawn<0||
+          !Number.isFinite(c.x)||!Number.isFinite(c.y)||typeof c.taken!=="boolean"||
+          !c.amount&&c.rune===null||coinRoll(game.seed,c.room,c.spawn)!==c.amount||
+          c.rune!==null&&runeRoll(game.seed,c.room,c.spawn)!==c.rune)return false;
+        drops.add(key);
+        if(c.taken){total+=c.amount;if(c.rune!==null)stock[c.rune]++}
+      }
+      if(!Array.isArray(game.enchant)||game.enchant.length!==4||!Array.isArray(game.runes)||game.runes.length!==4)return false;
+      for(const [slot,rune] of game.enchant.entries()){
+        if(rune===null)continue;
+        if(!Number.isInteger(rune)||!stock[rune]||rune===3&&slot!==3)return false;
+        stock[rune]--;
+      }
+      if(!stock.every((count,i)=>game.runes[i]===count))return false;
+      if(game.checkpoint!==null&&(!arenas.slice(0,-1).includes(game.checkpoint)||!game.cleared.includes(game.checkpoint)))return false;
+      if(!Number.isSafeInteger(game.revivals)||game.revivals<0||
+        game.gold+game.revivals*lifeCost+game.purchases.reduce((sum,n,i)=>sum+n*prices[i],0)!==total)return false;
       const validLook = v => v && [4,4,3,3,3,3].every((limit,j)=>{
         const n = v[["stock","wall","item","rug","lamp","relic"][j]];
         return Number.isInteger(n) && n>=0 && n<limit;
@@ -803,10 +1013,11 @@ const Dungeon = ((A) => {
         Object.values(game.history).every(validLook) && Object.values(game.before).every(validLook) &&
         game.cleared.concat(game.taken).every(id=>present.includes(id)) &&
         game.inventory.every((count,i)=>Number.isInteger(count) && count>=0 &&
-          count+Number(game.active.includes(i))<=game.taken.filter(id=>game.history[id].item===i).length);
+          count+Number(game.active.includes(i))<=game.purchases[i]+game.taken.filter(id=>game.history[id].item===i).length);
     } catch { return false; }
   }
-  return {start,die,clear,enter,exits,take,loot,hasSupplies,canUse,use,restore,valid,template,rooms,all,floorOf,supplies,ornaments,contents,healing,modes,depths,bosses,library};
+  return {start,die,clear,enter,travel,exits,take,loot,hasSupplies,canUse,use,restore,valid,template,rooms,all,floorOf,supplies,ornaments,contents,healing,modes,depths,bosses,library,
+    prices,drop,piles,collect,buy,rest,runes,enchant,lifeCost,checkpoint,restoreLives};
 })(typeof module!=="undefined"&&module.exports?require("./ammo"):Ammo);
 if (typeof module !== "undefined" && module.exports) module.exports = Dungeon;
 
@@ -1073,14 +1284,310 @@ if(typeof module!=="undefined"&&module.exports)module.exports=Room;
 
 </script>
 <script>
+// Каменный грот между этажами. Обе арки, мебель и области взаимодействия в одних координатах.
+const Camp=(()=>{
+  const tau=Math.PI*2;
+  const altar={x:2.63,y:-4.38};
+  const shop={x:-3.8,y:-2.18,yaw:.5},bed={x:3.74,y:-.74,yaw:-.51};
+  const gold=0xc48b3a,oak=0x603524,wood=0x874c29,iron=0x413134,cream=0xe7be77;
+  function local(o,x,y){
+    const c=Math.cos(o.yaw),s=Math.sin(o.yaw),a=x-o.x,b=y-o.y;
+    return [a*c-b*s,b*c+a*s];
+  }
+  function near(p){
+    if(Math.hypot(p.x,p.y)<2.19)return "fire";
+    if(Math.hypot(p.x-altar.x,p.y-altar.y)<2.06)return "altar";
+    const [x,z]=local(shop,p.x,p.y);
+    if(Math.abs(x)<2.05&&z>.25&&z<2.77)return "shop";
+    const [u,v]=local(bed,p.x,p.y);
+    if(Math.hypot(Math.max(0,Math.abs(u)-1.12),Math.max(0,Math.abs(v)-.57))<1.37)return "bed";
+    return null;
+  }
+  function fits(x,y,r=.22){
+    if(Math.hypot(x,y)>7.16-r&&!(Math.abs(x)<1.405-r&&Math.abs(y)<7.5))return false;
+    if(Math.hypot(x-altar.x,y-altar.y)<.91+r||Math.hypot(x,y)<1.02+r)return false;
+    const [a,b]=local(shop,x,y),[u,v]=local(bed,x,y);
+    return !(Math.abs(a)<1.7+r&&Math.abs(b)<1.1+r||Math.abs(u)<1.39+r&&Math.abs(v)<.77+r);
+  }
+  function plan(game,floor){
+    const door=(dy,to)=>({x:0,y:7.5*dy,dx:0,dy,to,length:0,kind:dy===1?"up":"down",arena:dy===1});
+    const lamps=[[0,.89,0],[.24,.44,.2],[-2.08,1.97,-2.36],[-4.92,1.59,-1.33],
+      [5.12,1.37,.17],[0,2.1,-7.3],[0,2.2,7.3],[2.7,1.96,-4.4]].map(([x,h,y])=>({x,h,y}));
+    const room={cx:0,cy:0,mobs:[],start:{x:0,y:game.checkpoint===game.current?2.06:5.9},fits,lamps,
+      doors:[door(-1,game.floors[floor+1].main[0].id),door(1,game.current)]};
+    return {floor,nodes:new Map([[game.current,{room}]])};
+  }
+  function lantern(m,x,h,z){
+    m.post(0xffbf52,x,h-.18,z,.12,.34,.12,6,3);
+    for(const s of [-1,1])m.post(iron,x,h+.19*s-.04,z,.18,.08,.14,6,5);
+    for(let i=0;i<6;i++){
+      const a=i*tau/6;
+      m.post(oak,x+.128*Math.cos(a),h-.18,z+.128*Math.sin(a),.017,.36,.017,4,5);
+    }
+    m.post(gold,x,h+.22,z,.047,.09,.04,7,5);
+  }
+  function bottle(m,x,h,z,color,r=.115){
+    m.group(x,h,z,0,r,()=>{
+      m.profile(color,0,0,[[0,.61,.61],[.45,1,1],[1.37,.87,.87],[1.76,.36,.36],[2.29,.34,.34]],9,5);
+      m.post(gold,0,2,0,.47,.23,.47,8,5);
+      m.post(wood,0,2.22,0,.32,.4,.36,7,7);
+      m.diamond(0xffedac,0,.98,.89,.76,.93,3);
+    });
+  }
+  function booth(m){
+    for(const side of [-1,1]){
+      for(const depth of [-.91,.86]){
+        m.post(oak,side*1.6,0,depth,.085,2.88,.078,8,7);
+        for(const y of [.22,1.1,2.45])m.post(gold,side*1.6,y,depth,.098,.073,.098,8,5);
+      }
+      m.pipe(wood,[1.6*side,2.04,.84],[1.07*side,2.6,.84],.054,.054,7,7);
+      lantern(m,1.32*side,2.08,.91);
+      m.post(iron,1.32*side,2.33,.91,.016,.42,.015,5);
+    }
+    for(const y of [.82,1.48,2.16]){
+      m.box(oak,0,y,-.81,3.2,.087,.38,7);
+      for(let i=-5;i<=5;i++)if(i%3!==0)bottle(m,i*.28,y+.048,-.78,
+        [0x9c341e,0x299e7d,0x8c4c9d,0x226a8c][(i+5)%4],.092);
+    }
+    m.box(oak,0,2.62,.88,3.36,.15,.13,7);
+    for(let i=0;i<11;i++){
+      const x=(i-5)*.338,c=i%2?0xdfb57b:0x9f3025;
+      m.group(x,2.9,-.03,0,1,()=>m.box(c,0,0,0,.34,.067,2.65,6),.21);
+      m.box(c,x,2.57,1.25,.337,.18,.042,6);
+      m.face(c,[x-.169,2.49,1.27],[x+.169,2.49,1.27],[x,2.29,1.27],null,6);
+      m.diamond(gold,x,2.3,1.275,.06,.105,5);
+    }
+    for(let i=-5;i<=5;i++)m.box(i%2?wood:oak,i*.29,.49,.79,.284,.97,.56,7);
+    m.box(wood,0,1.004,.787,3.45,.107,.78,7);
+    for(const h of [.14,.855])m.box(iron,0,h,1.082,3.25,.104,.047,5);
+    m.box(0x134646,0,.581,1.116,1.05,.86,.04,6);
+    m.box(0x134646,0,1.06,.782,1.05,.02,.69,6);
+    for(const i of [-1,1])m.box(gold,.46*i,.582,1.14,.033,.85,.025,5);
+    m.post(gold,0,.58,1.15,.02,.02);
+    m.diamond(gold,0,.58,1.16,.52,.71,5);
+    m.diamond(0x602927,0,.58,1.24,.32,.45,6);
+    m.diamond(0xffcd6e,0,.58,1.3,.14,.24,3);
+    // Пожилой торговец в капюшоне, с бородой и медальоном.
+    m.group(0,0,-.055,0,1,()=>{
+      const coat=0x1a4c46,skin=0xb9774d;
+      m.profile(coat,0,0,[[.15,.44,.27],[1.18,.32,.23],[1.53,.39,.255],[1.68,.22,.21]],12,6);
+      m.orb(coat,0,1.84,-.015,.311,.394,.31,6,12);
+      m.orb(0x261924,0,1.814,.126,.263,.297,.21,6);
+      m.orb(skin,0,1.833,.193,.198,.221,.177,8);
+      m.orb(0xc5ac87,0,1.683,.308,.21,.159,.108,8);
+      m.pipe(0xc5ac87,[0,1.695,.33],[0,1.385,.37],.18,.014,9,8);
+      for(const side of [-1,1]){
+        m.orb(0x251821,side*.084,1.864,.351,.036,.029,.02,6);
+        m.orb(0xffd675,side*.084,1.865,.371,.013,.013,.008,3);
+        m.pipe(0xead8b3,[side*.02,1.904,.373],[side*.151,1.927,.323],.025,.016,7,8);
+        m.pipe(0xe4cfad,[side*.014,1.747,.393],[side*.192,1.68,.398],.053,.013,8,8);
+        m.pipe(coat,[side*.31,1.529,0],[side*.52,1.19,.25],.16,.138,9,6);
+        m.pipe(coat,[side*.52,1.19,.25],[side*.39,1.15,.608],.137,.096,9,6);
+        m.orb(skin,side*.373,1.134,.677,.09,.075,.121,8);
+        m.pipe(cream,[side*.263,1.68,.13],[0,1.245,.277],.027,.023,7,5);
+      }
+      m.orb(skin,0,1.79,.379,.052,.065,.054,8);
+      m.diamond(gold,0,1.24,.302,.173,.231,5);
+    });
+    bottle(m,-1.28,1.06,.74,0x1cad6a,.16);bottle(m,-.955,1.06,.85,0xb02c31);
+    for(let i=0;i<2;i++){
+      m.diamond(iron,.865+i*.42,1.27,.83,.395,.52,5);
+      m.diamond(i?0x58bdff:0xff721a,.865+i*.42,1.27,.954,.184,.314,3);
+    }
+  }
+  function bedding(m,rand){
+    for(let i=-4;i<=4;i++)m.box(wood,i*.28,.205,0,.275,.14,1.48,7);
+    for(const s of [-1,1]){
+      m.box(oak,0,.26,.712*s,2.78,.26,.138,7);
+      m.box(wood,1.3*s,.4,0,.13,s===1?.71:.34,1.4,7);
+      for(const k of [-1,1]){
+        m.post(oak,s*1.32,0,k*.687,.114,s===1?.85:.57,.107,8,7);
+        m.post(gold,s*1.32,s===1?.76:.48,k*.687,.117,.046,.117,8,5);
+      }
+    }
+    m.box(0xbb7d2c,0,.433,0,2.46,.315,1.34,6);
+    for(let i=0;i<760;i++){
+      const x=rand()*2.38-1.19,z=rand()*1.32-.66,h=.565+rand()*.067;
+      const tint=[0xffd474,0xd39339,0xf5b54d,0xedc166][i%4];
+      const u=x+rand()*.37-.185,v=z+rand()*.32-.16;
+      m.face(tint,[x-.18,h,z],[x+.12,h+.014,z+.036],[u,h+rand()*.062,v],null,8);
+      if(i<220){
+        const d=i%2?1:-1;
+        m.face(tint,[x,h,d*.592],[x+.066,h,d*.63],[u,h-.15-rand()*.19,d*(.7+rand()*.21)],null,8);
+      }
+    }
+    m.orb(0xefdfb4,.843,.678,0,.321,.134,.557,6,12);
+    m.box(0x973b23,-.81,.676,0,.641,.084,1.39,6);
+    for(const s of [-1,1]){
+      m.box(0x973b23,-.81,.53,s*.703,.64,.325,.07,6);
+      m.box(cream,-.81+s*.227,.722,0,.038,.015,1.384,6);
+    }
+    m.post(oak,1.49,0,.58,.047,1.94,.046,8,7);
+    m.box(oak,1.3,1.9,.58,.59,.071,.071,7);
+    m.post(iron,1.1,1.69,.58,.012,.2,.012,6);
+    lantern(m,1.1,1.398,.58);
+  }
+  function tunnel(m,dy){
+    const glow=dy>0?0x62beff:0x78ffbf;
+    m.group(0,0,dy*7.5,dy>0?Math.PI:0,1,()=>{
+      m.box(0x10141b,0,2.4,-1.7,4.9,5.6,.15,8);
+      m.box(0x383836,0,4.19,-.64,4.7,1.7,1.88,11);
+      for(const s of [-1,1]){
+        m.box(0x302a25,s*2.08,1.65,-.62,1.18,3.8,1.9,11);
+        for(let i=0;i<5;i++)m.box(0x6a685a,s*1.72,.23+.46*i,0,.61,.45,.97,11);
+        m.box(glow,s*1.46,1.14,.495,.04,2.26,.04,3);
+      }
+      for(let i=0;i<13;i++){
+        const a=(i+.5)*Math.PI/13;
+        m.group(Math.cos(a)*1.76,2.28+Math.sin(a)*1.76,0,0,1,()=>{
+          m.box(i%2?0x635c50:0x787263,0,0,0,.68,.43,1.02,11);
+          m.box(glow,-.295,0,.525,.031,.371,.038,3);
+        },0,a);
+      }
+      for(let i=0;i<6;i++){
+        const h=.085+(dy===1?i:5-i)*.084;
+        m.box(0x433d3a,0,h/2,-.14-i*.26,2.94,h,.26,11);
+        m.box(glow,0,h,-.03-i*.26,2.78,.024,.052,3);
+      }
+      for(const s of [-1,1])m.pipe(glow,[0,1.81+dy*.19,-1.25],[s*.38,1.81-dy*.18,-1.25],.055,.052,5,3);
+    });
+  }
+  function grotto(m,rand){
+    m.box(0x576136,0,-.09,0,19,.18,19,10);
+    // Общие вершины колец дают цельный скальный свод без щелей.
+    let last;
+    for(const [h,r] of [[-.35,7.78],[1.45,7.91],[3.22,7.85],[4.12,7.72],[5.3,6.83],[6.79,4.6],[7.68,1.83],[8.02,0]]){
+      const ring=Array.from({length:64},(_,i)=>{
+        const a=tau*i/64,d=r+(r&&i%32>2&&i%32<30?(rand()-.52)*1.05:0);
+        return [d*Math.sin(a),h+r*.046*(rand()-.5),d*Math.cos(a)];
+      });
+      if(last)for(let i=0;i<64;i++){
+        if(h<=4.12&&(i%32<2||i%32>=30))continue;
+        const j=(i+1)%64,tint=[0x514f48,0x64615a,0x595852,0x4b514a][i%4];
+        m.face(tint,last[i],last[j],ring[j],null,11);
+        if(r)m.face(tint,ring[j],ring[i],last[i],null,11);
+      }
+      last=ring;
+    }
+    for(const s of [-1,1])tunnel(m,s);
+    for(let i=0;i<145;i++){
+      const a=rand()*tau,d=6.9+rand()*.63,x=d*Math.cos(a),z=d*Math.sin(a);
+      if(Math.abs(x)<2)continue;
+      const scale=.22+rand()*.78;
+      m.group(x,-.1,z,a,scale,()=>{
+        m.profile(0x5d5a50,0,0,[[-.2,1.24,.85],[.57,1.15,.76],[1.13,.77,.56],[1.43,.05,.04]],6,11);
+        m.orb(0x617331,0,1.185,0,.751,.284,.661,10,6);
+      },rand()*.49,rand()*.6);
+    }
+    for(let i=0;i<135;i++){
+      const a=rand()*tau,d=3.12+rand()*3.92,x=d*Math.sin(a),z=d*Math.cos(a),h=7.1-(d-3)*.51;
+      const len=.52+rand()*1.72;
+      m.post(0x555142,x,h-len,z,.025,len+1.4,.31+rand()*.59,6,11);
+      if(i%3)continue;
+      for(let k=0;k<3;k++){
+        const l=len+rand()*2.68;
+        const v=x+k*.123;
+        m.pipe(0x3b4e24,[v,h+.56,z],[v,h-l,z],.029,.008,4,8);
+        for(let j=0;j<l/.164;j++){
+          const side=j%2?1:-1,y=h-.164*j;
+          m.face(j%3?0x57822f:0x91a749,[v,y,z],[v+side*.21,y-.057,z+.071],[v+side*.169,y-.28,z+.04],[v,y-.14,z+.081],10);
+        }
+      }
+    }
+    // Тропинки расходятся от костра к выходам и лавке.
+    for(const side of [-1,1])for(let i=0;i<21;i++){
+      const z=side*(.43+i*.326),x=(i%2?.28:-.3)+Math.max(0,2.1-Math.abs(z))*.91*side;
+      m.post(0x746753,x,.003,z,.25+.16*rand(),.033,.29+rand()*.1,7,11);
+    }
+    for(let i=0;i<3000;i++){
+      const x=rand()*14.8-7.4,z=rand()*14.8-7.4,d=Math.hypot(x,z);
+      if(d<1.38||d>7.5||Math.abs(x)<.79&&Math.abs(z)>1.65)continue;
+      const h=(.08+rand()*.23)*(d>5.85?1.55:.78);
+      for(let j=0;j<4;j++){
+        const a=rand()*tau,u=Math.cos(a),v=Math.sin(a);
+        const c=[0x517729,0x80952e,0x386237,0x9ca640][j];
+        m.face(c,[x-v*.031,-.018,z+u*.031],[x+v*.031,-.018,z-u*.031],
+          [x+u*h*.69,h*(.45+rand()),z+v*h*.69],null,8);
+      }
+      if(i%34===0){
+        m.post(0x5e7828,x,0,z,.014,h*1.3,.011,4,8);
+        m.diamond(i%3?0xf9bd57:0xd9a3ff,x,h*1.3,z,.093,.173,8);
+      }
+    }
+  }
+  function hall(scene){
+    const m=new Mesh();
+    let seed=scene.floor+41;
+    const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    grotto(m,rand);
+    m.group(shop.x,0,shop.y,shop.yaw,1,()=>booth(m));
+    m.group(bed.x,0,bed.y,bed.yaw,1,()=>bedding(m,rand));
+    m.group(altar.x,0,altar.y,-.35,1,()=>{
+      for(const [y,r,h,s] of [[0,.89,.23,.83],[.24,.68,.15,.57],[.39,.51,.51,.45],[.9,.45,.23,.75],[1.13,.77,.14,.77]]){
+        m.post(0x423c59,0,y,0,r,h,s,8,11);
+        m.post(y>.3?0x995cff:gold,0,y-.017,0,r+.01,.048,r+.01,8,3);
+      }
+      for(let i=0;i<8;i++){
+        const a=tau*i/8;
+        m.diamond(0xc782ff,.47*Math.sin(a),.632,.47*Math.cos(a),.125,.374,3);
+        m.diamond(0x695597,.68*Math.sin(a),1.394,.68*Math.cos(a),.172,.471,5);
+      }
+    });
+    m.post(0x2a1b15,0,0,0,.88,.054,.87,13,8);
+    for(let i=0;i<14;i++){
+      const a=tau*i/14;
+      m.group(.933*Math.cos(a),.095,.933*Math.sin(a),-a,1,()=>{
+        m.profile(i%2?0x706256:0x615953,0,0,[[-.13,.26,.23],[.098,.246,.222],[.227,.142,.156],[.237,.02,.02]],6,11);
+      },0,rand()*.35);
+    }
+    for(let i=0;i<7;i++)m.group(0,.141,0,i*tau/7,1,()=>{
+      m.pipe(0x4d2717,[0,0,.778],[0,.377,-.27],.132,.119,8,7);
+      m.pipe(0xe38b46,[0,-.008,.788],[0,0,.77],.103,.108,8,7);
+    });
+    return m.buffer();
+  }
+  function actors(m,t,lit){
+    if(lit)for(let i=0;i<20;i++){
+      const a=i*tau/20+.22*t;
+      m.diamond(0xffc15a,1.08*Math.sin(a),.128+.069*Math.sin(t*3+i),1.08*Math.cos(a),.069,.15,3);
+    }
+    for(let i=0;i<16;i++){
+      const a=tau*i/16+t*.57,f=(i%5)*.084,x=f*Math.cos(a),z=f*Math.sin(a);
+      const h=.81+.32*Math.sin(i*9+t*6)+.48*(1-f);
+      m.pipe(i%2?0xff6212:0xec3911,[x,.258,z],[x+.196*Math.sin(t*4+i),h,z+.12*Math.cos(i+t*2)],.187,0,6,3);
+      m.pipe(0xffc634,[x*1.09,.244,z*1.15],[x*1.29,h*.79,z*1.32],.127,0,5,3);
+    }
+    for(let i=0;i<46;i++){
+      const f=(t*(.33+.06*(i%3))+i*.618)%1,a=61*i+t,r=.21+f*.42;
+      m.diamond(i%3?0xff9238:0xffe98e,r*Math.sin(a),.51+f*2.21,r*Math.cos(a),.036*(1-f),.13*(1-f),3);
+    }
+    m.group(altar.x,1.95+.116*Math.sin(t*2),altar.y,t,1,()=>{
+      m.diamond(0x8946f8,0,0,0,.652,1.13,3);
+      for(let i=0;i<10;i++){
+        const a=tau*i/10;
+        m.diamond(0xe0baff,.57*Math.sin(a),.16*Math.sin(a+t),.57*Math.cos(a),.069,.215,3);
+      }
+      for(const side of [-1,1]){
+        m.diamond(0xffdeff,0,0,.237*side,.125,.51,3);
+        m.diamond(0xffdeff,.237*side,0,0,.126,.51,3);
+      }
+    });
+  }
+  return {plan,near,hall,actors,shop,bed,altar};
+})();
+if(typeof module!=="undefined"&&module.exports)module.exports=Camp;
+
+</script>
+<script>
 // Узлы карты используют координаты этажа. Геометрия и бой остаются в локальной
 // системе каждого зала. Повороты кратны 90°, поэтому пороги точно совпадают.
-const Passages = ((D,R) => {
+const Passages = ((D,R,Camp) => {
   const step = Math.PI/2;
   const vectors = [[0,-1],[1,0],[0,1],[-1,0]];
   const direction = (a,b) => vectors.findIndex(([x,y])=>x===b.x-a.x&&y===b.y-a.y);
 
   function build(game){
+    if(game.camp)return Camp.plan(game,D.floorOf(game,game.current));
     const floor=D.floorOf(game,game.current), f=game.floors[floor];
     const main=[...f.main,{id:f.boss,x:4,y:1}];
     const nodes=new Map();
@@ -1128,13 +1635,13 @@ const Passages = ((D,R) => {
       const n=node(cell,turn);
       if(i)join(nodes.get(main[i-1].id),n,"main");
       // Западная стена стартового зала всегда свободна, даже при двух выходах по вертикали.
-      else if(floor)door(n,3,game.floors[floor-1].boss,"up");
+      else if(floor)door(n,3,game.floors[floor-1].boss,"up").camp=true;
     }
     for(const cell of f.side){
       const parent=nodes.get(cell.from);
       join(parent,node(cell,direction(parent.cell,cell)),"side");
     }
-    door(nodes.get(f.boss),1,game.floors[floor+1]?.main[0].id??0,"down");
+    door(nodes.get(f.boss),1,game.floors[floor+1]?.main[0].id??0,"down").camp=!!game.floors[floor+1];
     return {nodes,floor};
   }
 
@@ -1171,14 +1678,17 @@ const Passages = ((D,R) => {
     });
   }
   function label(d){
+    if(d.camp)return "Пещера у костра";
     if(!d.to)return "Выход из подземелья";
+    if(d.arena)return "Назад на арену";
     if(d.kind==="down")return "Спуск на следующий этаж";
     if(d.kind==="up")return "Вернуться этажом выше";
     return (d.kind==="side"?"Боковой зал · ":d.kind==="back"?"Назад · ":"")+D.template(d.to).name;
   }
   return {build,position,transform,fits,crossed,label};
 })(typeof module!=="undefined"&&module.exports?require("./dungeon"):Dungeon,
-   typeof module!=="undefined"&&module.exports?require("./room"):Room);
+   typeof module!=="undefined"&&module.exports?require("./room"):Room,
+   typeof module!=="undefined"&&module.exports?require("./camp"):Camp);
 if(typeof module!=="undefined"&&module.exports)module.exports=Passages;
 
 </script>
@@ -1261,7 +1771,8 @@ const Combat=((R,M)=>{
   const weapons=[
     {name:"Пулемёт",interval:.09,raise:.66,lower:.25},
     {name:"Дробовик",interval:.86,raise:.59,lower:.21},
-    {name:"Бензопила",interval:.092,raise:.76,lower:.31}
+    {name:"Бензопила",interval:.092,raise:.76,lower:.31},
+    {name:"Меч",interval:.68,raise:.56,lower:.23}
   ];
   // Текущая модель меняется только под нижним краем экрана.
   function equip(gear,dt){
@@ -1274,7 +1785,39 @@ const Combat=((R,M)=>{
   }
   const spread=[[0,0],[-.056,.04],[.056,-.04],[-.11,-.045],[.11,.045],
     [-.16,.065],[.16,-.065],[-.21,-.055],[.21,.055],[0,.128],[0,-.128],[.085,.14],[-.085,-.14]];
-  function strike(scene,boost=false){
+  function damage(scene,m,base,rune){
+    if(m.shield)return;
+    m.hp-=base*(scene.rules?.player??1);
+    m.hit=.13;
+    if(rune===0)m.burn=2;
+    if(rune===1)m.chill=2;
+    if(rune===2)m.venom=4;
+  }
+  function removeDead(enemies,defeated){
+    for(let i=enemies.length-1;i>=0;i--)if(enemies[i].hp<=1e-8){
+      defeated?.(enemies[i]);
+      enemies.splice(i,1);
+    }
+  }
+  function sword(scene,defeated){
+    const {player:p,enemies,room}=scene,sin=Math.sin(p.a),cos=Math.cos(p.a);
+    const rune=scene.enchant?.[3];
+    let count=0;
+    for(const m of enemies){
+      if(m.shield||m.altitude>2.2)continue;
+      const x=m.x-p.x,y=m.y-p.y,d=Math.hypot(x,y);
+      if(d>(m.boss?3.48:2.68)||x*sin-y*cos<d*.45||!R.visible(room,p,m))continue;
+      damage(scene,m,3,rune);count++;
+    }
+    if(rune===3){
+      (scene.blades??=[]).push({x:p.x,y:p.y,h:M.eye(p)-.22,a:p.a,
+        vx:sin,vy:-cos,slope:Math.tan(p.pitch),range:18,hits:new Set()});
+    }
+    removeDead(enemies,defeated);
+    return count;
+  }
+  function strike(scene,boost=false,defeated){
+    if(scene.slot===3)return sword(scene,defeated);
     const {player:p,room,enemies,slot}=scene;
     const eye=M.eye(p),saw=slot===2,shotgun=slot===1;
     const cone=1-.28*p.aim;
@@ -1297,18 +1840,55 @@ const Combat=((R,M)=>{
       if(target&&!target.shield)hits.set(target,(hits.get(target)||0)+1);
     }
     for(const [target,count] of hits){
-      target.hp-=.75*(scene.rules?.player??1)*Math.min(shotgun?8:1,count)*(boost&&!saw?2:1);
-      target.hit=.13;
+      damage(scene,target,.75*Math.min(shotgun?8:1,count)*(boost&&!saw?2:1),scene.enchant?.[slot]);
     }
-    for(let i=enemies.length-1;i>=0;i--)if(enemies[i].hp<=0)enemies.splice(i,1);
+    removeDead(enemies,defeated);
     return hits.size;
+  }
+  // Все три эффекта обновляют длительность при повторном попадании без сложения урона.
+  function advance(scene,dt,defeated){
+    for(const m of scene.enemies){
+      if(m.chill>0)m.chill=Math.max(0,m.chill-dt);
+      if(!m.burn&&!m.venom)continue;
+      const loss=.6*Math.min(m.burn||0,dt)+.35*Math.min(m.venom||0,dt);
+      if(!m.shield)m.hp-=loss*scene.rules.player;
+      m.burn=Math.max(0,(m.burn||0)-dt);
+      m.venom=Math.max(0,(m.venom||0)-dt);
+    }
+    removeDead(scene.enemies,defeated);
+    let hits=0;
+    if(scene.swing>0){
+      const prev=scene.swing;
+      scene.swing=Math.max(0,prev-dt);
+      if(prev>.46&&scene.swing<=.46)hits+=sword(scene,defeated);
+    }
+    for(let i=scene.blades.length-1;i>=0;i--){
+      const b=scene.blades[i],step=Math.min(b.range,dt*17);
+      const end={x:b.x+b.vx*step,y:b.y+b.vy*step};
+      if(!scene.room.fits(end.x,end.y,.06)||!R.visible(scene.room,b,end,.06)){
+        scene.blades.splice(i,1);continue;
+      }
+      for(const m of scene.enemies){
+        if(b.hits.has(m)||m.shield)continue;
+        const x=m.x-b.x,y=m.y-b.y,d=x*b.vx+y*b.vy;
+        const h=b.h+d*b.slope-(m.altitude||0);
+        if(d<-.45||d>step+.45||Math.abs(x*b.vy-y*b.vx)>(m.boss?1.77:1.26)||
+           h<0||h>(m.boss?4.1:2.17)||!R.visible(scene.room,b,m))continue;
+        b.hits.add(m);
+        damage(scene,m,2.25);hits++;
+      }
+      b.x=end.x;b.y=end.y;b.h+=step*b.slope;b.range-=step;
+      if(b.range<=0||b.h<0||b.h>12)scene.blades.splice(i,1);
+    }
+    removeDead(scene.enemies,defeated);
+    return hits;
   }
   function hurt(scene,amount){
     const damage=amount*scene.rules.enemy*(scene.active.includes(2)?.5:1);
     scene.player.hp=Math.max(0,scene.player.hp-damage);
     scene.damage=1;
   }
-  return {weapons,strike,equip,hurt};
+  return {weapons,strike,advance,equip,hurt};
 })(typeof module!=="undefined"&&module.exports?require("./room"):Room,
    typeof module!=="undefined"&&module.exports?require("./movement"):Movement);
 if(typeof module!=="undefined"&&module.exports)module.exports=Combat;
@@ -1507,7 +2087,8 @@ const Guardians=((D,C,R)=>{
         const x=boss.x+radius*Math.cos(a),y=boss.y+radius*Math.sin(a);
         const distance=m=>Math.hypot(m.x-x,m.y-y);
         if(!scene.room.fits(x,y,.5)||distance(scene.player)<2.5||scene.enemies.some(m=>distance(m)<1.25))continue;
-        scene.enemies.push({x,y,role:"guard",style:15,minion:true,boss:false,hp:1.5,max:1.5,
+        scene.nextSpawn??=scene.room.mobs?.length??4;
+        scene.enemies.push({x,y,role:"guard",style:15,spawn:scene.nextSpawn++,minion:true,boss:false,hp:1.5,max:1.5,
           speed:1.45+.12*(count%3),cool:.8,wind:0,hit:0,stride:0,walking:0,rise:.5+.06*(count%4)});
         count++;
       }
@@ -1812,6 +2393,9 @@ const Sound=(()=>{
   }
   function shot(slot){
     if(!ctx||!enabled||slot===2)return;
+    if(slot===3){
+      burst(0,520,.19,.18);burst(.106,2450,.185,.47);burst(.194,8700,.106,.167);return;
+    }
     const shotgun=slot===1,t=ctx.currentTime;
     burst(0,shotgun?5100:5900,shotgun?.37:.119,shotgun?.86:.55);
     burst(.019,shotgun?850:1320,shotgun?.7:.33,.64);
@@ -1871,7 +2455,16 @@ const Sound=(()=>{
     if(!ctx||!enabled)return;
     burst(0,3500,.078,.31);burst(.052,7900,.10,.27);
   }
-  return {init,shot,motor,toggle,draw,cast,raiseHammer,slam,shell};
+  function coins(){
+    if(!ctx||!enabled)return;
+    for(const [i,hz] of [1318,1760,2636].entries()){
+      const note=ctx.createOscillator(),level=ctx.createGain(),t=ctx.currentTime+i*.053;
+      note.frequency.value=hz;
+      level.gain.setValueAtTime(.043,t);level.gain.exponentialRampToValueAtTime(.0001,t+.32);
+      note.connect(level);level.connect(master);note.start(t);note.stop(t+.34);
+    }
+  }
+  return {init,shot,motor,toggle,draw,cast,raiseHammer,slam,shell,coins};
 })();
 
 </script>
@@ -2748,7 +3341,49 @@ const Weapon=(()=>{
     },-.16*pickup,lean*1.76);
     return wrist;
   }
+  function sword(m,scene,part){
+    const {gear,player:p}=scene,down=1-smooth(gear.lift);
+    const t=scene.swing?Combat.weapons[3].interval-scene.swing:0;
+    const wind=smooth(t/.137),cut=smooth((t-.137)/.195),back=smooth((t-.332)/.348);
+    const raise=wind-cut,reach=Math.sin(Math.PI*cut),follow=cut-back;
+    const rune=Dungeon.runes[scene.enchant[3]],inlay=rune?.color||0x66b2b1;
+    const x=.36+.099*raise-.59*follow-.25*reach+.013*p.run*Math.sin(p.phase);
+    const y=-.315+.137*raise-.089*follow+.075*reach-1.47*down+.008*p.bob;
+    let wrist;
+    m.group(x,y,-.645-.212*reach+.074*raise,.22-.61*raise+.49*follow,1,()=>{
+      wrist=m.point(.082,-.007,.077);
+      m.post(hide,0,-.213,0,.035,.414,.034,12,6);
+      for(let j=0;j<13;j++)m.post(j%2?leather:brass,0,-.185+j*.029,0,.036,.009,.038,12,5);
+      m.orb(gold,0,-.218,0,.063,.078,.062,5);
+      m.diamond(inlay,0,-.218,.056,.055,.084,rune?3:5);
+      m.orb(leather,.044,-.01,.023,.067,.105,.069,6);
+      for(let i=0;i<4;i++){
+        const h=.063-.043*i;
+        finger(m,[.066,h,-.023],[.013,h,-.063],[-.046,h,-.009],.023-i*.001);
+        m.orb(steel,.073,h,.023,.032,.019,.042,5,7);
+      }
+      finger(m,[.054,.031,.072],[.001,.082,.054],[-.042,.059,.009],.028);
+      m.post(gold,0,.126,0,.046,.048,.052,12,5);
+      for(const s of [-1,1]){
+        m.pipe(brass,[0,.184,0],[s*.219,.216,0],.045,.019,8,5);
+        m.pipe(gold,[s*.207,.227,0],[s*.275,.154,0],.03,.007,7,5);
+        m.pipe(edge,[0,.198,.018],[s*.184,.226,.018],.014,.005,7,5);
+      }
+      m.diamond(brass,0,.214,.014,.197,.26,5);
+      m.diamond(inlay,0,.218,.088,.09,.133,rune?3:5);
+      for(const s of [-1,1])for(const face of [-1,1]){
+        const a=[s*.067,.218,0],b=[s*.042,1.226,0],u=[0,.218,face*.024],v=[0,1.226,face*.014];
+        m.face(s>0?0xb7c5ce:0x778490,a,b,v,u,5);
+        m.face(0xe4f3fc,b,[0,1.451,0],v,null,5);
+        m.pipe(0xe0ebee,a,b,.006,.003,5,5);
+        m.face(inlay,[0,.321,.025*face],[s*.022,.374,.024*face],[s*.011,1.092,.016*face],[0,1.18,.016*face],rune?3:5);
+      }
+      for(let j=0;j<5;j++)m.diamond(gold,0,.4+j*.089,.024,.021,.047,5);
+    },-.81+.61*raise-.73*reach-.27*follow-.42*down,-.213-.59*raise+1.36*follow-1.21*down);
+    m.along(wrist,[.49-.19*follow,-.55-.68*down,-.158],()=>part(m,"sleeve",arm));
+  }
   function draw(m,scene,part){
+    if(scene.slot===3){sword(m,scene,part);return}
     const {player:p,flash,slot,throttle,chain,gear}=scene;
     const cutting=slot===2,shot=slot===1;
     const t=gear.lift,weight=smooth(gear.drawWeight);
@@ -3106,6 +3741,7 @@ const Models=(()=>{
     }
   }
   function hall(scene){
+    if(scene.camp)return Camp.hall(scene);
     const m=new Mesh(), {room:r,look,floor,template}=scene;
     const {width:w,height:h,cx,cy,grid}=r,high=template.boss?13:9;
     const {stone:col,cloth:rug,light}=Dungeon.depths[floor];
@@ -3199,6 +3835,29 @@ const Models=(()=>{
 
   function actors(scene){
     const m=moving.reset(), {room:r,time,look,taken}=scene;
+    if(scene.camp){Camp.actors(m,time,scene.lit);return m.buffer()}
+    for(const pile of scene.drops){
+      const {x,y}=pile;
+      if(pile.rune!==null){
+        const color=Dungeon.runes[pile.rune].color;
+        const height=pile.amount?1.48:.64;
+        m.group(x,height+.114*Math.sin(time*3),y,time*2,1,()=>{
+          m.diamond(color,0,0,0,.445,.758,3);
+          m.diamond(0xfffcd3,0,0,.161,.116,.363,3);
+        });
+        for(let i=0;i<6;i++)m.diamond(color,x+.38*Math.cos(i),height-.26+.18*Math.sin(i+time*5),y+.38*Math.sin(i),.066,.18,3);
+      }
+      if(pile.amount){
+        for(let i=0;i<6;i++){
+          const a=i*2.39,d=i*.081;
+          for(let j=0;j<6-i;j++)m.post(j%2?0xdf8c20:0xffc549,x+d*Math.cos(a),.045+j*.043,y+d*Math.sin(a),.144,.041,.14,10,5);
+        }
+        m.group(x,.664+.083*Math.sin(3*time),y,time*2,1,()=>{
+          m.pipe(0xffc42e,[0,0,-.04],[0,0,.04],.235,.235,12,3);
+          for(const d of [-1,1])m.diamond(0xab521a,0,0,d*.045,.19,.329,5);
+        });
+      }
+    }
     if(!taken){
       byWall(m,r.supply,look.stock);
       m.group(r.supply.x,1.98+.09*Math.sin(time*3),r.supply.y,time*2,1,()=>{
@@ -3214,7 +3873,28 @@ const Models=(()=>{
         m.post(0xffc15a,x+dy,h+.6+dy+.19*i,q.y,.014,.067,0,4,3);
       }
     }
-    for(const enemy of scene.enemies)Fighters.draw(m,enemy,scene,part);
+    for(const enemy of scene.enemies){
+      Fighters.draw(m,enemy,scene,part);
+      if(!enemy.burn&&!enemy.chill&&!enemy.venom)continue;
+      const {x,y}=enemy,scale=enemy.boss?1.93:1;
+      m.group(x,enemy.altitude||0,y,0,scale,()=>{
+        for(let i=0;i<11;i++){
+          const a=Math.PI*2*i/11+time*1.6,f=(i*.382+time*1.24)%1;
+          const u=Math.cos(a)*.41,v=Math.sin(a)*.41;
+          if(enemy.burn)m.pipe(i%2?0xff4920:0xffae29,[u,.11+f,v],[u*1.18,.86+f,v*1.12],.11*(1-f),0,5,3);
+          if(enemy.chill)m.diamond(0x64ceff,u*.81,.18+f*.23,v*.81,.125,.31,3);
+          if(enemy.venom)m.diamond(0x9ceb3b,u,.46+f*1.34,v,.109,.13,3);
+        }
+      });
+    }
+    for(const b of scene.blades)m.group(b.x,b.h,b.y,-b.a,1,()=>{
+      const point=(x,d)=>[x,x*.28,.42*x*x+d];
+      for(let i=-12;i<12;i++){
+        const x=i/11,u=(i+1)/11;
+        m.face(0xffcc37,point(x,0),point(u,0),point(u,.36-.26*u*u),point(x,.36-.26*x*x),3);
+        m.pipe(0xffffcc,point(x,0),point(u,0),.044,.044,5,3);
+      }
+    });
     Ranged.draw(m,scene);
     Guardians.draw(m,scene);
     return m.buffer();
@@ -3305,6 +3985,15 @@ function makeRenderer(canvas) {
         norm=normalize(norm+.064*(fleck-.5));
       }
       if(mat==6.||mat==8.)c*=.56+.48*fleck.g+.28*fleck.r;
+      if(mat==10.||mat==11.){
+        vec3 rough=texture(grain,uv*.64+fleck.gb*.085).rgb;
+        float moss=smoothstep(.22,.7,.5*fleck.r+.43*rough.g+.06*sin(pos.x*3.+pos.y*2.+pos.z)
+          +.22*norm.y-.043*pos.y);
+        if(mat==11.)c=mix(c,vec3(.21,.32,.115),moss);
+        else c*=mix(vec3(.64,.46,.39),vec3(.96,1.19,.76),moss);
+        c*=.44+.63*rough.r+.42*fleck.g;
+        norm=normalize(norm+.53*(rough-.5));
+      }
       if(mat==7.)c*=.53+.68*texture(grain,uv*vec2(.88,.065)).g+.14*fleck.r;
       if(mat==9.)c*=.57+.56*smoothstep(.15,.43,length(fract(uv*68.)-.5));
       if(mat==4.){
@@ -3477,19 +4166,19 @@ function makeRenderer(canvas) {
     const a=Math.sin(camera.a),b=Math.cos(camera.a),l=Math.sin(camera.pitch),k=Math.cos(camera.pitch);
     gl.uniformMatrix3fv(u.view,false,[b,0,a,-a*l,k,b*l,a*k,l,-b*k]);
     gl.uniform3f(u.eye,camera.x,y,camera.y);
-    gl.uniform3fv(u.lights,r.lamps.flatMap(l=>[l.x,2.41+zone.look.lamp*.12,l.y]));
+    gl.uniform3fv(u.lights,r.lamps.flatMap(l=>[l.x,l.h??2.41+zone.look.lamp*.12,l.y]));
     gl.uniform2f(u.middle,r.cx,r.cy);
-    const shadows=[zone.taken?-2:r.supply.x,r.supply.y,.84,r.relic.x,r.relic.y,.84];
-    for(const obj of r.storage)shadows.push(obj.x,obj.y,.84);
+    const shadows=zone.camp?[]:[zone.taken?-2:r.supply.x,r.supply.y,.84,r.relic.x,r.relic.y,.84];
+    for(const obj of r.storage||[])shadows.push(obj.x,obj.y,.84);
     for(const m of zone.enemies||[])shadows.push(m.x,m.y,m.boss ? .53 : 1.55);
     gl.uniform1i(u.shadowCount,shadows.length/3);
-    gl.uniform3fv(u.shadows,shadows);
+    if(shadows.length)gl.uniform3fv(u.shadows,shadows);
     paint(mesh.buf,mesh.size);
   }
   function render(scene){
     if(needsResize){resize();needsResize=false}
     const {player:p,room:r,enemies,look,flash,damage,time,notice,slot}=scene;
-    const hue=Dungeon.depths[scene.floor].light,flameColor="#"+hue.toString(16).padStart(6,"0");
+    const hue=scene.camp?0x974720:Dungeon.depths[scene.floor].light,flameColor="#"+hue.toString(16).padStart(6,"0");
     gl.uniform3f(u.firelight,(hue>>16)/255,((hue>>8)&255)/255,(hue&255)/255);
     if(visible!==scene.nearby){
       for(const mesh of halls.values())gl.deleteBuffer(mesh.buf);
@@ -3513,7 +4202,7 @@ function makeRenderer(canvas) {
     gl.uniformMatrix3fv(u.view,false,[1,0,0,0,1,0,0,0,-1]);
     gl.uniform1i(u.weapon,1);
     gl.uniform1f(u.zoom,1);
-    detail(Models.weapon(scene));
+    if(!scene.camp)detail(Models.weapon(scene));
     c.clearRect(0,0,W,H);
     c.fillStyle=edge;c.fillRect(0,0,W,H);
     function project(x,h,z){
@@ -3525,11 +4214,12 @@ function makeRenderer(canvas) {
     }
     c.globalCompositeOperation="lighter";
     for(const q of r.lamps){
-      const loc=project(q.x,2.27+look.lamp*.12,q.y);
-      if(!loc||!Room.visible(r,p,q))continue;
+      const loc=project(q.x,q.h??2.27+look.lamp*.12,q.y);
+      if(!loc||(!scene.camp&&!Room.visible(r,p,q)))continue;
       const [x,y,s]=loc;
-      const flame=c.createRadialGradient(x,y,0,x,y,Math.min(450,s*1.7));
-      flame.addColorStop(0,flameColor+"99");flame.addColorStop(.24,flameColor+"39");flame.addColorStop(1,flameColor+"00");
+      const color=scene.camp&&q===r.lamps[7]?"#9641ff":flameColor;
+      const flame=c.createRadialGradient(x,y,0,x,y,Math.min(450,s*(scene.camp?1.18:1.7)));
+      flame.addColorStop(0,color+"99");flame.addColorStop(.24,color+"39");flame.addColorStop(1,color+"00");
       c.fillStyle=flame;c.fillRect(x-2*s,y-2*s,s*4,s*4);
     }
     c.globalCompositeOperation="source-over";
@@ -3537,6 +4227,10 @@ function makeRenderer(canvas) {
       const spot=project(m.x,m.boss?4.44+(m.altitude||0):2.39,m.y);
       if(!spot||!Room.visible(r,p,m))continue;
       const [x,y]=spot;
+      if(m.burn||m.chill||m.venom){
+        const tags=[m.burn&&"ПЛАМЕННЫЙ",m.chill&&"ЗАМОРОЖЕН",m.venom&&"ОТРАВЛЕННЫЙ"].filter(Boolean);
+        label(tags.join(" · "),x,y-41,15,m.burn?"#ffab63":m.chill?"#8ae5ff":"#c4ff7c","center");
+      }
       if(m.hp<m.max&&!m.shield){
         c.fillStyle="#200d16";c.fillRect(x-42,y-10,84,6);
         c.fillStyle="#ff6353";c.fillRect(x-42,y-10,84*m.hp/m.max,6);
@@ -3554,7 +4248,8 @@ function makeRenderer(canvas) {
     c.fillStyle="#ff5c51";c.fillRect(102,H-58,212*p.hp/100,12);
     label(String(p.hp),39,H-42,27,"#fff4dd");
     const boss=enemies.find(m=>m.boss);
-    label(!enemies.length?"ЗАЛ ЗАЧИЩЕН":"ВРАГОВ   "+enemies.length,30,46,22,"#ffe4b2");
+    if(!scene.camp)label(!enemies.length?"ЗАЛ ЗАЧИЩЕН":"ВРАГОВ   "+enemies.length,30,46,22,"#ffe4b2");
+    if(scene.goldTime>0)label(scene.goldGain,32,H-94-27*scene.active.length,20,"#ffcf6a");
     if(boss){
       label(Fighters.names[scene.floor],W/2,36,23,"#ffe0b0","center");
       c.fillStyle="#27141b";c.fillRect(W/2-195,48,390,6);
@@ -3579,7 +4274,7 @@ function makeRenderer(canvas) {
       const seconds=(Math.ceil(m.wind*10)/10).toFixed(1).replace(".",",");
       label(spec.label.toUpperCase()+"   "+seconds+" с",x+16,base-5,20,color,"center");
     }
-    if(scene.open.size){
+    if(scene.open.size&&!scene.target){
       const options=[];
       for(const d of r.doors){
         const {along,across}=Passages.position(d,p);
@@ -3605,18 +4300,36 @@ function makeRenderer(canvas) {
     }
     scene.active.forEach((item,i)=>label(Dungeon.contents[item],32,H-94-27*i,21,item===1?"#ffb464":"#92daff"));
     if(notice)label(notice,W/2,88,Math.min(26,Math.floor(W/52)),"#ffdd9a","center");
+    if(scene.camp){
+      for(const [obj,h,name] of [[Camp.shop,3.55,"Торговец"],[Camp.bed,1.32,"Лежанка"],[Camp.altar,2.88,"Алтарь"],
+        [{x:0,y:0},1.95,scene.lit?"Сохранено":"Костёр"]]){
+        const loc=project(obj.x,h,obj.y);
+        if(!loc||loc[2]>focal/2.5)continue;
+        const [x,y]=loc;
+        c.fillStyle="#17110bc9";c.fillRect(x-61,y-22,122,32);
+        label(name,x,y,19,"#ffe1a0","center");
+      }
+      if(scene.restTime>0){
+        c.fillStyle="rgba(6,5,12,"+Math.min(1,scene.restTime*2.3,(1.6-scene.restTime)*2.3)+")";
+        c.fillRect(0,0,W,H);
+        if(scene.restTime>.48&&scene.restTime<1.17)label("Отдых у костра",W/2,H/2,30,"#eed199","center");
+      }
+      return;
+    }
     const current=Combat.weapons[slot],ammo=scene.ammo;
     const loading=slot===1&&scene.gear.shell;
     const left=ammo.loaded[slot],stock=ammo.reserve[slot],saw=slot===2;
     c.fillStyle="#090612dd";c.fillRect(W-355,H-79,331,54);
     label((slot+1)+"   "+current.name.toUpperCase(),W-340,H-45,21,"#fff0d3");
-    const count=Ammo.display(ammo,slot)+(saw?"  ×"+stock:"  /  "+stock);
-    label(count,W-40,H-45,22,left?"#ffdb98":"#ff8273","right");
+    const sword=slot===3,rune=Dungeon.runes[scene.enchant[slot]];
+    const count=sword?(scene.swing>0?"ВЗМАХ":"ГОТОВ"):Ammo.display(ammo,slot)+(saw?"  ×"+stock:"  /  "+stock);
+    label(count,W-40,H-45,22,sword||left?"#ffdb98":"#ff8273","right");
+    if(rune)label(rune.label.toUpperCase(),W-34,H-126,18,"#"+rune.color.toString(16).padStart(6,"0"),"right");
     if(loading)label("ЗАРЯДКА   "+left+" / 7",W-34,H-94,20,"#ffdd9a","right");
-    else if(!left&&scene.gear.lift===1)label(stock?(saw?"R  ·  ЗАПРАВИТЬ":"R  ·  ЗАРЯДИТЬ"):
+    else if(!sword&&!left&&scene.gear.lift===1)label(stock?(saw?"R  ·  ЗАПРАВИТЬ":"R  ·  ЗАРЯДИТЬ"):
       (saw?"НУЖНА КАНИСТРА":"НЕТ ПАТРОНОВ"),W-34,H-94,20,"#ffbc89","right");
     c.fillStyle=left<=Ammo.capacity[slot]*.2?"#ff6a50":"#e4b575";
-    c.fillRect(W-355,H-28,331*(scene.gear.lift<1?scene.gear.lift:left/Ammo.capacity[slot]),3);
+    c.fillRect(W-355,H-28,331*(scene.gear.lift<1?scene.gear.lift:sword?1-scene.swing/current.interval:left/Ammo.capacity[slot]),3);
     c.globalAlpha=1-p.aim;
     if(slot===1){
       c.strokeStyle=scene.hit>0?"#ff7248":"#fff7cdc4";c.lineWidth=1.6;
@@ -3642,7 +4355,8 @@ function openMap(game){
   const D=Dungeon,$=id=>document.getElementById(id);
   const controls=$("levels"), chart=$("chart");
   controls.replaceChildren();
-  $("mapHead").textContent="Карта · Забег "+game.number;
+  const floor=D.floorOf(game,game.current);
+  $("mapHead").textContent=game.camp?"Привал между этажами "+(floor+1)+" и "+(floor+2):"Карта · Забег "+game.number;
   function button(parent,title,action){
     const b=document.createElement("button");
     b.type="button";b.textContent=title;b.onclick=action;parent.append(b);
@@ -3651,7 +4365,7 @@ function openMap(game){
   const describe=v=>[D.ornaments[v.wall],D.supplies[v.stock],D.contents[v.item]].join("  ·  ");
   function inspect(id){
     const current=id===game.current, done=game.cleared.includes(id);
-    $("hallName").textContent=D.template(id).name+(current?"  ·  Вы здесь":"")+(done?"  ·  Зачищено":"");
+    $("hallName").textContent=D.template(id).name+(current?(game.camp?"  ·  Вы в пещере за ареной":"  ·  Вы здесь"):"")+(done?"  ·  Зачищено":"");
     const look=game.history[id];
     $("now").textContent="Сейчас — "+(D.hasSupplies(game,id)?describe(look):
       D.ornaments[look.wall]+"  ·  "+(game.taken.includes(id)?"Припасы собраны":"Припасов нет"));
@@ -3694,6 +4408,10 @@ function openMap(game){
   game.floors.forEach((f,i)=>{
     const b=button(controls,String(i+1),()=>show(i));
     b.title="Этаж "+(i+1)+" · "+D.depths[i].name;
+    if(f.boss===game.checkpoint){
+      b.title+=" · Костёр возрождения";
+      b.dataset.fire="true";
+    }
     b.setAttribute("aria-label",b.title);
   });
   $("atlas").showModal();
@@ -3708,10 +4426,18 @@ const Inventory=(()=>{
   const rows=[...dialog.querySelectorAll(".items .supply")];
   const stock=[...dialog.querySelectorAll(".stock .supply")];
   const close=dialog.querySelector(".bag-close");
+  document.getElementById("purse").onclick=e=>e.currentTarget.focus({preventScroll:true});
   const buttons=[...rows,...stock].map(row=>row.querySelector("button"));
+  function glyph(i){
+    const icon=document.createElement("b");
+    icon.className="glyph";icon.ariaHidden="true";
+    icon.style.color="#"+Dungeon.runes[i].color.toString(16).padStart(6,"0");
+    icon.textContent=["ᚲ","❄","ᛉ","✧"][i];
+    return icon;
+  }
   const descriptions=[
     "Восстанавливает до "+Dungeon.healing+" ед. здоровья.",
-    "Удваивают урон пулемёта и дробовика.",
+    "Удваивает урон пулемёта и дробовика.",
     "Вдвое снижает входящий урон."
   ];
   rows.forEach((row,i)=>{
@@ -3722,6 +4448,17 @@ const Inventory=(()=>{
     return buttons.filter(b=>!b.disabled);
   }
   function refresh(game,hp,message=""){
+    document.getElementById("purseTip").textContent="Монет в мешочке — "+game.gold;
+    const pouch=document.getElementById("runeBag");
+    pouch.replaceChildren();
+    Dungeon.runes.forEach((r,i)=>{
+      if(!game.runes[i]&&!game.enchant.includes(i))return;
+      const line=document.createElement("span");
+      const weapons=Combat.weapons.filter((_,s)=>game.enchant[s]===i).map(w=>w.name);
+      line.append(glyph(i),r.name+" ×"+game.runes[i]+(weapons.length?" · "+weapons.join(", "):""));
+      line.title=r.description;pouch.append(line);
+    });
+    pouch.hidden=!pouch.childElementCount;
     const previous=buttons.indexOf(document.activeElement);
     dialog.querySelector("meter").value=hp;
     dialog.querySelector(".health-value").textContent=hp+" / 100";
@@ -3749,9 +4486,10 @@ const Inventory=(()=>{
         !n?"Нет в запасе":"Есть бензин";
       b.setAttribute("aria-label",b.textContent+" — "+name);
     });
-    const any=game.inventory.some(n=>n>0)||game.ammo.reserve.some(n=>n>0);
+    const any=game.gold||!pouch.hidden||game.inventory.some(n=>n>0)||game.ammo.reserve.some(n=>n>0);
     dialog.querySelector(".bag-note").textContent=message||(!any&&!game.active.length ?
-      "Ищите у стен припасы с парящим кристаллом." : "Усиления действуют до смены этажа или гибели.");
+      "Ищите у стен припасы с парящим кристаллом." : pouch.hidden?
+        "Золото можно потратить на привале между этажами." : "Зачарования сохраняются до конца забега. Снять их можно на алтаре.");
     if(previous>=0&&buttons[previous].disabled)close.focus({preventScroll:true});
   }
   function show(game,hp,use,refill,leave){
@@ -3769,7 +4507,91 @@ const Inventory=(()=>{
     const current=choices.indexOf(document.activeElement);
     choices[(current+(e.code==="ArrowDown"?1:-1)+choices.length)%choices.length].focus();
   });
-  return {show,refresh};
+  // В лавке те же значки и свойства, что и у предметов в инвентаре.
+  const shop=document.getElementById("shop"),wares=document.getElementById("wares");
+  const offers=rows.map((row,i)=>{
+    const offer=row.cloneNode(true);
+    for(const node of offer.querySelectorAll("[id]"))node.id="sale-"+node.id;
+    for(const node of offer.querySelectorAll("[fill],[stroke]"))for(const name of ["fill","stroke"]){
+      const value=node.getAttribute(name);
+      if(value?.startsWith("url(#"))node.setAttribute(name,value.replace("url(#","url(#sale-"));
+    }
+    for(const node of offer.querySelectorAll("use[href]"))node.setAttribute("href",node.getAttribute("href").replace("#","#sale-"));
+    wares.append(offer);
+    offer.querySelector("button").textContent="Купить · "+Dungeon.prices[i];
+    return offer;
+  });
+  function trade(game,buy,leave){
+    function update(message){
+      document.getElementById("shopGold").textContent=game.gold+" зол.";
+      document.getElementById("shopInfo").textContent=message;
+      offers.forEach((row,i)=>{
+        row.querySelector(".qty").textContent="×"+game.inventory[i];
+        const button=row.querySelector("button");
+        button.disabled=game.gold<Dungeon.prices[i];
+        button.ariaLabel="Купить — "+Dungeon.contents[i]+", цена "+Dungeon.prices[i]+" зол.";
+        button.onclick=()=>{
+          const next=buy(i);
+          if(game===next)return;
+          game=next;
+          update(Dungeon.contents[i]+" — в инвентаре. Открой его клавишей Tab.");
+        };
+      });
+    }
+    shop.querySelector(".bag-close").onclick=leave;
+    shop.oncancel=e=>{e.preventDefault();leave()};
+    update(game.gold<Dungeon.prices[0]?"Не хватает золота. Собирай монеты с поверженных врагов.":"Покупки попадают в инвентарь. Используй их через Tab.");
+    shop.showModal();
+  }
+  function altar(game,slot,change,leave){
+    const panel=document.getElementById("altar"),choice=document.getElementById("weaponChoice");
+    const list=document.getElementById("inscriptions"),remove=document.getElementById("removeRune");
+    choice.replaceChildren();list.replaceChildren();
+    const refresh=message=>{
+      const active=game.enchant[slot];
+      [...choice.children].forEach((b,i)=>b.setAttribute("aria-pressed",String(i===slot)));
+      panel.querySelector("#socket strong").textContent=active===null?"Оружие без зачарования":Dungeon.runes[active].name;
+      remove.disabled=active===null;
+      [...list.children].forEach((row,i)=>{
+        const b=row.querySelector("button");
+        row.querySelector(".qty").textContent="×"+game.runes[i];
+        const swordOnly=i===3&&slot!==3;
+        b.disabled=active===i||swordOnly||game.runes[i]===0;
+        b.textContent=swordOnly?"Только меч":active===i?"Установлена":!game.runes[i]?"Нет в запасе":active===null?"Зачаровать":"Заменить";
+      });
+      document.getElementById("altarInfo").textContent=message||"Руны выпадают с магов. При снятии и замене руна бесплатно возвращается в инвентарь.";
+    };
+    Combat.weapons.forEach((weapon,i)=>{
+      const b=document.createElement("button");
+      b.textContent=weapon.name;
+      b.onclick=()=>{slot=i;refresh()};
+      choice.append(b);
+    });
+    Dungeon.runes.forEach((r,i)=>{
+      const row=document.createElement("div");
+      row.className="supply";
+      row.innerHTML='<div><strong></strong><span class="qty"></span><p></p></div><button type="button"></button>';
+      row.prepend(glyph(i));
+      row.querySelector("strong").textContent=r.name;
+      row.querySelector("p").textContent=r.description;
+      row.querySelector("button").onclick=()=>{
+        const previous=game.enchant[slot];
+        game=change(slot,i);
+        refresh(Combat.weapons[slot].name+" · "+r.name+(previous!==null?". Предыдущая руна возвращена.":""));
+      };
+      list.append(row);
+    });
+    remove.onclick=()=>{
+      const previous=game.enchant[slot];
+      game=change(slot,null);
+      refresh(Dungeon.runes[previous].name+" возвращена в инвентарь.");
+    };
+    panel.querySelector(".bag-close").onclick=leave;
+    panel.oncancel=e=>{e.preventDefault();leave()};
+    refresh();
+    panel.showModal();
+  }
+  return {show,refresh,trade,altar};
 })();
 
 </script>
@@ -3913,7 +4735,8 @@ window.SiteUI=(()=>{
   "use strict";
   const $ = id=>document.getElementById(id);
   const D=Dungeon, canvas=$("view"), site=window.SiteUI;
-  const bag=$("inventory"),atlas=$("atlas");
+  const bag=$("inventory"),atlas=$("atlas"),shop=$("shop"),action=$("campAction");
+  const altar=$("altar"),firepit=$("firepit");
   let render;
   const key="razgrom.run.v1", keys=new Set();
   const timers=Combat.weapons.map(()=>0);
@@ -3928,20 +4751,20 @@ window.SiteUI=(()=>{
   game ||= D.start();
   function save() {
     fuelChanged=false;
-    try{localStorage.setItem(key,JSON.stringify(game))}
-    catch{$("storage").textContent="Автосохранение недоступно. Прогресс хранится до закрытия страницы."}
+    try{localStorage.setItem(key,JSON.stringify(game));return true}
+    catch{$("storage").textContent="Автосохранение недоступно. Прогресс хранится до закрытия страницы.";return false}
   }
   function hud(){
     const n=D.floorOf(game,game.current),t=D.template(game.current),look=game.history[game.current];
     $("run").textContent="Забег "+game.number;
-    $("floor").textContent="Этаж "+(n+1)+" / "+game.floors.length;
+    $("floor").textContent=game.camp?"Привал "+(n+1)+" → "+(n+2):"Этаж "+(n+1)+" / "+game.floors.length;
     $("floor").title=D.depths[n].name;
     $("lives").textContent="♥".repeat(3-game.deaths)+"♡".repeat(game.deaths);
     $("lives").setAttribute("aria-label","Жизней осталось "+(3-game.deaths));
-    $("title").textContent=t.name+(game.before[t.id]?"  ·  Знакомый зал":"");
+    $("title").textContent=game.camp?"Пещера у костра":t.name+(game.before[t.id]?"  ·  Знакомый зал":"");
     const stock=D.hasSupplies(game)?[D.supplies[look.stock],D.contents[look.item]]:
       [game.taken.includes(game.current)?"Припасы собраны":"Припасов нет"];
-    $("look").textContent=[D.ornaments[look.wall],...stock].join("  ·  ");
+    $("look").textContent=game.camp?"У костра, прилавка, алтаря или лежанки нажмите E":[D.ornaments[look.wall],...stock].join("  ·  ");
     $("begin").textContent=playing?"Пауза":"Начать игру";
     $("bagCount").textContent=[...game.inventory,...game.ammo.reserve].reduce((sum,n)=>sum+n,0);
     $("bagKey").disabled=game.finished||$("overlay").classList.contains("death")&&!$("overlay").hidden;
@@ -3950,6 +4773,7 @@ window.SiteUI=(()=>{
   }
   function stop(){
     playing=fire=pending=slideQueued=aimHeld=false;
+    action.hidden=true;
     if(fuelChanged)save();
     Sound.motor();
     site?.reset();
@@ -3985,7 +4809,7 @@ window.SiteUI=(()=>{
     }
   }
   function start(){
-    if(playing||game.finished||bag.open||atlas.open)return;
+    if(playing||game.finished||bag.open||atlas.open||shop.open||altar.open||firepit.open)return;
     Sound.init();
     cancelAnimationFrame(raf);
     $("overlay").hidden=true;
@@ -4019,10 +4843,12 @@ window.SiteUI=(()=>{
   function roomAt(pose){
     const template=D.template(game.current),room=plan.nodes.get(game.current).room,look=game.history[game.current];
     const enemies=game.cleared.includes(game.current)?[]:room.mobs.map((m,i)=>({
-      ...m,max:m.hp,wind:0,cast:plan.floor+Math.floor(i/4),cool:Ranged.isShooter(m)?i*.24:0,hit:0,stride:0,walking:0
+      ...m,spawn:i,max:m.hp,wind:0,cast:plan.floor+Math.floor(i/4),cool:Ranged.isShooter(m)?i*.24:0,hit:0,stride:0,walking:0
     }));
-    const player=pose||{...room.start,...Movement.initial(),hp:100,a:0,pitch:0};
-    scene={room,look,template,enemies,taken:!D.hasSupplies(game),active:game.active,
+    const player=pose||{...room.start,...Movement.initial(),hp:game.health,a:0,pitch:game.camp?(game.checkpoint===game.current?-.27:-.115):0};
+    action.hidden=true;
+    scene={room,look,template:game.camp?{name:"Пещера у костра"}:template,enemies,taken:game.camp||!D.hasSupplies(game),active:game.active,
+      camp:game.camp,lit:game.checkpoint===game.current,drops:D.piles(game),nextSpawn:enemies.length,enchant:game.enchant,blades:[],swing:0,
       gear,slot:gear.slot,cooldown:timers[gear.slot],throttle:0,chain:0,ammo:game.ammo,
       rules:D.modes[game.mode],impacts:[],hazards:[],player,damage:0,hit:0,flash:0,time:0,notice:"",floor:plan.floor};
     if(template.id===game.floors[plan.floor].main[0].id)announce(D.depths[plan.floor].name,2.5);
@@ -4044,17 +4870,18 @@ window.SiteUI=(()=>{
     else if(show){render(scene);preview()}
   }
   function cross(door){
-    const next=D.enter(game,door.to);
+    const next=D.travel(game,door.to,scene.player.hp);
     if(next===game)return;
     const stocked=next.ammo!==game.ammo;
-    const previous=game.current;
+    const previous=door.arena?game.floors[plan.floor+1].main[0].id:game.current;
     game=next;
     if(game.finished){save();finish();return}
     if(door.other){
       const p=scene.player;
       roomAt(Movement.through(p,door));
     }else{
-      if(stocked){gear.shell=null;reloading=false}
+      if(stocked||game.camp){gear.shell=null;reloading=false}
+      if(game.camp||scene.camp){Sound.motor();fire=pending=aimHeld=false;keys.delete("KeyF")}
       plan=Passages.build(game);
       roomAt();
       const entry=scene.room.doors.find(d=>d.to===previous);
@@ -4063,7 +4890,7 @@ window.SiteUI=(()=>{
           a:Math.atan2(-entry.dx,entry.dy)});
       }
     }
-    announce(door.other?scene.template.name+(scene.enemies.length?"  ·  Ворота закрыты":"  ·  Зачищено"):
+    announce(game.camp?"Пещера у костра":door.other?scene.template.name+(scene.enemies.length?"  ·  Ворота закрыты":"  ·  Зачищено"):
       "Этаж "+(plan.floor+1)+"  ·  "+D.depths[plan.floor].name+(stocked?"  ·  Оружие заряжено":""),2.5);
     render(scene);
   }
@@ -4079,12 +4906,13 @@ window.SiteUI=(()=>{
       modal("ПОТРАЧЕНО","Третья гибель. Впереди новое подземелье. Первый зал прошлого забега теперь на "+(f+1)+"-м этаже.",
         [["Начать забег "+game.number,start]]);
     }else{
-      modal("ПОТРАЧЕНО","Гибель "+game.deaths+" из 3. Возвращение ко входу в зал. Зачищенные комнаты сохранены.",
-        [["Попробовать снова",start]]);
+      const returnTo=game.camp?"Возвращение к костру после этажа "+(plan.floor+1)+".":"Возвращение ко входу в зал.";
+      modal("ПОТРАЧЕНО","Гибель "+game.deaths+" из 3. "+returnTo+" Зачищенные комнаты сохранены.",
+        [[game.camp?"Вернуться к костру":"Попробовать снова",start]]);
     }
   }
   function select(slot){
-    if(game.finished||atlas.open||slot===gear.wanted||!$("overlay").hidden)return;
+    if(game.finished||atlas.open||slot===gear.wanted||!$("overlay").hidden||scene.swing>.46)return;
     reloading=false;
     if(gear.shell&&gear.slot!==1)gear.shell=null;
     gear.wanted=slot;
@@ -4114,7 +4942,7 @@ window.SiteUI=(()=>{
   }
   function quickReload(){
     const slot=gear.slot;
-    if(reloading||gear.shell||gear.lift<1||gear.wanted!==slot)return;
+    if(slot===3||reloading||gear.shell||gear.lift<1||gear.wanted!==slot)return;
     if(Ammo.amount(game.ammo,slot)){
       if(slot===1){refill(slot);return}
       reloading=true;pending=false;
@@ -4142,7 +4970,7 @@ window.SiteUI=(()=>{
     gear.drawWeight=gear.lift===0?1:Math.min(1,Math.max(0,gear.drawWeight+dt*(raising?9:-18)));
     scene.slot=gear.slot;
     scene.cooldown=timers[gear.slot];
-    if(playing&&previous<.48&&gear.lift>=.48)Sound.draw(gear.slot);
+    if(playing&&!scene.camp&&previous<.48&&gear.lift>=.48)Sound.draw(gear.slot);
     return ready;
   }
   function spinSaw(dt,ready,trigger){
@@ -4167,18 +4995,23 @@ window.SiteUI=(()=>{
   }
   function shoot(){
     const slot=gear.slot;
-    if(slot!==2){
+    if(slot<2){
       if(!Ammo.spend(game.ammo,slot))return;
       save();
     }
     timers[slot]=scene.cooldown=Combat.weapons[slot].interval;
     Sound.shot(slot);
+    if(slot===3){scene.swing=timers[3];return}
     if(slot!==2)scene.flash=slot===0?.48:1;
     else scene.throttle=Math.max(scene.throttle,.55);
-    const targets=Combat.strike(scene,game.active.includes(1));
-    if(!targets)return;
-    scene.hit=.15;
-    if(!scene.enemies.length){
+    resolveHits(Combat.strike,game.active.includes(1));
+  }
+  function resolveHits(attack,arg){
+    const before=game,count=scene.enemies.length;
+    const targets=attack(scene,arg,m=>{game=D.drop(game,m)});
+    if(game!==before){scene.drops=D.piles(game);save()}
+    if(targets)scene.hit=.15;
+    if(count&&!scene.enemies.length){
       scene.impacts.length=0;
       scene.player.poison=0;scene.player.push=null;
       game=D.clear(game);
@@ -4211,16 +5044,41 @@ window.SiteUI=(()=>{
     scene.flash=Math.max(0,scene.flash-10*dt);
     for(let i=0;i<timers.length;i++)timers[i]=Math.max(0,timers[i]-dt);
     const ready=equip(dt);
+    if(scene.time>scene.until)scene.notice="";
+    if(scene.goldTime>0)scene.goldTime-=dt;
+    if(scene.restTime>0){
+      scene.restTime=Math.max(0,scene.restTime-dt);
+      render(scene);return;
+    }
     const turn=dt*(1-.46*p.aim);
     p.a+=turn*2.35*(pressed("ArrowRight")-pressed("ArrowLeft"));
     p.pitch=Math.max(-1.35,Math.min(1.35,p.pitch+turn*1.65*(pressed("ArrowUp")-pressed("ArrowDown"))));
     const door=Movement.advance(p,dt,{
-      aim:aimHeld&&ready&&gear.slot!==2,
+      aim:!scene.camp&&aimHeld&&ready&&gear.slot<2,
       forward:pressed("KeyW")-pressed("KeyS")+(site?.forward||0),side:pressed("KeyD")-pressed("KeyA")+(site?.side||0),
       sprint:pressed("ShiftLeft","ShiftRight")||site?.sprint,jump:pressed("Space"),slide:slideQueued
     },room,scene.open.size>0);
     slideQueued=false;
     if(door){cross(door);return}
+    if(scene.camp){
+      const target=Camp.near(p);
+      if(target!==scene.target||target&&action.hidden){
+        scene.target=target;
+        action.hidden=!target;
+        const prompt={shop:"Торговать",altar:"Зачаровать оружие",bed:"Отдохнуть",fire:"Костёр · сохранить игру"};
+        action.textContent=target?(site?.touch?"":"E   ·   ")+prompt[target]:"";
+      }
+      render(scene);return;
+    }
+    if(scene.drops.length){
+      const next=D.collect(game,p);
+      if(next!==game){
+        const found=D.runes.filter((_,i)=>next.runes[i]>game.runes[i]).map(r=>r.name);
+        if(next.gold>game.gold)found.push("Золото +"+(next.gold-game.gold));
+        scene.goldGain=found.join(" · ");scene.goldTime=2.6;
+        game=next;scene.drops=D.piles(game);save();Sound.coins();
+      }
+    }
     if(!scene.taken&&Math.hypot(p.x-room.supply.x,p.y-room.supply.y)<1.22){
       const drop=D.loot(game);
       game=D.take(game);scene.taken=true;scene.ammo=game.ammo;
@@ -4229,9 +5087,8 @@ window.SiteUI=(()=>{
       announce([D.contents[look.item],...found,"[Tab]"].join("   ·   "),2.5);
       save();hud();
     }
-    if(scene.time>scene.until)scene.notice="";
     let trigger=ready&&(pending||fire||keys.has("KeyF"));
-    if(trigger&&game.ammo.loaded[gear.slot]===0){
+    if(trigger&&gear.slot!==3&&game.ammo.loaded[gear.slot]===0){
       pending=false;trigger=false;
     }
     if(trigger&&gear.slot===2){
@@ -4242,6 +5099,7 @@ window.SiteUI=(()=>{
     }else if(fuelChanged)save();
     spinSaw(dt,ready,trigger);
     if(scene.cooldown===0&&trigger){pending=false;shoot()}
+    resolveHits(Combat.advance,dt);
     Sound.motor(scene.throttle,scene.hit>0);
     if(!playing)return;
     Ranged.advance(scene,dt);
@@ -4249,6 +5107,7 @@ window.SiteUI=(()=>{
     if(!p.hp){death();return}
     const costs=enemies.length?Room.field(room,p):null;
     for(const m of enemies){
+      const moveTime=m.chill>0?dt*.5:dt;
       m.cool-=dt;
       m.hit=Math.max(0,m.hit-dt);
       if(m.rise>0){
@@ -4268,8 +5127,8 @@ window.SiteUI=(()=>{
       if(shooter&&!action.pursue){
         if(action.fired)Sound.cast(Ranged.attacks[action.fired].sound||action.fired);
         if(action.retreat){
-          const step=dt*m.speed/Math.max(.1,dist);
-          move(m,(m.x-p.x)*step,(m.y-p.y)*step,.24);m.stride-=dt*m.speed*6;
+          const step=moveTime*m.speed/Math.max(.1,dist);
+          move(m,(m.x-p.x)*step,(m.y-p.y)*step,.24);m.stride-=moveTime*m.speed*6;
         }
       }else if(!shooter&&m.wind>0){
         m.wind-=dt;
@@ -4286,7 +5145,7 @@ window.SiteUI=(()=>{
         if(m.cool<=0)Retinue.windup(m);
       }else{
         const q=Room.chase(room,m,p,costs);
-        const vx=q.x-m.x,vy=q.y-m.y,s=Math.min(1,dt*m.speed*Retinue.pace(m,dist)/Math.max(.001,Math.hypot(vx,vy)));
+        const vx=q.x-m.x,vy=q.y-m.y,s=Math.min(1,moveTime*m.speed*Retinue.pace(m,dist)/Math.max(.001,Math.hypot(vx,vy)));
         const arc=(m.unit?.perk==="orbit"&&dist>2.3&&q===p) ? .72*Math.sin(scene.time*1.6) : 0;
         const x=m.x,y=m.y;
         move(m,s*(vx-arc*vy),s*(vy+arc*vx),.20);
@@ -4315,7 +5174,7 @@ window.SiteUI=(()=>{
   // Карта и инвентарь останавливают бой без открытия меню паузы.
   let resumeAfterPanel=false;
   function openPanel(show){
-    if(bag.open||atlas.open)return;
+    if(bag.open||atlas.open||shop.open||altar.open||firepit.open)return;
     resumeAfterPanel=playing;
     stop();
     show();
@@ -4328,6 +5187,60 @@ window.SiteUI=(()=>{
   }
   function closeBag(){closePanel(bag)}
   function closeMap(){closePanel(atlas)}
+  function useFire(){
+    game=D.checkpoint(game,scene.player.hp);
+    scene.lit=true;
+    const stored=save();
+    render(scene);
+    $("fireStatus").textContent=(stored?"Точка возрождения сохранена":"Точка действует до закрытия страницы")+
+      " · Между этажами "+(plan.floor+1)+" и "+(plan.floor+2);
+    const restore=$("restoreLives");
+    const refresh=()=>{
+      $("fireHearts").textContent=$("lives").textContent;
+      $("fireGold").textContent=game.gold+" зол.";
+      restore.disabled=!game.deaths||game.gold<D.lifeCost;
+      restore.textContent="Вернуть все жизни · "+D.lifeCost+" зол.";
+      $("fireInfo").textContent=!game.deaths?"Все три сердца на месте.":
+        game.gold<D.lifeCost?"Не хватает золота. Нужно ещё "+(D.lifeCost-game.gold)+" монет.":"Цена одинакова за одно или два потерянных сердца.";
+    };
+    refresh();
+    restore.onclick=()=>{
+      const next=D.restoreLives(game);
+      if(next===game)return;
+      game=next;save();hud();Sound.coins();refresh();
+      $("fireInfo").textContent="Жизни восстановлены. Потрачено "+D.lifeCost+" монет.";
+    };
+    firepit.querySelector(".bag-close").onclick=()=>closePanel(firepit);
+    firepit.oncancel=e=>{e.preventDefault();closePanel(firepit)};
+    firepit.showModal();
+  }
+  function interact(){
+    if(!playing||!scene.camp||scene.restTime>0)return;
+    const target=Camp.near(scene.player);
+    if(target==="fire"){
+      openPanel(useFire);
+    }else if(target==="shop"){
+      openPanel(()=>Inventory.trade(game,item=>{
+        const next=D.buy(game,item);
+        if(next!==game){game=next;save();hud();Sound.coins()}
+        return game;
+      },()=>closePanel(shop)));
+    }else if(target==="altar"){
+      openPanel(()=>Inventory.altar(game,gear.slot,(slot,rune)=>{
+        const next=D.enchant(game,slot,rune);
+        if(next!==game){game=next;scene.enchant=game.enchant;save();Sound.cast("ice")}
+        return game;
+      },()=>closePanel(altar)));
+    }else if(target==="bed"){
+      if(scene.player.hp>=100){announce("Здоровье уже полное");return}
+      action.hidden=true;
+      game=D.rest(game);scene.player.hp=game.health;
+      scene.restTime=1.6;
+      scene.player.slide=scene.player.jump=scene.player.vy=0;
+      announce("После отдыха   ·   100 HP",3.4);save();
+    }
+  }
+  action.onclick=interact;
   function useSupply(item){
     const p=scene.player,before=p.hp;
     const result=D.use(game,item,before);
@@ -4362,7 +5275,7 @@ window.SiteUI=(()=>{
   canvas.addEventListener("wheel",e=>{
     if(e.ctrlKey||!e.deltaY||!$("overlay").hidden)return;
     e.preventDefault();
-    select((gear.wanted+(e.deltaY>0?1:2))%3);
+    select((gear.wanted+(e.deltaY>0?1:3))%4);
   },{passive:false});
   canvas.addEventListener("pointerdown",e=>{
     if(locked||!(e.button===2&&!playing||e.pointerType==="touch"))return;
@@ -4387,6 +5300,7 @@ window.SiteUI=(()=>{
     if(!locked&&drag===null){resetLook();fire=aimHeld=false}
   });
   canvas.addEventListener("mousedown",e=>{
+    if(playing&&scene.camp){if(e.button===0)interact();return}
     if(e.button===2&&playing){aimHeld=true;return}
     if(e.button!==0)return;
     if(!playing)start();
@@ -4419,6 +5333,10 @@ window.SiteUI=(()=>{
   window.addEventListener("pagehide",()=>{if(fuelChanged)save()});
   window.addEventListener("keydown",e=>{
     if(site?.inMenu())return;
+    if(shop.open||altar.open||firepit.open){
+      if(e.code==="KeyE"&&!e.repeat)closePanel(shop.open?shop:altar.open?altar:firepit);
+      return;
+    }
     if(e.code==="Tab"&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!atlas.open&&!$("bagKey").disabled){
       e.preventDefault();
       if(!e.repeat){
@@ -4432,7 +5350,7 @@ window.SiteUI=(()=>{
       $("audioState").textContent=Sound.toggle()?"звук включён":"звук выключен";
       site?.showSound();return;
     }
-    if(/^(Digit|Numpad)[123]$/.test(e.code)&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
+    if(/^(Digit|Numpad)[1234]$/.test(e.code)&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
       select(Number(e.code.slice(-1))-1);return;
     }
     if(e.code==="KeyM"&&!e.repeat&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
@@ -4441,6 +5359,9 @@ window.SiteUI=(()=>{
       return;
     }
     if(atlas.open)return;
+    if(e.code==="KeyE"&&playing&&scene.camp&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+      e.preventDefault();interact();return;
+    }
     if(e.code==="KeyR"&&playing&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
       if(!e.repeat)quickReload();
       return;
@@ -4448,7 +5369,10 @@ window.SiteUI=(()=>{
     if(e.code==="Escape"&&playing&&!e.repeat){pause();return}
     if(!playing||!["KeyA","KeyD","KeyS","KeyW","KeyF","KeyC","ShiftLeft","ShiftRight","ArrowUp","ArrowLeft","ArrowRight","ArrowDown","Space"].includes(e.code))return;
     if(e.code==="KeyC"&&!e.repeat&&!keys.has("KeyC"))slideQueued=true;
-    if(e.code==="KeyF"&&!e.repeat)pending=true;
+    if(e.code==="KeyF"&&!e.repeat){
+      if(scene.camp){interact();return}
+      pending=true;
+    }
     e.preventDefault();keys.add(e.code);
   });
   window.addEventListener("keyup",e=>keys.delete(e.code));
@@ -4457,7 +5381,7 @@ window.SiteUI=(()=>{
       game.mode=mode;
       if(scene){
         scene.rules=D.modes[mode];
-        scene.taken=!D.hasSupplies(game);
+        scene.taken=game.camp||!D.hasSupplies(game);
         surroundings();
       }
       save();
@@ -4470,12 +5394,13 @@ window.SiteUI=(()=>{
       start();
     },(action,down)=>{
       if(!playing)return;
+      if(scene.camp&&action==="attack"){if(down)interact();return}
       if(action==="attack"){fire=down;if(down)pending=true}
       if(action==="zoom")aimHeld=down;
       if(action==="jump")down?keys.add("Space"):keys.delete("Space");
       if(!down)return;
       if(action==="slide")slideQueued=true;
-      if(action==="swap"){aimHeld=false;select((gear.wanted+1)%3)}
+      if(action==="swap"){aimHeld=false;select((gear.wanted+1)%4)}
       if(action==="charge")quickReload();
     });
   }else{
