@@ -1,0 +1,621 @@
+// Разгром • правила забега. Работает без браузера и без игрового движка.
+const Dungeon = ((A) => {
+  "use strict";
+  // Первые 36 залов и арены 37–39 сохраняют номера из старых забегов.
+  const depths = [
+    ["Каменный бастион","Зал каменного стража","Каменный страж","Удар молота",0x998473,0x762420,0xffa041],
+    ["Королевские катакомбы","Двор костяного короля","Костяной король","Костяные пики",0x637b75,0x123f41,0x63ffe1],
+    ["Монастырь безмолвия","Собор безмолвия","Владыка безмолвия","Звон безмолвия",0x74648b,0x491a68,0xe68aff],
+    ["Пепельная кузня","Плавильный зал","Кузнец пепла","Огненная тропа",0x734738,0x49170e,0xff5924],
+    ["Ледяные пещеры","Хрустальный трон","Князь инея","Метель",0x628ba9,0x153872,0x86eeff],
+    ["Зачумлённые сады","Чумная оранжерея","Чумной жнец","Ядовитая роща",0x58683f,0x24432b,0xb0f54b],
+    ["Затонувший храм","Алтарь прилива","Страж прилива","Двойной прилив",0x426e83,0x163d50,0x2ccfff],
+    ["Обсерватория","Звёздный купол","Звездочёт","Звездопад",0x575485,0x231e67,0xffda73],
+    ["Багровая цитадель","Эшафот","Алый палач","Крест палача",0x794449,0x700c1b,0xff3446],
+    ["Сердце бездны","Врата затмения","Владыка бездны","Затмение",0x503959,0x27142f,0xff6acc]
+  ].map(([name,arena,boss,attack,stone,cloth,light])=>({name,arena,boss,attack,stone,cloth,light}));
+  const bosses = depths.map((_,i)=>37+i);
+  const library = Array.from({length:depths.length*12},(_,i)=>i<36?i+1:i+1+bosses.length);
+  const turns = [[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]];
+  const supplies = ["Сундук", "Бочки", "Ящики", "Амфоры"];
+  const ornaments = ["Знамёна", "Щиты", "Цепи", "Подвесные чаши"];
+  const contents = ["Лечебное зелье", "Руна огня", "Руна защиты"];
+  // Доля залов с припасами. В каждом тайнике только один вид патронов.
+  const modes = {
+    casual:    {name:"Казуальная",chance:90,player:1,enemy:.5},
+    normal:    {name:"Обычная",chance:60,player:1,enemy:1},
+    hard:      {name:"Сложная",chance:35,player:.5,enemy:1},
+    nightmare: {name:"Кошмарная",chance:30,player:.5,enemy:2},
+    endless:   {name:"Бесконечный",chance:60,player:1,enemy:1}
+  };
+  const healing = 55;
+  const prices = [15,45,35,12,12];
+  const packs = [40,8];
+  const wares = [...contents,"Патроны для пулемёта","Патроны для дробовика"];
+  const upgrades=[
+    ["Железная кожа","−10% входящего урона"],
+    ["Вампиризм","+2 HP за убийство"],
+    ["Объём магазинов","+10 пулемёт · +1 дробовик"],
+    ["Дополнительное здоровье","+25 HP сейчас и к максимуму"],
+    ["Скорость передвижения","+8% к скорости"],
+    ["Огневая мощь","+20% к урону оружия"],
+    ["Усиление зачарований","+30% к эффектам рун"]
+  ];
+  const endless=g=>g.mode==="endless";
+  const maxHealth=g=>100+25*(g.boosts?.[3]||0);
+  const level=(g,index=floorOf(g,g.current))=>(g.base||0)+index+1;
+  const theme=(g,index)=>bosses.indexOf(g.floors[index]?.boss??g.carry?.boss);
+  function rules(g){
+    if(!endless(g))return modes[g.mode];
+    const [skin,leech,,,speed,power,magic]=g.boosts;
+    return {...modes.endless,enemy:.9**skin,leech:2*leech,speed:1+.08*speed,
+      player:1+.2*power,magic:1+.3*magic,hpScale:1+.1*(level(g)-1)};
+  }
+  function upgrade(g,index){
+    if(!g.reward||!endless(g)||!Number.isInteger(index)||!upgrades[index])return g;
+    const boosts=g.boosts.slice();
+    boosts[index]++;
+    const ammo=index===2?{...g.ammo,bonus:boosts[2]}:g.ammo;
+    return {...g,boosts,ammo,reward:false,health:g.health+(index===3?25:0)};
+  }
+  const runes=[
+    {name:"Пламенная руна",label:"Пламя",color:0xff6a23,description:"Поджигает цель на 2 секунды, сохраняя урон удара."},
+    {name:"Руна заморозки",label:"Заморозка",color:0x5ad9ff,description:"Вдвое замедляет движение врага на 2 секунды."},
+    {name:"Руна отравления",label:"Яд",color:0xa8ed42,description:"Отравляет цель на 4 секунды и постепенно наносит урон."},
+    {name:"Руна зачарования",label:"Световой клинок",color:0xffef98,description:"Только для меча. Каждый взмах выпускает световой клинок."}
+  ];
+  const lifeCost=35;
+  const travelState=()=>({camp:false,checkpoint:null,revivals:0,health:100,gold:0,drops:[],purchases:[0,0,0],sales:{},
+    base:0,carry:null,boosts:upgrades.map(()=>0),reward:false,defeated:[],
+    runes:runes.map(()=>0),enchant:[null,null,null,null]});
+  const emptyBag = () => ({inventory:contents.map(()=>0),active:[]});
+  const names = ["Склеп", "Бастион", "Часовня", "Ротонда", "Галерея", "Арсенал"];
+
+  function template(id) {
+    if(id<0)return {id,secret:true,boss:false,name:"Тайная комната"};
+    if(id>=201)return {id,maze:true,boss:false,name:"Перекрёсток "+id};
+    const tier=bosses.indexOf(id), boss=tier!==-1;
+    const index=boss?tier:id-1-(id>36?bosses.length:0);
+    const shape=boss?[0,1,2,4,3,5,1,3,2,0][tier]:index%6;
+    return {id,boss,shape,columns:Math.floor(index/6),name:boss?depths[tier].arena:names[shape]+" "+String(id).padStart(2,"0")};
+  }
+
+  function random(seed) {
+    let word = seed >>> 0;
+    return size => {
+      word = (word + 0x6D2B79F5) >>> 0;
+      let n = Math.imul(word ^ (word >>> 15), word | 1);
+      n ^= n + Math.imul(n ^ (n >>> 7), n | 61);
+      return Math.floor(((n ^ (n >>> 14)) >>> 0) * size / 4294967296);
+    };
+  }
+
+  function shuffle(list, pick) {
+    const copy = [...list];
+    for (let i=copy.length-1; i>0; --i) {
+      const j = pick(i+1);
+      [copy[i],copy[j]] = [copy[j],copy[i]];
+    }
+    return copy;
+  }
+
+  // Крайние размеры принадлежат только гоблинам и оркам.
+  const heights={goblin:.8,orc:1.3};
+  const regularSizes=[.92,1,1.15];
+  function sizes(game){
+    const pick=random(game.seed^Math.imul(game.current,0x535cab49));
+    if(!endless(game)){
+      // Основной маршрут и свита стражей сохраняют состав своего этажа.
+      // В дополнительных комнатах лабиринта живёт только один вид.
+      if(template(game.current).maze)return [level(game)<6?heights.goblin:heights.orc];
+      return shuffle(regularSizes,pick);
+    }
+    // У каждой полной волны есть стая, копейщик и бойцы текущего этажа.
+    const {goblin,orc}=heights;
+    return [...shuffle([goblin,goblin,goblin,goblin,orc],pick),
+      ...shuffle(regularSizes,pick),goblin,goblin];
+  }
+  function sizeAt(scene,index,count){
+    // Если в последнем подкреплении мало мест, не дробим стаю.
+    if(scene.rules.hpScale&&count<5)return regularSizes[index%regularSizes.length];
+    return scene.sizes[index%scene.sizes.length];
+  }
+  const species=size=>size===heights.goblin?"goblin":size===heights.orc?"orc":null;
+
+  function interior(last, pick) {
+    // Постоянные места под реквизит находятся вне дверей и линии прохода.
+    // При повторном использовании меняем содержимое и две детали из пяти.
+    const other = (previous,size) => previous === undefined ? pick(size) :
+      (previous + 1 + pick(size-1)) % size;
+    return {
+      stock: other(last?.stock, supplies.length),
+      wall: other(last?.wall, ornaments.length),
+      item: other(last?.item, contents.length),
+      rug: last?.rug ?? pick(3),
+      lamp: last?.lamp ?? pick(3),
+      relic: last?.relic ?? pick(3)
+    };
+  }
+
+  function makeFloor(ids, boss, previous, pick) {
+    // Код пути задаёт два поворота и сторону обхода. Убираем старый код из выбора.
+    let path = pick(previous ? 11 : 12);
+    if (previous && path >= previous.path) ++path;
+    const [turn, back] = turns[path % 6], bend = path < 6 ? 0 : 2;
+    const main = [], side = [];
+    let y = 1;
+    for (let x=0; x<4; x++) {
+      main.push({x,y,id:ids[main.length]});
+      if (x === turn || x === back) {
+        y = x === turn ? bend : 1;
+        main.push({x,y,id:ids[main.length]});
+      }
+    }
+    for (const x of [pick(turn+1),back+pick(4-back)]) {
+      const from = main.find(room => room.x === x && room.y === 1).id;
+      side.push({x,y:2-bend,id:ids[6+side.length],from});
+    }
+    return {path,main,side,boss};
+  }
+
+  // Базовые восемь залов участвуют в ротации знакомых интерьеров.
+  const rooms = f => [...f.main,...f.side].map(r=>r.id);
+  const all = game => game.floors.flatMap(rooms);
+  const halls = f => [...rooms(f),...(f.maze?.cells.map(c=>c.id)??[]),f.boss];
+  const floorOf = (game,id) => game.floors.findIndex(f => f.boss===-id || halls(f).includes(id));
+  const freshSeed = () => Math.floor(Math.random()*4294967296);
+
+  // Достраиваем свободные клетки сетки 4×3, затем замыкаем два обходных пути.
+  // Отдельное зерно позволяет достроить лабиринты и в уже начатом забеге.
+  const adjacent=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y)===1;
+  function maze(f,seed){
+    const pick=random(seed^Math.imul(f.boss,0x62a9d9ed));
+    const used=[...f.main,...f.side],cells=[],links=[];
+    const free=Array.from({length:12},(_,i)=>({x:i%4,y:Math.floor(i/4)}))
+      .filter(c=>!used.some(r=>r.x===c.x&&r.y===c.y));
+    const ids=shuffle([0,1,2,3],pick);
+    while(free.length){
+      // Продлеваем боковые ходы, пока есть соседние пустые клетки.
+      const options=used.flatMap(a=>free.filter(b=>adjacent(a,b)).map(b=>[a,b]));
+      const branches=options.filter(([a])=>a.from);
+      const pool=branches.length?branches:options;
+      const [a,b]=pool[pick(pool.length)];
+      const cell={...b,id:201+4*bosses.indexOf(f.boss)+ids.pop(),from:a.id};
+      free.splice(free.indexOf(b),1);
+      cells.push(cell);used.push(cell);
+    }
+    const pairs=[];
+    for(let i=0;i<used.length;i++)for(let j=Math.max(i+1,6);j<used.length;j++){
+      const a=used[i],b=used[j];
+      if(adjacent(a,b)&&b.from!==a.id)pairs.push([a.id,b.id]);
+    }
+    links.push(...shuffle(pairs,pick).slice(0,2));
+    return {cells,links};
+  }
+  function addMazes(game){
+    const floors=game.floors.slice(),history={...game.history};
+    for(let i=1;i<floors.length;i+=2){
+      const f=floors[i];
+      if(!endless(game)&&i!==1&&i!==7){
+        // Сохраняем старые лабиринты, если в них уже побывали или оставили добычу.
+        if(f.maze&&!f.maze.cells.some(({id})=>game.current===id||game.cleared.includes(id)||
+            game.taken.includes(id)||game.drops.some(d=>d.room===id))){
+          const {maze:old,...base}=f;
+          floors[i]=base;
+        }
+        continue;
+      }
+      if(f.maze)continue;
+      const layout=maze(f,game.seed);
+      floors[i]={...f,maze:layout};
+      for(const {id} of layout.cells)history[id]=interior(history[id],random(game.seed^Math.imul(id,0x345627bd)));
+    }
+    return {...game,floors,history};
+  }
+  function links(f){
+    const main=f.main.map((r,i)=>[r.id,f.main[i+1]?.id??f.boss,"main"]);
+    const side=[...f.side,...(f.maze?.cells??[])].map(r=>[r.from,r.id,"side"]);
+    return [...main,...side,...(f.maze?.links??[]).map(([a,b])=>[a,b,"loop"])];
+  }
+  // На внешней стороне поворота всегда есть стена без обычного прохода.
+  // Единственная кучка в этой комнате хранит и факт открытия, и факт подбора.
+  const vaultCenter=6.5;
+  const vaultAmmo=[20,5,0];
+  const opened=(game,id)=>game.drops.some(c=>c.room===id);
+  function secret(game,f){
+    const pick=random(game.seed^Math.imul(f.boss,0x69f2cba1));
+    if(pick(100)>=30)return null;
+    const candidates=f.main.filter(c=>c.y!==1);
+    const host=candidates[pick(candidates.length)];
+    return {id:-f.boss,from:host.id,x:host.x,y:host.y===0?-1:3,
+      rune:pick(runes.length),amount:100+pick(31)};
+  }
+  function breach(game){
+    if(game.camp||game.finished||game.reward)return game;
+    const f=game.floors[floorOf(game,game.current)],s=secret(game,f);
+    if(!s||game.current!==s.from||opened(game,s.id))return game;
+    const look={stock:0,wall:1,item:0,rug:1,lamp:0,relic:2};
+    const pile={room:s.id,spawn:0,x:vaultCenter,y:vaultCenter,amount:s.amount,rune:s.rune,taken:false};
+    return {...game,drops:[...game.drops,pile],history:{...game.history,[s.id]:look}};
+  }
+
+  function start(seed = freshSeed(), previous = null, mode=previous?.mode??"normal") {
+    seed = seed >>> 0;
+    const pick = random(seed);
+    const seen = previous ? all(previous) : [];
+    const unused = shuffle(library.filter(id => !seen.includes(id)), pick);
+    // По четыре новых зала на этаж. Знакомые переносим с другого этажа.
+    // В каждом таком наборе сохраняем первый зал, чтобы можно было сравнить его обстановку.
+    const shift = 1+pick(bosses.length-1);
+    const order=mode==="endless"?shuffle(bosses,pick):bosses;
+    if(mode==="endless"&&order[0]===previous?.floors.at(-1).boss){
+      const swap=1+pick(order.length-1);
+      [order[0],order[swap]]=[order[swap],order[0]];
+    }
+    const floors = order.map((boss,i) => {
+      let ids;
+      if (previous) {
+        const [first, ...rest] = rooms(previous.floors[(i+shift)%bosses.length]);
+        const familiar = [first, ...shuffle(rest,pick).slice(0,3)];
+        const next = unused.splice(0,4);
+        ids = [next[0],...shuffle([...next.slice(1),...familiar],pick)];
+      } else {
+        ids = unused.splice(0,8);
+      }
+      return makeFloor(ids,boss,previous?.floors[i],pick);
+    });
+    const history = {...previous?.history}, before = {};
+    for (const id of [...floors.flatMap(rooms),...bosses]) {
+      if (previous && (seen.includes(id) || bosses.includes(id))) before[id] = history[id];
+      history[id] = interior(history[id],pick);
+    }
+    return addMazes({
+      version:2, number:(previous?.number || 0)+1, seed, deaths:0, floors, mode,
+      current:floors[0].main[0].id, cleared:[], taken:[], ...emptyBag(), ...travelState(), ammo:A.fresh(), history, before, finished:false
+    });
+  }
+
+  function die(game,seed) {
+    if (game.finished) return game;
+    if (game.deaths === 2) return start(seed,game);
+    return {...game, deaths:game.deaths+1, health:maxHealth(game), active:[], ammo:{...A.fresh(game.boosts[2]),reserve:game.ammo.reserve.slice()},
+      ...(game.checkpoint===null?{}:{current:game.checkpoint,camp:true})};
+  }
+
+  function clear(game) {
+    if (game.finished || game.current<0 || game.cleared.includes(game.current)) return game;
+    return {...game, cleared:[...game.cleared,game.current]};
+  }
+
+  // Результат закреплён за залом. Заходить повторно ради нового броска бесполезно.
+  function hasSupplies(game,id=game.current) {
+    if(id<0)return false;
+    const roll=random(game.seed^Math.imul(id,0x71b4ad87));
+    return !game.taken.includes(id)&&roll(100)<modes[game.mode].chance;
+  }
+  // Отдельная последовательность для добычи не влияет на план этажей.
+  // Не повторяем количество патронов одного вида в двух соседних тайниках.
+  function loot(game) {
+    if(!hasSupplies(game))return [0,0,0];
+    const pick=random(game.seed^0x7d394e51);
+    let belt=pick(61),shells=pick(26);
+    for(let i=0;i<game.taken.length;i++){
+      belt=(belt+1+pick(60))%61;
+      shells=(shells+1+pick(25))%26;
+    }
+    const type=pick(2);
+    // Бензин — отдельный запас. Раз в четыре тайника выдаём полную канистру.
+    const fuel=Number((game.taken.length+game.seed)%4===3);
+    return [type===0?20+belt:0,type===1?5+shells:0,fuel];
+  }
+
+  function take(game) {
+    if (game.finished || game.camp || !hasSupplies(game)) return game;
+    const inventory=game.inventory.slice();
+    inventory[game.history[game.current].item]++;
+    const reserve=loot(game).map((count,i)=>game.ammo.reserve[i]+count);
+    const ammo={...game.ammo,loaded:game.ammo.loaded.slice(),reserve};
+    return {...game,inventory,ammo,taken:[...game.taken,game.current]};
+  }
+
+  function canUse(game,item,hp) {
+    return !game.finished && hp>0 && Number.isInteger(item) && game.inventory[item]>0 &&
+      (item===0 ? hp<maxHealth(game) : !game.active.includes(item));
+  }
+
+  // Зелье восстанавливает здоровье сразу. Два разных усиления могут действовать вместе.
+  function use(game,item,hp) {
+    if (!canUse(game,item,hp)) return null;
+    const inventory=game.inventory.slice();
+    inventory[item]--;
+    const active=item===0 ? game.active : [...game.active,item];
+    const health=item===0 ? Math.min(maxHealth(game),hp+healing) : hp;
+    return {game:{...game,inventory,active,health},hp:health};
+  }
+
+  // За каждым противником закреплён один бросок на весь забег, в том числе после смерти.
+  function coinRoll(seed,room,spawn){
+    const pick=random(seed^Math.imul(room,0x19660d)^Math.imul(spawn+1,0x85ebca6b));
+    return pick(100)<8 ? 10+pick(37) : 0;
+  }
+  function runeRoll(seed,room,spawn){
+    const pick=random(seed^Math.imul(room,0x632be5ab)^Math.imul(spawn+1,0x27d4eb2d));
+    return pick(100)<2?pick(runes.length):null;
+  }
+  function bossGold(seed,room){
+    const pick=random(seed^Math.imul(room,0x126ad39));
+    return 20+(pick(2)?10+pick(31):0);
+  }
+  function drop(game,{spawn,x,y,role,boss}){
+    const room=game.current;
+    if(room<0||game.camp||game.finished||game.drops.some(c=>c.room===room&&c.spawn===spawn))return game;
+    if(boss){
+      if(!bosses.includes(room)||spawn!==0||game.defeated.includes(room))return game;
+      game={...game,defeated:[...game.defeated,room],reward:endless(game)};
+    }
+    const amount=boss?bossGold(game.seed,room):coinRoll(game.seed,room,spawn);
+    const rune=role==="mage"?runeRoll(game.seed,room,spawn):null;
+    if(!amount&&rune===null)return game;
+    return {...game,drops:[...game.drops,{room,spawn,x,y,amount,rune,taken:false}]};
+  }
+  const piles=game=>game.camp?[]:game.drops.filter(c=>c.room===game.current&&!c.taken);
+  function collect(game,p){
+    const near=piles(game).filter(c=>Math.hypot(p.x-c.x,p.y-c.y)<1.55);
+    if(!near.length)return game;
+    const gold=game.gold+near.reduce((sum,c)=>sum+c.amount,0);
+    const stock=game.runes.slice();
+    for(const c of near)if(c.rune!==null)stock[c.rune]++;
+    const ammo=game.current<0?{...game.ammo,reserve:game.ammo.reserve.map((n,i)=>n+vaultAmmo[i])}:game.ammo;
+    return {...game,gold,runes:stock,ammo,drops:game.drops.map(c=>near.includes(c)?{...c,taken:true}:c)};
+  }
+  function enchant(game,slot,rune){
+    if(!game.camp||!Number.isInteger(slot)||slot<0||slot>=game.enchant.length)return game;
+    if(rune!==null&&(!Number.isInteger(rune)||!game.runes[rune]||rune===3&&slot!==3))return game;
+    const old=game.enchant[slot];
+    if(old===rune)return game;
+    const stock=game.runes.slice(),equipped=game.enchant.slice();
+    if(old!==null)stock[old]++;
+    if(rune!==null)stock[rune]--;
+    equipped[slot]=rune;
+    return {...game,runes:stock,enchant:equipped};
+  }
+  // Запас привязан к привалу. Открытие лавки, смерть и загрузка не меняют бросок.
+  function shipment(game,id){
+    if(id===0)return game.carry.remaining;
+    const pick=random(game.seed^Math.imul(id,0x2ceb93a7));
+    return prices.map(()=>1+pick(10));
+  }
+  function remaining(game){
+    return shipment(game,game.current).map((count,i)=>count-(game.sales[game.current]?.[i]||0));
+  }
+  function buy(game,item){
+    if(!game.camp||!Number.isInteger(item)||!prices[item]||game.gold<prices[item]||!remaining(game)[item])return game;
+    const sold=game.sales[game.current]?.slice()??prices.map(()=>0);
+    sold[item]++;
+    const sales={...game.sales,[game.current]:sold};
+    const next={...game,sales,gold:game.gold-prices[item]};
+    if(item<contents.length){
+      next.inventory=game.inventory.slice();
+      next.inventory[item]++;
+    }else{
+      const slot=item-contents.length;
+      next.ammo={...game.ammo,reserve:game.ammo.reserve.slice()};
+      next.ammo.reserve[slot]+=packs[slot];
+    }
+    return next;
+  }
+  function rest(game){
+    return game.camp?{...game,health:maxHealth(game)}:game;
+  }
+  function checkpoint(game,health){
+    if(!game.camp||game.finished)return game;
+    return {...game,checkpoint:game.current,health};
+  }
+  function restoreLives(game){
+    if(!game.camp||game.finished||game.checkpoint!==game.current||!game.deaths||game.gold<lifeCost)return game;
+    return {...game,deaths:0,gold:game.gold-lifeCost,revivals:game.revivals+1};
+  }
+  function exits(game) {
+    if (game.finished || game.reward) return [];
+    if(game.camp&&game.current===0)return [game.floors[0].main[0].id];
+    const n = floorOf(game,game.current), f = game.floors[n];
+    if(game.current<0)return [secret(game,f).from];
+    if (!game.cleared.includes(game.current)) return [];
+    if(game.camp)return [game.floors[n+1]?.main[0].id??0,f.boss];
+    if (game.current === f.boss) return [game.floors[n+1]?.main[0].id ?? 0,f.main[5].id];
+    const route=links(f);
+    const to=route.filter(([a])=>a===game.current).map(([,b])=>b);
+    const back=route.filter(([,b])=>b===game.current).map(([a])=>a);
+    if(game.current===f.main[0].id){
+      if(n>0)back.push(game.floors[n-1].boss);
+      else if(game.base)back.push(0);
+    }
+    const s=secret(game,f);
+    if(s?.from===game.current&&opened(game,s.id))to.push(s.id);
+    return [...to,...back];
+  }
+
+  // Сохраняем баланс и последний привал, чтобы размер сохранения не рос с числом десяток.
+  function nextCycle(game){
+    const seed=random(game.seed^0x73c1e457)(4294967296);
+    const next=start(seed,game);
+    const earned=game.runes.slice();
+    for(const rune of game.enchant)if(rune!==null)earned[rune]++;
+    const carry={boss:game.current,remaining:remaining(game),
+      inventory:game.inventory.map((n,i)=>n+Number(game.active.includes(i))),
+      reserve:game.ammo.reserve.slice(),gold:game.gold,runes:earned};
+    return {...next,base:game.base+bosses.length,carry,number:game.number,deaths:game.deaths,
+      checkpoint:game.checkpoint===null?null:0,boosts:game.boosts,health:game.health,gold:game.gold,
+      runes:game.runes,enchant:game.enchant,inventory:game.inventory,active:game.active,ammo:refuel(game)};
+  }
+  const refuel=g=>({...g.ammo,loaded:[g.ammo.loaded[0],g.ammo.loaded[1],A.capacity[2]]});
+  function enter(game,id) {
+    if (!exits(game).includes(id)) return game;
+    if (id===0){
+      if(!endless(game))return {...game,finished:true};
+      if(game.current===game.floors.at(-1).boss)return nextCycle(game);
+      return {...game,current:0,camp:true,active:[]};
+    }
+    const from=floorOf(game,game.current),to=floorOf(game,id);
+    // Назад можно выйти только после зачистки. Снова зайти за бесплатной заправкой нельзя.
+    const replenish=to>from&&!game.cleared.includes(id);
+    const ammo=replenish?refuel(game):game.ammo;
+    return {...game,current:id,camp:false,ammo,active:from===to||game.camp?game.active:[]};
+  }
+
+  // Межэтажный проход связан с ареной верхнего этажа. В сам зал ведёт отдельный выход из пещеры.
+  function travel(game,id,health){
+    if(!exits(game).includes(id))return game;
+    if(endless(game)&&id===0&&!game.camp){
+      const current=game.current===game.floors.at(-1).boss?game.current:0;
+      return {...game,current,camp:true,health,active:[]};
+    }
+    const from=floorOf(game,game.current),to=floorOf(game,id);
+    if(!game.camp&&id&&from!==to){
+      return {...game,current:game.floors[Math.min(from,to)].boss,camp:true,health,active:[]};
+    }
+    return {...enter(game,id),health};
+  }
+
+  // В старых сохранениях все взятые припасы уже применены.
+  function restore(saved) {
+    if(saved)saved={...travelState(),...saved};
+    if (saved && saved.mode===undefined) saved={...saved,mode:"normal"};
+    if (saved && saved.inventory===undefined && saved.active===undefined) saved={...saved,...emptyBag()};
+    if (saved && saved.ammo===undefined) saved={...saved,ammo:A.fresh()};
+    if(saved?.version===1){
+      // Достраиваем нижние этажи на месте. Посещённые залы и добыча не меняются.
+      if(!valid(saved,true))return null;
+      const pick=random(saved.seed^0x4917fa03),seen=new Set(all(saved));
+      const pool=shuffle(library.filter(id=>!seen.has(id)),pick);
+      const floors=saved.floors.slice(),history={...saved.history};
+      for(const boss of bosses.slice(3)){
+        const f=makeFloor(pool.splice(0,8),boss,null,pick);
+        floors.push(f);
+        for(const id of [...rooms(f),boss])history[id]=interior(history[id],pick);
+      }
+      saved={...saved,version:2,floors,history,finished:false};
+    }
+    if(!valid(saved))return null;
+    return addMazes(saved);
+  }
+
+  function validPlan(f,i,seed){
+    const cells=[...f.main,...f.side];
+    if(f.main.length!==6||f.side.length!==2||f.main[0].x!==0||f.main[0].y!==1||
+       f.main[5].x!==3||f.main[5].y!==1||!cells.every(c=>Number.isInteger(c.x)&&c.x>=0&&c.x<4&&
+       Number.isInteger(c.y)&&c.y>=0&&c.y<3)||new Set(cells.map(c=>c.x+4*c.y)).size!==8||
+       !f.main.every((c,j)=>!c.from&&(!j||adjacent(c,f.main[j-1])))||
+       !f.side.every(c=>f.main.some(parent=>parent.id===c.from&&adjacent(c,parent))))return false;
+    // У старых забегов ещё нет дополнительных перекрёстков.
+    if(f.maze===undefined)return true;
+    if(i%2!==1)return false;
+    const expected=maze(f,seed);
+    return f.maze.cells.length===4&&expected.cells.every(({id,x,y,from},j)=>{
+      const cell=f.maze.cells[j];
+      return id===cell.id&&x===cell.x&&y===cell.y&&from===cell.from;
+    })&&JSON.stringify(f.maze.links)===JSON.stringify(expected.links);
+  }
+
+  // Сохранение не содержит ссылок на объекты сцены. Проверяем его перед загрузкой.
+  function valid(game,legacy=false) {
+    try {
+      const arenas=legacy?bosses.slice(0,3):bosses;
+      const natural=n=>Number.isSafeInteger(n)&&n>=0;
+      const counts=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(natural);
+      const loop=endless(game),carry=game.carry;
+      if(!natural(game.base)||game.base%bosses.length||!counts(game.boosts,upgrades.length)||
+        typeof game.reward!=="boolean"||!Array.isArray(game.defeated)||
+        new Set(game.defeated).size!==game.defeated.length||!game.defeated.every(id=>arenas.includes(id)))return false;
+      const spent=game.boosts.reduce((sum,n)=>sum+n,0);
+      if(loop){
+        if(legacy||game.finished||spent+Number(game.reward)!==game.base+game.defeated.length||
+           game.reward&&(game.camp||!game.defeated.includes(game.current)))return false;
+      }else if(game.base||spent||game.reward)return false;
+      if(game.base){
+        if(!arenas.includes(carry.boss)||carry.boss===game.floors[0].boss||!natural(carry.gold)||
+           !counts(carry.inventory,3)||!counts(carry.reserve,3)||!counts(carry.runes,4)||
+           !counts(carry.remaining,prices.length)||carry.remaining.some(n=>n>10))return false;
+      }else if(carry!==null)return false;
+      if (game?.version !== (legacy?1:2) || typeof game.mode!=="string" || !Object.hasOwn(modes,game.mode) ||
+          !Number.isSafeInteger(game.number) || game.number<1 ||
+          ![0,1,2].includes(game.deaths) || game.floors.length !== arenas.length ||
+          typeof game.finished !== "boolean" || !Array.isArray(game.cleared) ||
+          !Array.isArray(game.taken) || new Set(game.taken).size!==game.taken.length ||
+          !Array.isArray(game.inventory) || game.inventory.length!==contents.length ||
+          !Array.isArray(game.active) || new Set(game.active).size!==game.active.length ||
+          !game.active.every(i=>i===1 || i===2)) return false;
+      const ids = all(game);
+      if (ids.length!==arenas.length*8 || new Set(ids).size!==ids.length ||
+          !ids.every(id=>library.includes(id)&&(!legacy||id<=36))) return false;
+      if(new Set(game.floors.map(f=>f.boss)).size!==arenas.length)return false;
+      if (!game.floors.every((f,i)=>(loop?arenas.includes(f.boss):f.boss===bosses[i])&&validPlan(f,i,game.seed)))return false;
+      const present = game.floors.flatMap(halls);
+      const campId=id=>id===0?!!carry:(loop?arenas:arenas.slice(0,-1)).includes(id)&&game.cleared.includes(id);
+      if(typeof game.camp!=="boolean"||game.camp&&(game.finished||!campId(game.current))||
+        !Number.isFinite(game.health)||game.health<=0||game.health>maxHealth(game)||
+        !Number.isSafeInteger(game.gold)||game.gold<0||!Array.isArray(game.drops)||
+        !counts(game.purchases,3)||!game.sales||typeof game.sales!=="object"||Array.isArray(game.sales))return false;
+      // purchases — покупки в сохранениях до 0.13. Новые продажи учитываем по привалам.
+      const bought=[...game.purchases,0,0];
+      for(const [key,sold] of Object.entries(game.sales)){
+        const id=Number(key);
+        if(String(id)!==key||!campId(id)||!counts(sold,prices.length))return false;
+        const limits=shipment(game,id);
+        for(const [i,n] of sold.entries()){
+          if(n>limits[i])return false;
+          bought[i]+=n;
+        }
+      }
+      const extra=carry?.reserve.slice()??[0,0,0];
+      packs.forEach((size,i)=>extra[i]+=size*bought[i+contents.length]);
+      const drops=new Set();
+      let total=carry?.gold??0;
+      const stock=carry?.runes.slice()??runes.map(()=>0);
+      for(const c of game.drops){
+        const key=c.room+"/"+c.spawn;
+        const boss=c.spawn===0&&game.defeated.includes(c.room);
+        if(drops.has(key)||!Number.isSafeInteger(c.spawn)||c.spawn<0||
+          !Number.isFinite(c.x)||!Number.isFinite(c.y)||typeof c.taken!=="boolean")return false;
+        if(c.room<0){
+          const f=game.floors.find(f=>-f.boss===c.room),s=f&&secret(game,f);
+          if(!s||c.spawn!==0||c.amount!==s.amount||c.rune!==s.rune||!game.history[c.room]||
+             c.x!==vaultCenter||c.y!==vaultCenter||
+             (c.taken||game.current===c.room)&&!game.cleared.includes(s.from))return false;
+          if(c.taken)vaultAmmo.forEach((n,i)=>extra[i]+=n);
+        }else if(!present.includes(c.room)||!c.amount&&c.rune===null||
+          (boss?bossGold(game.seed,c.room):coinRoll(game.seed,c.room,c.spawn))!==c.amount||
+          c.rune!==null&&runeRoll(game.seed,c.room,c.spawn)!==c.rune)return false;
+        drops.add(key);
+        if(c.taken){total+=c.amount;if(c.rune!==null)stock[c.rune]++}
+      }
+      if(!A.valid(game.ammo,game.taken.length,game.boosts[2],extra))return false;
+      if(!Array.isArray(game.enchant)||game.enchant.length!==4||!Array.isArray(game.runes)||game.runes.length!==4)return false;
+      for(const [slot,rune] of game.enchant.entries()){
+        if(rune===null)continue;
+        if(!Number.isInteger(rune)||!stock[rune]||rune===3&&slot!==3)return false;
+        stock[rune]--;
+      }
+      if(!stock.every((count,i)=>game.runes[i]===count))return false;
+      if(!game.defeated.every(id=>drops.has(id+"/0")))return false;
+      if(game.checkpoint!==null&&!campId(game.checkpoint))return false;
+      if(!Number.isSafeInteger(game.revivals)||game.revivals<0||
+        game.gold+game.revivals*lifeCost+bought.reduce((sum,n,i)=>sum+n*prices[i],0)!==total)return false;
+      const validLook = v => v && [4,4,3,3,3,3].every((limit,j)=>{
+        const n = v[["stock","wall","item","rug","lamp","relic"][j]];
+        return Number.isInteger(n) && n>=0 && n<limit;
+      });
+      return (present.includes(game.current)||game.camp&&game.current===0||game.current<0&&opened(game,game.current)) &&
+        present.every(id=>validLook(game.history[id])) &&
+        Object.values(game.history).every(validLook) && Object.values(game.before).every(validLook) &&
+        game.cleared.concat(game.taken).every(id=>present.includes(id)) &&
+        game.inventory.every((count,i)=>Number.isInteger(count) && count>=0 &&
+          count+Number(game.active.includes(i))<=bought[i]+(carry?.inventory[i]??0)+game.taken.filter(id=>game.history[id].item===i).length);
+    } catch { return false; }
+  }
+  return {start,die,clear,enter,travel,exits,take,loot,hasSupplies,canUse,use,restore,valid,template,rooms,all,floorOf,supplies,ornaments,contents,healing,modes,depths,bosses,library,
+    prices,wares,packs,remaining,drop,piles,collect,buy,rest,runes,enchant,lifeCost,checkpoint,restoreLives,
+    level,theme,endless,maxHealth,rules,upgrades,upgrade,sizes,sizeAt,species,regularSizes,
+    halls,links,secret,breach,opened,vaultCenter,vaultAmmo};
+})(typeof module!=="undefined"&&module.exports?require("./ammo"):Ammo);
+if (typeof module !== "undefined" && module.exports) module.exports = Dungeon;

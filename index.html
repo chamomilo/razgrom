@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="0.14.2">
+<meta name="version" content="0.14.3">
 <title>Разгром • Три жизни</title>
 <style>
 *{box-sizing:border-box}
@@ -531,7 +531,7 @@ dialog{overscroll-behavior:contain}
     </div>
     <p id="start-error" role="alert"></p>
   </section>
-  <div class="edition">Версия 0.14.2</div>
+  <div class="edition">Версия 0.14.3</div>
   <a id="androidLink" href="https://chamomilo.github.io/razgrom/android/" target="_blank" rel="noopener" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Android APK
   </a>
@@ -1989,19 +1989,23 @@ const Camp=(()=>{
     m.box(0x576136,0,-.09,0,19,.18,19,10);
     // Общие вершины колец дают цельный скальный свод без щелей.
     let last;
-    for(const [h,r] of [[-.35,7.78],[1.45,7.91],[3.22,7.85],[4.12,7.72],[5.3,6.83],[6.79,4.6],[7.68,1.83],[8.02,0]]){
+    for(const [h,r] of [[-.35,7.78],[1.45,7.91],[3.22,7.85],[4.12,7.72],[5.3,6.83],[6.79,4.6],[7.48,2.88],[7.98,2.58],[8.63,2.89]]){
       const ring=Array.from({length:64},(_,i)=>{
-        const a=tau*i/64,d=r+(r&&i%32>2&&i%32<30?(rand()-.52)*1.05:0);
-        return [d*Math.sin(a),h+r*.046*(rand()-.5),d*Math.cos(a)];
+        const a=tau*i/64,lip=h>7;
+        const d=r+(lip?.17*Math.cos(5*a)+.11*Math.sin(9*a)+.29*(rand()-.5):
+          i%32>2&&i%32<30?(rand()-.52)*1.05:0);
+        return [d*Math.sin(a),h+(lip?.45:r*.046)*(rand()-.5),d*Math.cos(a)];
       });
       if(last)for(let i=0;i<64;i++){
         if(h<=4.12&&(i%32<2||i%32>=30))continue;
         const j=(i+1)%64,tint=[0x514f48,0x64615a,0x595852,0x4b514a][i%4];
         m.face(tint,last[i],last[j],ring[j],null,11);
-        if(r)m.face(tint,ring[j],ring[i],last[i],null,11);
+        m.face(tint,ring[j],ring[i],last[i],null,11);
       }
       last=ring;
     }
+    // Над открытым краем свода небо рисуется по направлению взгляда.
+    m.face(0xffffff,[-32,18,-32],[32,18,-32],[32,18,32],[-32,18,32],17);
     for(const s of [-1,1])tunnel(m,s);
     for(let i=0;i<145;i++){
       const a=rand()*tau,d=6.9+rand()*.63,x=d*Math.cos(a),z=d*Math.sin(a);
@@ -5131,6 +5135,7 @@ function makeRenderer(canvas) {
     uniform vec3 eye;
     uniform vec3 lights[8];
     uniform float lampPower;
+    uniform bool inCamp;
     uniform vec3 firelight;
     uniform float t;
     uniform float flash;
@@ -5148,10 +5153,70 @@ function makeRenderer(canvas) {
       p3+=dot(p3,p3.yzx+33.33);
       return fract((p3.x+p3.y)*p3.z);
     }
+    const vec2 moonSlope=vec2(.065,-.565);
+    vec3 night(vec3 ray){
+      vec2 uv=ray.xz/max(.01,ray.y);
+      float dust=texture(grain,uv*.58).g;
+      vec3 sky=mix(vec3(.015,.026,.084),vec3(.09,.14,.27),dust*dust);
+      for(int i=0;i<2;i++){
+        vec2 tile=uv*(i==0?31.:54.);
+        vec2 cell=floor(tile);
+        float seed=hash(cell+16.7);
+        vec2 star=fract(tile)-.16-.68*vec2(hash(cell),hash(cell+8.31));
+        float glow=1.-smoothstep(.005,i==0?.113:.078,length(star));
+        sky+=vec3(.8,.89,1.)*glow*step(.74,seed)*(.74+.26*sin(t*1.6+seed*127.));
+      }
+      vec3 axis=normalize(vec3(moonSlope.x,1.,moonSlope.y));
+      float d=length(ray-axis)/.087;
+      sky+=vec3(.58,.73,1.)*(.46*exp(-1.3*d)+.18*exp(-.38*d));
+      vec2 q=(uv-moonSlope)*2.8;
+      float rock=texture(grain,q*.56).g*.69+texture(grain,q*1.8).b*.31;
+      vec3 disc=vec3(.91,.957,1.)*(1.056-.18*smoothstep(.35,.68,rock)-.065*d*d);
+      return mix(sky,disc,1.-smoothstep(.975,1.01,d));
+    }
+    // Проекция проёма на поверхность и рассеяние света вдоль луча до ближайшей стены.
+    vec3 air(vec3 rgb,vec3 ray,float dist){
+      vec2 start=eye.xz+(7.98-eye.y)*moonSlope;
+      vec2 dir=ray.xz-ray.y*moonSlope;
+      float a=dot(dir,dir)+.0001;
+      float mid=-dot(start,dir)/a;
+      float halfSpan=sqrt(max(0.,(6.54-dot(start+mid*dir,start+mid*dir))/a));
+      float top=ray.y>.001?min(dist,(8.-eye.y)/ray.y):dist;
+      float path=max(0.,min(top,mid+halfSpan)-max(0.,mid-halfSpan));
+      vec2 uv=start+dir*clamp(mid,0.,top);
+      float gleam=.41+.55*textureLod(grain,uv*.31,2.).b;
+      rgb+=vec3(.81,.89,1.)*path*.029*gleam;
+      // Пропускаем лучи вне столба дыма. Текстура движется вверх в мировых координатах.
+      float k=dot(ray.xz,ray.xz)+.0001;
+      float nearT=clamp(-dot(eye.xz,ray.xz)/k,0.,dist);
+      if(length(eye.xz+nearT*ray.xz)<1.86){
+        float span=1.75*inversesqrt(k);
+        float lo=max(0.,nearT-span),hi=min(dist,nearT+span);
+        if(ray.y>.001)hi=min(hi,(9.6-eye.y)/ray.y);
+        float stepSize=max(0.,hi-lo)/10.;
+        float smoke=0.;
+        for(int i=0;i<10;i++){
+          vec3 q=eye+ray*(lo+(float(i)+.5)*stepSize);
+          float h=q.y;
+          float w=.31+.087*h;
+          float flow=h-t*1.21;
+          vec2 offset=vec2(.22*sin(1.63*h-t*1.25)+.066*h,.17*cos(1.36*h-t));
+          vec2 local=(q.xz-offset)/w;
+          float f=textureLod(grain,vec2(q.x+.52*q.z,flow)*.23,1.8).g;
+          float b=textureLod(grain,vec2(q.z-.42*q.x,flow)*.19,1.6).b;
+          float plume=1.-smoothstep(.03,1.17,length(local+vec2(f-.5,b-.5)*.8));
+          smoke+=plume*smoothstep(.14,.81,f*.62+b*.38)*smoothstep(.83,1.62,h)*(1.-smoothstep(7.7,9.5,h));
+        }
+        vec3 mist=mix(vec3(.26,.26,.29),vec3(.72,.76,.83),smoothstep(.04,.59,ray.y));
+        rgb=mix(rgb,mist,1.-exp(-smoke*stepSize*2.07));
+      }
+      return rgb;
+    }
     void main(){
       vec3 v=eye-pos;
       float dist=length(v);
       v/=dist;
+      if(inCamp&&mat==17.){color=vec4(air(night(-v),-v,dist),1.);return;}
       vec3 norm=normalize(dot(n,v)<0.?-n:n);
       vec3 c=tint;
       vec2 uv=abs(n.y)>.6?pos.xz:(abs(n.x)>.6?pos.zy:pos.xy);
@@ -5220,6 +5285,14 @@ function makeRenderer(canvas) {
         lit*=.78+.22*smoothstep(.0,.56,pos.y);
       }
       vec3 outc=c*lit+vec3(1.,.65,.29)*spec*(.14+metal*1.9);
+      if(inCamp){
+        float radius=length(pos.xz+(7.98-pos.y)*moonSlope);
+        outc*=vec3(.67,.74,.85);
+        float pool=1.-smoothstep(2.03,2.84,radius+.39*(fleck.g-.5));
+        float rim=smoothstep(6.85,8.4,pos.y);
+        float moon=max(0.,dot(norm,normalize(vec3(moonSlope.x,1.,moonSlope.y))));
+        outc+=vec3(.88,.94,1.)*(c+.089)*(pool*(.15+moon*.78)+rim*(.36+1.23*moon));
+      }
       if(metal>0.){
         vec3 refl=reflect(-v,norm);
         float fresnel=pow(1.-clamp(dot(norm,v),0.,1.),3.);
@@ -5251,6 +5324,7 @@ function makeRenderer(canvas) {
       if(mat==0.)outc+=vec3(.11,.12,.17)*pow(1.-clamp(dot(norm,v),0.,1.),4.);
       if(mat==3.)outc=tint*1.26;
       if(!weapon)outc=mix(outc,vec3(.056,.067,.095)+firelight*.078,smoothstep(4.,49.,dist)*.89);
+      if(inCamp)outc=air(outc,-v,dist);
       color=vec4(outc,1.);
     }`;
   const program=gl.createProgram();
@@ -5292,6 +5366,7 @@ function makeRenderer(canvas) {
   gl.enable(gl.DEPTH_TEST);
   gl.clearColor(.062,.04,.088,1);
   const u={};
+  u.inCamp=gl.getUniformLocation(program,"inCamp");
   for(const name of ["eye","view","lights","lampPower","firelight","t","flash","weapon","middle","shadows","shadowCount","zoom","lens","marks","markColors","markCount"])u[name]=gl.getUniformLocation(program,name);
   const marks=new Float32Array(maxMarks*4),colors=new Float32Array(maxMarks*4);
   function targets(enemies){
@@ -5375,6 +5450,7 @@ function makeRenderer(canvas) {
     const {player:p,room:r,enemies,look,flash,damage,time,notice,slot}=scene;
     const hue=scene.camp?0x974720:Dungeon.depths[scene.floor].light,flameColor="#"+hue.toString(16).padStart(6,"0");
     gl.uniform3f(u.firelight,(hue>>16)/255,((hue>>8)&255)/255,(hue&255)/255);
+    gl.uniform1i(u.inCamp,scene.camp?1:0);
     if(visible!==scene.nearby){
       for(const mesh of halls.values())gl.deleteBuffer(mesh.buf);
       halls.clear();
@@ -6822,7 +6898,7 @@ window.SiteUI=(()=>{
   function roomAt(pose){
     const template=D.template(game.current),room=plan.nodes.get(game.current).room,look=game.history[game.current];
     const enemies=[];
-    const player=pose||{...room.start,...Movement.initial(),hp:game.health,a:0,pitch:game.camp?(game.checkpoint===game.current?-.27:-.115):0};
+    const player=pose||{...room.start,...Movement.initial(),hp:game.health,a:0,pitch:game.camp?(game.checkpoint===game.current?-.27:.29):0};
     action.hidden=true;
     scene={room,look,template:game.camp?{name:"Пещера у костра"}:template,enemies,taken:game.camp||!D.hasSupplies(game),active:game.active,
       camp:game.camp,lit:game.checkpoint===game.current,drops:D.piles(game),nextSpawn:enemies.length,enchant:game.enchant,blades:[],swing:0,

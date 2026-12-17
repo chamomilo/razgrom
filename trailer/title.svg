@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 714 166">
+  <title>Разгром</title>
+  <defs>
+    <linearGradient id="stone" x2="0" y2="1">
+      <stop stop-color="#fff5df"/><stop offset=".44" stop-color="#fff7e3"/><stop offset=".74" stop-color="#efddc2"/><stop offset="1" stop-color="#af9075"/>
+    </linearGradient>
+    <filter id="grain" x="-4%" y="-4%" width="108%" height="108%">
+      <feTurbulence type="fractalNoise" baseFrequency=".21" numOctaves="4" seed="23" result="dust"/>
+      <feColorMatrix in="dust" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 8 0 0 -2" result="worn"/>
+      <feComposite in="SourceGraphic" in2="worn" operator="in"/>
+    </filter>
+    <g id="letters" fill-rule="evenodd">
+      <path d="M0 4L80 12 96 30V78L76 97H48L39 107V140L9 163V21ZM39 38V71H60L66 65V44L61 39Z"/>
+      <path d="M113 15L177 18 201 138 167 140 163 117H131L127 142 94 145 121 32ZM137 92H158L148 45Z"/>
+      <path d="M202 17L277 20 295 36V67L281 79 296 91V120L278 136H200L213 110H258L264 105V97L257 92H229V67H256L262 62V51L256 46H214Z"/>
+      <path d="M302 20H401L391 47H342V133L325 156 309 135V31Z"/>
+      <path d="M401 20L483 18 500 34V82L482 100H447L439 108V136H407V30ZM439 45V74H463L469 68V50L463 44Z"/>
+      <path d="M507 35L525 16 582 13 601 31V123L582 142 524 138 507 121ZM539 48V106L545 112 563 113 569 107V45L563 40 545 42Z"/>
+      <path d="M606 12L644 9 658 59 674 7 714 3 706 19V163L676 140V76L658 122 639 76V144L609 142V21Z"/>
+    </g>
+  </defs>
+  <use href="#letters" y="4" fill="#691e14"/>
+  <use href="#letters" stroke="#1b0e0a" stroke-width="2" fill="#695242"/>
+  <use href="#letters" fill="url(#stone)" filter="url(#grain)"/>
+  <path d="M13 68L29 62 9 74ZM100 120L129 95 113 111 116 111 98 127ZM181 75L173 76 189 68ZM216 121L247 101 224 118ZM319 91L340 80 325 90 343 83 311 101ZM415 36L434 27 425 34 427 34 410 42ZM464 105L495 72 482 89 491 83ZM505 95L527 87 516 94 523 92 507 100ZM572 54L598 41 580 53ZM627 127L647 105 640 116ZM688 103L707 83 700 94 708 88 687 110Z" fill="#211814"/>
+</svg>
