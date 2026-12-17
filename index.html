@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="0.13.0">
+<meta name="version" content="0.13.1">
 <title>Разгром • Три жизни</title>
 <style>
 *{box-sizing:border-box}
@@ -531,7 +531,7 @@ dialog{overscroll-behavior:contain}
     </div>
     <p id="start-error" role="alert"></p>
   </section>
-  <div class="edition">Версия 0.13.0</div>
+  <div class="edition">Версия 0.13.1</div>
   <a id="androidLink" href="https://chamomilo.github.io/razgrom/android/" target="_blank" rel="noopener" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Android APK
   </a>
@@ -954,6 +954,12 @@ const Dungeon = ((A) => {
     return copy;
   }
 
+  // Отдельная последовательность для роста не меняет ни этажи, ни добычу.
+  function sizes(game){
+    return shuffle([.8,.92,1,1.15,1.3],random(game.seed^Math.imul(game.current,0x535cab49)));
+  }
+  const sizeAt=(scene,spawn)=>scene.sizes?scene.sizes[spawn%scene.sizes.length]:1;
+
   function interior(last, pick) {
     // Постоянные места под реквизит находятся вне дверей и линии прохода.
     // При повторном использовании меняем содержимое и две детали из пяти.
@@ -1343,7 +1349,7 @@ const Dungeon = ((A) => {
   }
   return {start,die,clear,enter,travel,exits,take,loot,hasSupplies,canUse,use,restore,valid,template,rooms,all,floorOf,supplies,ornaments,contents,healing,modes,depths,bosses,library,
     prices,wares,packs,remaining,drop,piles,collect,buy,rest,runes,enchant,lifeCost,checkpoint,restoreLives,
-    level,theme,endless,maxHealth,rules,upgrades,upgrade};
+    level,theme,endless,maxHealth,rules,upgrades,upgrade,sizes,sizeAt};
 })(typeof module!=="undefined"&&module.exports?require("./ammo"):Ammo);
 if (typeof module !== "undefined" && module.exports) module.exports = Dungeon;
 
@@ -1407,7 +1413,7 @@ const Retinue=(()=>{
   const get=(floor,role)=>roster[floor].find(unit=>unit.role===role);
   const enraged=m=>m.unit?.perk==="rage"&&m.hp<=m.max/2;
   const heavyTurn=m=>m.unit?.perk==="eclipse"&&m.second;
-  const reach=m=>m.boss?2.45:heavyTurn(m)?2.23:(m.unit?.reach??1.55);
+  const reach=m=>m.boss?2.45:(heavyTurn(m)?2.23:(m.unit?.reach??1.55))*(m.size??1);
   function pace(m,distance){
     if(enraged(m))return 1.72;
     if(m.unit?.perk==="rush"&&distance>4)return 1.95;
@@ -1557,6 +1563,7 @@ const Room = ((catalogue,retinue) => {
     const {room,template}=scene;
     scene.waiting=scene.nextSpawn=0;
     if(game.camp||game.cleared.includes(game.current))return;
+    scene.sizes=catalogue.sizes(game);
     const boss=template.boss;
     const count=catalogue.endless(game)?(boss?6:7)+catalogue.level(game)-1:room.mobs.length;
     scene.population=scene.nextSpawn=count;
@@ -1571,6 +1578,7 @@ const Room = ((catalogue,retinue) => {
     for(let i=0;i<limit;i++){
       const spawn=scene.population-scene.waiting;
       const m=room.mobs[spawn]??room.mobs[first+(spawn-first)%(room.mobs.length-first)];
+      const size=m.boss?1:catalogue.sizeAt(scene,spawn);
       // Общая база на роль сохраняет рост HP при случайной смене локации.
       const base=m.boss?35:m.role==="mage"?3.5:m.role==="archer"?4:4.5;
       const hp=rules.hpScale?base*rules.hpScale:m.hp;
@@ -1585,7 +1593,7 @@ const Room = ((catalogue,retinue) => {
           x=u;y=v;break;
         }
       }
-      enemies.push({...m,x,y,spawn,hp,max:hp,wind:0,cast:scene.floor+Math.floor(spawn/4),
+      enemies.push({...m,x,y,spawn,size,hp,max:hp,wind:0,cast:scene.floor+Math.floor(spawn/4),
         cool:m.role==="mage"||m.role==="archer"?i*.24:0,hit:0,stride:0,walking:0,
         rise:spawn>=room.mobs.length?.65:0});
       scene.waiting--;
@@ -1621,11 +1629,12 @@ const Room = ((catalogue,retinue) => {
     return true;
   }
   function chase(room,mob,player,costs) {
-    if(visible(room,mob,player,.2))return player;
+    const radius=.2*(mob.size??1);
+    if(visible(room,mob,player,radius))return player;
     const w=room.width,at=Math.floor(mob.x)+Math.floor(mob.y)*w;
     const next=[at-1,at+1,at-w,at+w].find(i=>costs[i]===costs[at]-1);
     const center=i=>({x:i%w+.5,y:Math.floor(i/w)+.5});
-    if(next===undefined || !visible(room,mob,center(next),.2))return center(at);
+    if(next===undefined || !visible(room,mob,center(next),radius))return center(at);
     return center(next);
   }
   // Разводим близких бойцов в стороны, не проталкивая их сквозь опоры.
@@ -1634,11 +1643,11 @@ const Room = ((catalogue,retinue) => {
       const a=mobs[i],b=mobs[j];
       if(a.altitude>2.2||b.altitude>2.2)continue;
       const dx=b.x-a.x,dy=b.y-a.y,dist=Math.hypot(dx,dy);
-      const gap=(a.boss||b.boss?1.64:1.07)-dist;
+      const gap=(a.boss?1.105:.535*(a.size??1))+(b.boss?1.105:.535*(b.size??1))-dist;
       if(gap<=0)continue;
       const x=dist?dx/dist:1,y=dist?dy/dist:0;
       const push=(m,s)=>{
-        if(room.fits(m.x+s*x,m.y+s*y,.2)){m.x+=s*x;m.y+=s*y}
+        if(room.fits(m.x+s*x,m.y+s*y,.2*(m.size??1))){m.x+=s*x;m.y+=s*y}
       };
       const share=a.slam||a.caster ? 0 : b.slam||b.caster ? 1 : a.boss ? .15 : b.boss ? .85 : .5;
       push(a,-gap*share);
@@ -2173,6 +2182,8 @@ const Combat=((R,M)=>{
       enemies.splice(i,1);
     }
   }
+  const bodyHeight=m=>m.boss?4.1:2.13*(m.size??1);
+  const bodyRadius=m=>m.boss?1.05:.56*(m.size??1);
   function sword(scene,defeated){
     const {player:p,enemies,room}=scene,sin=Math.sin(p.a),cos=Math.cos(p.a);
     const rune=scene.enchant?.[3];
@@ -2180,7 +2191,7 @@ const Combat=((R,M)=>{
     for(const m of enemies){
       if(m.shield||m.altitude>2.2)continue;
       const x=m.x-p.x,y=m.y-p.y,d=Math.hypot(x,y);
-      if(d>(m.boss?3.48:2.68)||x*sin-y*cos<d*.45||!R.visible(room,p,m))continue;
+      if(d>(m.boss?3.48:2.12+bodyRadius(m))||x*sin-y*cos<d*.45||!R.visible(room,p,m))continue;
       damage(scene,m,3,rune);count++;
     }
     if(rune===3){
@@ -2202,12 +2213,12 @@ const Combat=((R,M)=>{
       for(const m of enemies){
         const dx=m.x-p.x,dy=m.y-p.y,front=dx*sin-dy*cos;
         if(front<=0||front>=nearest)continue;
-        if(saw&&Math.hypot(dx,dy)>(m.boss?2.95:2.1))continue;
+        if(saw&&Math.hypot(dx,dy)>(m.boss?2.95:1.54+bodyRadius(m)))continue;
         if(shotgun&&front>14)continue;
         const height=eye+slope*front-(m.altitude||0);
         const pad=saw?.3:0;
-        if(height < -pad||height>(m.boss?4.1:2.13)+pad)continue;
-        if(Math.abs(dx*cos+dy*sin)>(m.boss?1.05:.56)+pad)continue;
+        if(height < -pad||height>bodyHeight(m)+pad)continue;
+        if(Math.abs(dx*cos+dy*sin)>bodyRadius(m)+pad)continue;
         if(!R.visible(room,p,m))continue;
         target=m;nearest=front;
       }
@@ -2246,8 +2257,8 @@ const Combat=((R,M)=>{
         if(b.hits.has(m)||m.shield)continue;
         const x=m.x-b.x,y=m.y-b.y,d=x*b.vx+y*b.vy;
         const h=b.h+d*b.slope-(m.altitude||0);
-        if(d<-.45||d>step+.45||Math.abs(x*b.vy-y*b.vx)>(m.boss?1.77:1.26)||
-           h<0||h>(m.boss?4.1:2.17)||!R.visible(scene.room,b,m))continue;
+        if(d<-.45||d>step+.45||Math.abs(x*b.vy-y*b.vx)>(m.boss?1.77:.7+bodyRadius(m))||
+           h<0||h>bodyHeight(m)||!R.visible(scene.room,b,m))continue;
         b.hits.add(m);
         damage(scene,m,2.25*(scene.rules.magic??1));hits++;
       }
@@ -2269,7 +2280,8 @@ const Combat=((R,M)=>{
       if(front<.65||front>(shotgun?14:32))continue;
       const turn=Math.atan2(dx*cos+dy*sin,front);
       if(Math.abs(turn)>=best)continue;
-      const bottom=(enemy.altitude||0)+.7,top=bottom+(enemy.boss?2.45:.87);
+      const size=enemy.size??1;
+      const bottom=(enemy.altitude||0)+.7*size,top=bottom+(enemy.boss?2.45:.87*size);
       const focus=Math.min(top,Math.max(bottom,eye+Math.tan(p.pitch)*front));
       const tilt=Math.atan2(focus-eye,front)-p.pitch;
       const angle=Math.hypot(turn,tilt);
@@ -2488,7 +2500,8 @@ const Guardians=((D,C,R)=>{
         if(!scene.room.fits(x,y,.5)||distance(scene.player)<2.5||scene.enemies.some(m=>distance(m)<1.25))continue;
         scene.nextSpawn??=scene.room.mobs?.length??4;
         const hp=1.5*(scene.rules?.hpScale??1);
-        scene.enemies.push({x,y,role:"guard",style:15,spawn:scene.nextSpawn++,minion:true,boss:false,hp,max:hp,
+        const spawn=scene.nextSpawn++,size=D.sizeAt(scene,spawn);
+        scene.enemies.push({x,y,role:"guard",style:15,spawn,size,minion:true,boss:false,hp,max:hp,
           speed:1.45+.12*(count%3),cool:.8,wind:0,hit:0,stride:0,walking:0,rise:.5+.06*(count%4)});
         count++;
       }
@@ -3753,12 +3766,13 @@ const Fighters=(()=>{
     const bend=pose?.strike||0,pitch=pose?.pitch||0;
     const bob=pose?-.14*bend:Math.abs(gait)*.034+.009*breath;
     const key=(actor.unit?"retinue/":"knight/")+actor.style+"/";
-    const height=actor.rise ? -1.99*Math.min(1,actor.rise*2) : actor.altitude||0;
+    const size=actor.boss?1.93:(actor.size??1);
+    const height=actor.rise ? -1.99*size*Math.min(1,actor.rise*2) : actor.altitude||0;
     if(actor.rise)for(let i=0;i<8;i++){
       const a=i*Math.PI/4+time*2;
-      m.diamond(s.eyes,actor.x+.58*Math.cos(a),.2,actor.y+.58*Math.sin(a),.07,actor.rise*.8,3);
+      m.diamond(s.eyes,actor.x+.58*size*Math.cos(a),.2,actor.y+.58*size*Math.sin(a),.07,actor.rise*.8,3);
     }
-    m.group(actor.x,height,actor.y,angle,actor.boss?1.93:1,()=>{
+    m.group(actor.x,height,actor.y,angle,size,()=>{
       for(const side of [-1,1]){
         const step=gait*side,up=Math.max(0,side*Math.cos(actor.stride))*.103*actor.walking;
         const hip=[side*.132,.923+bob,0],knee=[side*(.146+.05*bend),.525+up-.064*bend,.078+step*.117+.149*bend],foot=[side*.143,.12+up,step*.266];
@@ -4672,7 +4686,7 @@ const Models=(()=>{
     for(const enemy of scene.enemies){
       Fighters.draw(m,enemy,scene,part);
       if(!enemy.burn&&!enemy.chill&&!enemy.venom)continue;
-      const {x,y}=enemy,scale=enemy.boss?1.93:1;
+      const {x,y}=enemy,scale=enemy.boss?1.93:(enemy.size??1);
       m.group(x,enemy.altitude||0,y,0,scale,()=>{
         for(let i=0;i<11;i++){
           const a=Math.PI*2*i/11+time*1.6,f=(i*.382+time*1.24)%1;
@@ -4738,7 +4752,7 @@ function makeRenderer(canvas) {
     uniform float flash;
     uniform bool weapon;
     uniform vec2 middle;
-    uniform vec3 shadows[18];
+    uniform vec3 shadows[32];
     uniform int shadowCount;
     uniform int markCount;
     uniform vec4 marks[12];
@@ -4967,7 +4981,7 @@ function makeRenderer(canvas) {
     gl.uniform2f(u.middle,r.cx,r.cy);
     const shadows=zone.camp?[]:[zone.taken?-2:r.supply.x,r.supply.y,.84,r.relic.x,r.relic.y,.84];
     for(const obj of r.storage||[])shadows.push(obj.x,obj.y,.84);
-    for(const m of zone.enemies||[])shadows.push(m.x,m.y,m.boss ? .53 : 1.55);
+    for(const m of zone.enemies||[])shadows.push(m.x,m.y,m.boss ? .53 : 1.55/(m.size??1)**2);
     gl.uniform1i(u.shadowCount,shadows.length/3);
     if(shadows.length)gl.uniform3fv(u.shadows,shadows);
     paint(mesh.buf,mesh.size);
@@ -5021,7 +5035,7 @@ function makeRenderer(canvas) {
     }
     c.globalCompositeOperation="source-over";
     for(const m of enemies){
-      const spot=project(m.x,m.boss?4.44+(m.altitude||0):2.39,m.y);
+      const spot=project(m.x,m.boss?4.44+(m.altitude||0):2.13*(m.size??1)+.26,m.y);
       if(!spot||!Room.visible(r,p,m))continue;
       const [x,y]=spot;
       if(m.burn||m.chill||m.venom){
@@ -6577,6 +6591,7 @@ window.SiteUI=(()=>{
   const pressed=(...codes)=>codes.some(k=>keys.has(k))?1:0;
   function move(obj,dx,dy,r){
     const room=scene.room;
+    r*=obj.size??1;
     if(room.fits(obj.x+dx,obj.y,r))obj.x+=dx;
     if(room.fits(obj.x,obj.y+dy,r))obj.y+=dy;
   }
@@ -6685,7 +6700,7 @@ window.SiteUI=(()=>{
         if(action.fired)Sound.cast(Ranged.attacks[action.fired].sound||action.fired);
         if(action.retreat){
           const step=moveTime*m.speed/Math.max(.1,dist);
-          move(m,(m.x-p.x)*step,(m.y-p.y)*step,.24);m.stride-=moveTime*m.speed*6;
+          move(m,(m.x-p.x)*step,(m.y-p.y)*step,.24);m.stride-=moveTime*m.speed*6/m.size;
         }
       }else if(!shooter&&m.wind>0){
         m.wind-=dt;
@@ -6707,7 +6722,7 @@ window.SiteUI=(()=>{
         const x=m.x,y=m.y;
         move(m,s*(vx-arc*vy),s*(vy+arc*vx),.20);
         if(arc&&m.x===x&&m.y===y)move(m,s*vx,s*vy,.20);
-        m.stride+=Math.hypot(m.x-x,m.y-y)*6;
+        m.stride+=Math.hypot(m.x-x,m.y-y)*6/m.size;
       }
     }
     Room.separate(room,enemies);
