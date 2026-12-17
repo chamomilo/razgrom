@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="0.14.0">
+<meta name="version" content="0.14.1">
 <title>Разгром • Три жизни</title>
 <style>
 *{box-sizing:border-box}
@@ -531,7 +531,7 @@ dialog{overscroll-behavior:contain}
     </div>
     <p id="start-error" role="alert"></p>
   </section>
-  <div class="edition">Версия 0.14.0</div>
+  <div class="edition">Версия 0.14.1</div>
   <a id="androidLink" href="https://chamomilo.github.io/razgrom/android/" target="_blank" rel="noopener" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Android APK
   </a>
@@ -961,8 +961,14 @@ const Dungeon = ((A) => {
   const regularSizes=[.92,1,1.15];
   function sizes(game){
     const pick=random(game.seed^Math.imul(game.current,0x535cab49));
+    if(!endless(game)){
+      // Основной маршрут и свита стражей сохраняют состав своего этажа.
+      // В дополнительных комнатах лабиринта живёт только один вид.
+      if(template(game.current).maze)return [level(game)<6?heights.goblin:heights.orc];
+      return shuffle(regularSizes,pick);
+    }
+    // В бесконечном забеге оба вида встречаются уже в первой четвёрке.
     const middle=shuffle(regularSizes,pick);
-    // В первом отряде из четырёх бойцов встречаются оба новых вида.
     return [...shuffle([heights.goblin,heights.orc,...middle.slice(0,2)],pick),middle[2]];
   }
   const sizeAt=(scene,spawn)=>scene.sizes?scene.sizes[spawn%scene.sizes.length]:1;
@@ -6298,6 +6304,7 @@ window.SiteUI=(()=>{
     const pages=steps();
     if(!touch)pages.splice(0,5);
     pages.push(...(en()?[
+      ["Campaign","Each floor has its own defenders. Goblins occupy the extra maze rooms on floors 2 and 4. Orcs guard those on floors 6, 8 and 10. Only Endless mixes them in one squad."],
       ["Goblins and orcs","Goblins are small and quick. Aim lower to hit them. Orcs tower over the others and have a longer melee reach."],
       ["Endless","Each cycle shuffles all ten locations without an immediate repeat. Enemies grow in number and health. Pick one upgrade per boss. Upgrades stack until the run ends."],
       ["Supplies","Search for crystals near walls. Fire to interrupt a shotgun reload. A can lasts 20 seconds. You keep your loaded rounds between floors. The merchant sells ammo and has limited stock at each camp."],
@@ -6305,6 +6312,7 @@ window.SiteUI=(()=>{
       ["Runes","Mages sometimes drop runes. You can remove a rune at the altar for free. Only the sword can unleash a blade of light."],
       ["Saving","The run saves automatically on this device. Save at a campfire to keep a separate copy. Choose Load from the main menu to return to it."]
     ]:[
+      ["Кампания","У каждого этажа свой отряд. В дополнительных комнатах лабиринта на 2-м и 4-м этажах живут гоблины, на 6-м, 8-м и 10-м — орки. Вместе они встречаются только в бесконечном режиме."],
       ["Гоблины и орки","Гоблины низкие и быстрые. Целься чуть ниже. Орки выше остальных и в ближнем бою достают дальше."],
       ["Бесконечный режим","Все десять локаций идут в случайном порядке без повторов подряд. На каждом этаже врагов больше, а их здоровье растёт. За каждого босса выбери одно улучшение. Эффекты складываются до конца забега."],
       ["Припасы","Ищи кристаллы у стен. Дробовик заряжается по одному патрону. Огонь прервёт зарядку. Канистры хватает на 20 секунд. При спуске патроны остаются в магазинах. Их можно докупить у торговца. Запас товаров ограничен на каждом привале."],
