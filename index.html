@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="0.13.1">
+<meta name="version" content="0.13.2">
 <title>Разгром • Три жизни</title>
 <style>
 *{box-sizing:border-box}
@@ -531,7 +531,7 @@ dialog{overscroll-behavior:contain}
     </div>
     <p id="start-error" role="alert"></p>
   </section>
-  <div class="edition">Версия 0.13.1</div>
+  <div class="edition">Версия 0.13.2</div>
   <a id="androidLink" href="https://chamomilo.github.io/razgrom/android/" target="_blank" rel="noopener" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Android APK
   </a>
@@ -1559,6 +1559,7 @@ const Room = ((catalogue,retinue) => {
 
   // На больших глубинах выпускаем подкрепления партиями. Номера обычных врагов
   // зарезервированы заранее, поэтому призывы босса не могут забрать их добычу.
+  const waveSize=10;
   function populate(scene,game){
     const {room,template}=scene;
     scene.waiting=scene.nextSpawn=0;
@@ -1574,7 +1575,7 @@ const Room = ((catalogue,retinue) => {
     if(!scene.waiting||scene.enemies.length)return false;
     const {room,player:p,enemies,rules}=scene;
     const first=scene.template.boss?1:0;
-    const limit=Math.min(scene.waiting,10);
+    const limit=Math.min(scene.waiting,waveSize);
     for(let i=0;i<limit;i++){
       const spawn=scene.population-scene.waiting;
       const m=room.mobs[spawn]??room.mobs[first+(spawn-first)%(room.mobs.length-first)];
@@ -1654,7 +1655,7 @@ const Room = ((catalogue,retinue) => {
       push(b,gap*(1-share));
     }
   }
-  return {build,populate,wave,field,visible,chase,separate};
+  return {build,populate,wave,waveSize,field,visible,chase,separate};
 })(typeof module!=="undefined"&&module.exports ? require("./dungeon.js") : Dungeon,
    typeof module!=="undefined"&&module.exports ? require("./retinue.js") : Retinue);
 if(typeof module!=="undefined"&&module.exports)module.exports=Room;
@@ -4739,6 +4740,8 @@ function makeRenderer(canvas) {
       gl_Position=vec4(p.xy*lens*zoom,p.z*1.0016-0.0801,p.z);
       pos=position;n=normal;tint=paint;mat=kind;
     }`;
+  // Любой стрелок в волне может одновременно отметить до трёх точек на полу.
+  const maxMarks=Room.waveSize*3;
   const frag=`#version 300 es
     precision highp float;
     in vec3 pos;
@@ -4755,8 +4758,8 @@ function makeRenderer(canvas) {
     uniform vec3 shadows[32];
     uniform int shadowCount;
     uniform int markCount;
-    uniform vec4 marks[12];
-    uniform vec4 markColors[12];
+    uniform vec4 marks[${maxMarks}];
+    uniform vec4 markColors[${maxMarks}];
     uniform sampler2D grain;
     out vec4 color;
     float hash(vec2 p){
@@ -4909,8 +4912,7 @@ function makeRenderer(canvas) {
   gl.clearColor(.062,.04,.088,1);
   const u={};
   for(const name of ["eye","view","lights","firelight","t","flash","weapon","middle","shadows","shadowCount","zoom","lens","marks","markColors","markCount"])u[name]=gl.getUniformLocation(program,name);
-  // В зале не более двух лучников и двух магов с тремя кругами на каждого.
-  const marks=new Float32Array(12*4),colors=new Float32Array(12*4);
+  const marks=new Float32Array(maxMarks*4),colors=new Float32Array(maxMarks*4);
   function targets(enemies){
     let count=0;
     for(const m of enemies){
