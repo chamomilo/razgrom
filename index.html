@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.6.0">
+<meta name="version" content="0.7.0">
 <title>Разгром • Три жизни</title>
 <style>
 *{box-sizing:border-box}
@@ -45,7 +45,10 @@ kbd{font:600 13px ui-monospace,monospace;color:#f5d6a6}
 #storage{color:#fb957b}
 #atlas{color:#f3e4ce;background:#17141d;border:1px solid #8b6943;width:min(760px,94vw);padding:22px;border-radius:6px}
 #atlas::backdrop{background:#06020ac4}
-#levels{justify-content:flex-start;gap:6px;margin:12px 0}
+#levels{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin:12px 0}
+#atlas #levels button{padding:9px 0;min-width:0}
+#domain{color:#ebc185;font-size:1rem;margin-bottom:8px;line-height:1.45}
+@media(max-width:530px){#levels{grid-template-columns:repeat(5,1fr)}#atlas{padding:12px}}
 #atlas button{padding:7px 12px}
 #atlas button[aria-pressed=true]{border-color:#fee3a8;background:#604125;color:#fff4db}
 #chart{position:relative;width:100%;aspect-ratio:6/3.2;background:radial-gradient(#39313e 1px,transparent 1px) center/18px 18px}
@@ -121,7 +124,7 @@ button:disabled{opacity:.5;cursor:default}
 @media(max-width:720px){body{font-size:13px}#info{max-width:100%}#overlay{gap:6px;justify-content:safe center}button{padding:7px 10px}#stats{gap:8px}#controls{line-height:2}}
 </style>
 <meta name="theme-color" content="#110808">
-<meta name="description" content="Разгром — Три жизни. Пройди три этажа средневекового подземелья в трёхмерном шутере от первого лица.">
+<meta name="description" content="Разгром — Три жизни. Пройди десять этажей средневекового подземелья и победи десять стражей в трёхмерном шутере от первого лица.">
 <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgNjQgNjQiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CiAgPHBhdGggZmlsbD0iIzE4MDkwYSIgZD0iTTAgMEg2NFY2NEgwWiIvPgogIDxwYXRoIGZpbGw9IiNlNzM1MjMiIGQ9Ik00IDVMMjAgMjAgMzAgMTZWNTJMMTUgNDEgMTYgMzIgMjQgMzggMjMgMzAgMTMgMjdaTTYwIDVMNDQgMjAgMzQgMTZWNTJMNDkgNDEgNDggMzIgNDAgMzggNDEgMzAgNTEgMjdaIi8+CiAgPHBhdGggZmlsbD0iI2YzZGRiYSIgZD0iTTMyIDRMMzYgMTIgMzIgMTcgMjggMTJaTTI1IDUwTDMyIDU0IDM5IDUwIDMyIDYxWiIvPgo8L3N2Zz4K" type="image/svg+xml">
 <link rel="preload" href="guardian.png" as="image">
 <style>
@@ -286,7 +289,7 @@ body:not(.at-menu) #sparks{display:none}
     </div>
     <p id="start-error" role="alert"></p>
   </section>
-  <div class="edition">Версия 0.6.0</div>
+  <div class="edition">Версия 0.7.0</div>
 </div>
 <div class="tools">
   <button id="sound" aria-label="Выключить звук" title="Выключить звук" aria-pressed="true">
@@ -298,7 +301,8 @@ body:not(.at-menu) #sparks{display:none}
 </div>
 <dialog id="guide" aria-labelledby="guide-title">
   <div class="row"><h2 id="guide-title">Управление</h2><form method="dialog"><button class="dismiss" aria-label="Закрыть">×</button></form></div>
-  <p>Зачисти зал и пройди через открытую арку. Ищи у стен тайники со светящимся кристаллом. Шанс найти припасы в зале зависит от сложности. После третьей гибели подземелье изменится.</p>
+  <p>Пройди десять этажей и победи их стражей. Выбегай из светящихся кругов перед ударом босса или перепрыгивай их. Арки откроются после зачистки зала. После третьей гибели подземелье изменится.</p>
+  <p>Ищи у стен тайники со светящимся кристаллом. Шанс найти припасы в зале зависит от сложности. При первом спуске на новый этаж магазины и бак пополняются.</p>
   <p>Уходи от стрел подкатом и прячься от заклинаний за колоннами. Лёд замедляет движение. Дробовик заряжается по одному патрону. Чтобы прервать зарядку, нажми огонь.</p>
   <div class="guide-keys">
     <div><kbd>W A S D</kbd>Движение</div><div><kbd>Мышь</kbd>Обзор</div>
@@ -458,6 +462,7 @@ body:not(.at-menu) #sparks{display:none}
 <dialog id="atlas" aria-labelledby="mapHead">
   <div class="row"><h2 id="mapHead">Карта подземелья</h2><form method="dialog"><button>Закрыть</button></form></div>
   <div class="row" id="levels"></div>
+  <div id="domain"></div>
   <div id="chart"></div>
   <div id="legend">Золотой контур — ваш зал　 ·　 Зелёный — зачищен　 ·　 ◆ Знакомый зал　 ·　 ♛ Босс</div>
   <div id="compare" aria-live="polite"><strong id="hallName"></strong><div id="now"></div><div id="then"></div></div>
@@ -542,8 +547,21 @@ if(typeof module!=="undefined"&&module.exports)module.exports=Ammo;
 // Разгром • правила забега. Работает без браузера и без игрового движка.
 const Dungeon = ((A) => {
   "use strict";
-  const library = Array.from({length: 36}, (_, i) => i + 1);
-  const bosses = [37, 38, 39];
+  // Первые 36 залов и арены 37–39 сохраняют номера из старых забегов.
+  const depths = [
+    ["Каменный бастион","Зал каменного стража","Каменный страж","Удар молота",0x998473,0x762420,0xffa041],
+    ["Королевские катакомбы","Двор костяного короля","Костяной король","Костяные пики",0x637b75,0x123f41,0x63ffe1],
+    ["Монастырь безмолвия","Собор безмолвия","Владыка безмолвия","Звон безмолвия",0x74648b,0x491a68,0xe68aff],
+    ["Пепельная кузня","Плавильный зал","Кузнец пепла","Огненная тропа",0x734738,0x49170e,0xff5924],
+    ["Ледяные пещеры","Хрустальный трон","Князь инея","Метель",0x628ba9,0x153872,0x86eeff],
+    ["Зачумлённые сады","Чумная оранжерея","Чумной жнец","Ядовитая роща",0x58683f,0x24432b,0xb0f54b],
+    ["Затонувший храм","Алтарь прилива","Страж прилива","Двойной прилив",0x426e83,0x163d50,0x2ccfff],
+    ["Обсерватория","Звёздный купол","Звездочёт","Звездопад",0x575485,0x231e67,0xffda73],
+    ["Багровая цитадель","Эшафот","Алый палач","Крест палача",0x794449,0x700c1b,0xff3446],
+    ["Сердце бездны","Врата затмения","Владыка бездны","Затмение",0x503959,0x27142f,0xff6acc]
+  ].map(([name,arena,boss,attack,stone,cloth,light])=>({name,arena,boss,attack,stone,cloth,light}));
+  const bosses = depths.map((_,i)=>37+i);
+  const library = Array.from({length:depths.length*12},(_,i)=>i<36?i+1:i+1+bosses.length);
   const turns = [[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]];
   const supplies = ["Сундук", "Бочки", "Ящики", "Амфоры"];
   const ornaments = ["Знамёна", "Щиты", "Цепи", "Подвесные чаши"];
@@ -558,11 +576,12 @@ const Dungeon = ((A) => {
   const healing = 55;
   const emptyBag = () => ({inventory:contents.map(()=>0),active:[]});
   const names = ["Склеп", "Бастион", "Часовня", "Ротонда", "Галерея", "Арсенал"];
-  const titles = ["Зал каменного стража", "Двор костяного короля", "Собор безмолвия"];
 
   function template(id) {
-    const boss = id > 36, shape = (id - 1) % 6, columns = Math.floor((id - 1) / 6);
-    return { id, boss, shape, columns, name: boss ? titles[id-37] : names[shape] + " " + String(id).padStart(2, "0") };
+    const tier=bosses.indexOf(id), boss=tier!==-1;
+    const index=boss?tier:id-1-(id>36?bosses.length:0);
+    const shape=boss?[0,1,2,4,3,5,1,3,2,0][tier]:index%6;
+    return {id,boss,shape,columns:Math.floor(index/6),name:boss?depths[tier].arena:names[shape]+" "+String(id).padStart(2,"0")};
   }
 
   function random(seed) {
@@ -632,11 +651,11 @@ const Dungeon = ((A) => {
     const unused = shuffle(library.filter(id => !seen.includes(id)), pick);
     // По четыре новых зала на этаж. Знакомые переносим с другого этажа.
     // В каждом таком наборе сохраняем первый зал, чтобы можно было сравнить его обстановку.
-    const shift = 1+pick(2);
+    const shift = 1+pick(bosses.length-1);
     const floors = bosses.map((boss,i) => {
       let ids;
       if (previous) {
-        const [first, ...rest] = rooms(previous.floors[(i+shift)%3]);
+        const [first, ...rest] = rooms(previous.floors[(i+shift)%bosses.length]);
         const familiar = [first, ...shuffle(rest,pick).slice(0,3)];
         const next = unused.splice(0,4);
         ids = [next[0],...shuffle([...next.slice(1),...familiar],pick)];
@@ -651,7 +670,7 @@ const Dungeon = ((A) => {
       history[id] = interior(history[id],pick);
     }
     return {
-      version:1, number:(previous?.number || 0)+1, seed, deaths:0, floors, mode:previous?.mode??"normal",
+      version:2, number:(previous?.number || 0)+1, seed, deaths:0, floors, mode:previous?.mode??"normal",
       current:floors[0].main[0].id, cleared:[], taken:[], ...emptyBag(), ammo:A.fresh(), history, before, finished:false
     };
   }
@@ -729,8 +748,11 @@ const Dungeon = ((A) => {
   function enter(game,id) {
     if (!exits(game).includes(id)) return game;
     if (id===0) return {...game,finished:true};
-    const sameFloor=floorOf(game,id)===floorOf(game,game.current);
-    return {...game,current:id,active:sameFloor ? game.active : []};
+    const from=floorOf(game,game.current),to=floorOf(game,id);
+    // Назад можно выйти только после зачистки. Снова зайти за бесплатной заправкой нельзя.
+    const replenish=to>from&&!game.cleared.includes(id);
+    const ammo=replenish?{...A.fresh(),reserve:game.ammo.reserve.slice()}:game.ammo;
+    return {...game,current:id,ammo,active:from===to?game.active:[]};
   }
 
   // В старых сохранениях все взятые припасы уже применены.
@@ -738,25 +760,40 @@ const Dungeon = ((A) => {
     if (saved && saved.mode===undefined) saved={...saved,mode:"normal"};
     if (saved && saved.inventory===undefined && saved.active===undefined) saved={...saved,...emptyBag()};
     if (saved && saved.ammo===undefined) saved={...saved,ammo:A.fresh()};
+    if(saved?.version===1){
+      // Достраиваем нижние этажи на месте. Посещённые залы и добыча не меняются.
+      if(!valid(saved,true))return null;
+      const pick=random(saved.seed^0x4917fa03),seen=new Set(all(saved));
+      const pool=shuffle(library.filter(id=>!seen.has(id)),pick);
+      const floors=saved.floors.slice(),history={...saved.history};
+      for(const boss of bosses.slice(3)){
+        const f=makeFloor(pool.splice(0,8),boss,null,pick);
+        floors.push(f);
+        for(const id of [...rooms(f),boss])history[id]=interior(history[id],pick);
+      }
+      saved={...saved,version:2,floors,history,finished:false};
+    }
     return valid(saved) ? saved : null;
   }
 
   // Сохранение не содержит ссылок на объекты сцены. Проверяем его перед загрузкой.
-  function valid(game) {
+  function valid(game,legacy=false) {
     try {
-      if (game?.version !== 1 || typeof game.mode!=="string" || !Object.hasOwn(modes,game.mode) ||
+      const arenas=legacy?bosses.slice(0,3):bosses;
+      if (game?.version !== (legacy?1:2) || typeof game.mode!=="string" || !Object.hasOwn(modes,game.mode) ||
           !Number.isSafeInteger(game.number) || game.number<1 ||
-          ![0,1,2].includes(game.deaths) || game.floors.length !== 3 ||
+          ![0,1,2].includes(game.deaths) || game.floors.length !== arenas.length ||
           typeof game.finished !== "boolean" || !Array.isArray(game.cleared) ||
           !Array.isArray(game.taken) || new Set(game.taken).size!==game.taken.length ||
           !Array.isArray(game.inventory) || game.inventory.length!==contents.length ||
           !Array.isArray(game.active) || new Set(game.active).size!==game.active.length ||
           !game.active.every(i=>i===1 || i===2) || !A.valid(game.ammo,game.taken.length)) return false;
       const ids = all(game);
-      if (ids.length!==24 || new Set(ids).size!==24 || !ids.every(id=>library.includes(id))) return false;
+      if (ids.length!==arenas.length*8 || new Set(ids).size!==ids.length ||
+          !ids.every(id=>library.includes(id)&&(!legacy||id<=36))) return false;
       if (!game.floors.every((f,i)=>f.boss===bosses[i] && f.main.length===6 && f.side.length===2 &&
           f.side.every(r=>f.main.some(parent=>parent.id===r.from)))) return false;
-      const present = [...ids,...bosses];
+      const present = [...ids,...arenas];
       const validLook = v => v && [4,4,3,3,3,3].every((limit,j)=>{
         const n = v[["stock","wall","item","rug","lamp","relic"][j]];
         return Number.isInteger(n) && n>=0 && n<limit;
@@ -768,7 +805,7 @@ const Dungeon = ((A) => {
           count+Number(game.active.includes(i))<=game.taken.filter(id=>game.history[id].item===i).length);
     } catch { return false; }
   }
-  return {start,die,clear,enter,exits,take,loot,hasSupplies,canUse,use,restore,valid,template,rooms,all,floorOf,supplies,ornaments,contents,healing,modes};
+  return {start,die,clear,enter,exits,take,loot,hasSupplies,canUse,use,restore,valid,template,rooms,all,floorOf,supplies,ornaments,contents,healing,modes,depths,bosses,library};
 })(typeof module!=="undefined"&&module.exports?require("./ammo"):Ammo);
 if (typeof module !== "undefined" && module.exports) module.exports = Dungeon;
 
@@ -778,7 +815,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = Dungeon;
 const Room = ((catalogue) => {
   function build(id,floor=0) {
     const {shape,columns,boss}=catalogue.template(id);
-    const half=boss?19:12+(shape%2), mid=boss?20:12+Math.floor(shape/2);
+    const tier=boss?catalogue.bosses.indexOf(id):floor;
+    const half=boss?19+tier%3:12+(shape%2), mid=boss?20+Math.floor(tier/3):12+Math.floor(shape/2);
     const width=half*2+1,height=mid*2+1,cx=half+.5,cy=mid+.5;
     const grid=new Uint8Array(width*height);
     for(let y=0;y<height;y++)for(let x=0;x<width;x++){
@@ -789,7 +827,19 @@ const Room = ((catalogue) => {
       if(shape===3)wall ||= (dx/half)**2+(dy/mid)**2>=1;
       if(shape===4)wall ||= dx>=half-3 && dy<=3;
       if(shape===5)wall ||= dx>=half-3 && dy>=4;
-      const col=boss ? (dx===10 && dy%7===0 && dy<mid-2) :
+      const col=boss ? [
+        dx===10&&[0,8,15].includes(dy),
+        dx===8&&[4,11].includes(dy)||dx===14&&dy===6,
+        dx===9&&[0,6,12,17].includes(dy),
+        dx===12&&[4,12].includes(dy)||dx===7&&dy===8,
+        dx===9&&dy===10||dx===13&&dy===4,
+        dx===11&&[0,7,15].includes(dy)||dx===7&&dy===11,
+        dx===8&&dy===8||dx===14&&[0,12].includes(dy),
+        dx===7&&dy===12||dx===12&&dy===7||dx===14&&dy===0,
+        dx===8&&[4,14].includes(dy)||dx===13&&dy===9,
+        dx===10&&[0,10,17].includes(dy)||dx===15&&dy===5
+      ][tier] : columns>=6 ?
+        (dx===6&&dy===2+Math.floor((columns-6)/4))||(dx===7&&dy===2+(columns-6)%4) :
         [(dx===6&&dy===6),(dx===7&&dy%6===0&&dy<=6),
          (dx===6&&(dy===3||dy===8)),(dx===8&&dy===5)||(dx===6&&dy===3),
          (dx===7&&dy===2)||(dx===6&&dy===8),(dx===6&&dy===5)||(dx===8&&dy===0)][columns];
@@ -829,17 +879,19 @@ const Room = ((catalogue) => {
       storage.push(wallSlot(s,0,-sideOffset,1.05));
     }
     // У стража и его свиты разные размеры, запас здоровья и скорость.
-    const tier=boss?id-37:floor;
-    const ranks=boss ? [[-4,6],[4,6],[-5,-3],[5,-3]] :
+    const ranks=boss ? [[-4,6],[4,6],[-5,-3],[5,-3],[-3,-7],[3,-7]] :
       [[-1.45,3.55],[1.45,3.05],[-4.15,.85],[4.15,1.3],
        [-.82,-3.9],[.82,-3.55],[-4.4,-6],[4.4,-6]];
-    const mobs=ranks.slice(0,boss?2+tier:4+2*tier).map(([x,y],i)=>{
-      const role=boss ? (i===1?"archer":i===2?"mage":"guard") :
+    const count=boss?[2,3,4,3,4,4,5,4,5,6][tier]:[4,6,8,6,7,7,8,7,8,8][tier];
+    const mobs=ranks.slice(0,count).map(([x,y],i)=>{
+      const role=boss ? (i===1||i===4?"archer":i===2||i===5?"mage":"guard") :
         (i%4===2?"archer":i%4===3?"mage":"guard");
-      const style=role==="archer"?6:role==="mage"?7:(i+id)%3;
-      return {x:cx+x,y:cy+y,boss:false,hp:3+tier,speed:1.18+(i%3)*.14,style,role};
+      const style=role==="archer"?6:role==="mage"?7:[0,1,2,0,2,1,0,2,1,(i+id)%3][tier];
+      return {x:cx+x,y:cy+y,boss:false,hp:3+Math.min(tier,2)+(tier>=7?1:0),
+        speed:1.18+(i%3)*.14+.035*tier,style,role};
     });
-    if(boss)mobs.unshift({x:cx,y:cy-1,boss:true,hp:14+5*tier,speed:1.6,style:3+tier});
+    if(boss)mobs.unshift({x:cx,y:cy-1,boss:true,hp:14+5*tier,speed:1.6+.045*tier,
+      style:tier<3?3+tier:5+tier,special:2.5,cycle:0});
     return {width,height,cx,cy,blocked,fits,grid,start,supply,relic,lamps,hangings,storage,mobs};
   }
 
@@ -1223,6 +1275,120 @@ if(typeof module!=="undefined"&&module.exports)module.exports=Ranged;
 
 </script>
 <script>
+// Перед ударом остаётся видимая разметка на полу. Зона фиксируется при замахе.
+const Guardians=((D,C)=>{
+  const tau=Math.PI*2;
+  function prepare(scene,boss){
+    const {floor,player:p,hazards}=scene;
+    const heading=Math.atan2(p.y-boss.y,p.x-boss.x);
+    const i=boss.cycle++;
+    const pattern=floor===9?[1,6,8,7][i%4]:floor;
+    const spot=(x,y,r,delay,damage,inner=0,linger=.32)=>{
+      hazards.push({x,y,r,inner,damage,delay,remaining:delay,linger,pattern,spent:false});
+    };
+    const circle=(n,d,r,delay,damage,offset=0)=>{
+      for(let j=0;j<n;j++){
+        const a=tau*j/n+offset;
+        spot(p.x+Math.cos(a)*d,p.y+Math.sin(a)*d,r,delay,damage);
+      }
+    };
+    if(pattern===0)spot(p.x,p.y,3.2,1.35,22);
+    if(pattern===1){
+      spot(p.x,p.y,1.8,1.1,18);
+      circle(5,3.9,1.18,1.65,14,i);
+    }
+    if(pattern===2){
+      spot(p.x,p.y,1.9,1,16);
+      spot(p.x,p.y,7.5,1.85,20,4.4);
+    }
+    if(pattern===3)for(let j=-2;j<=3;j++){
+      spot(p.x+j*2.7*Math.cos(heading),p.y+j*2.7*Math.sin(heading),1.68,1.26+.14*j,17,0,1.6);
+    }
+    if(pattern===4){
+      spot(p.x,p.y,2.4,1.12,12);
+      circle(8,5.1,1.65,1.85,12,i*.32);
+    }
+    if(pattern===5){
+      spot(p.x,p.y,2,1.24,14,0,3.1);
+      circle(3,4,1.7,1.58,14,heading);
+    }
+    if(pattern===6){
+      spot(p.x,p.y,2.35,1,16);
+      spot(p.x,p.y,5.2,1.5,16,2.35);
+      spot(p.x,p.y,8.2,2,16,5.2);
+    }
+    if(pattern===7){
+      spot(p.x,p.y,1.9,1,15);
+      for(let j=0;j<7;j++){
+        const a=i+j*tau/7;
+        spot(p.x+4*Math.cos(a),p.y+4*Math.sin(a),1.85,1.26+j*.19,15);
+      }
+    }
+    if(pattern===8){
+      spot(p.x,p.y,2.2,1.1,21);
+      for(let j=1;j<=4;j++)circle(4,j*2.5,1.48,1.14+j*.13,18,i%2*Math.PI/4);
+    }
+    boss.special=5.8-floor*.16;
+    return D.depths[floor].attack;
+  }
+  function advance(scene,dt){
+    const {hazards,enemies,player:p}=scene;
+    const boss=enemies.find(m=>m.boss);
+    if(!boss){hazards.length=0;return}
+    boss.special-=dt;
+    let warning;
+    if(boss.special<=0)warning=prepare(scene,boss);
+    // Соседние области одного залпа не наносят двойной урон в точке пересечения.
+    boss.grace=Math.max(0,(boss.grace||0)-dt);
+    for(let i=hazards.length-1;i>=0;i--){
+      const zone=hazards[i];
+      zone.remaining-=dt;
+      if(zone.remaining>0)continue;
+      if(zone.remaining<=-zone.linger){hazards.splice(i,1);continue}
+      if(zone.spent||zone.remaining<-.14&&zone.linger<1)continue;
+      const distance=Math.hypot(p.x-zone.x,p.y-zone.y);
+      if(distance>zone.r||distance<zone.inner||p.jump>.6)continue;
+      zone.spent=true;
+      if(boss.grace)continue;
+      C.hurt(scene,zone.damage);
+      if(zone.pattern===4)p.frost=1.65;
+      boss.grace=.48;
+    }
+    return warning;
+  }
+  function draw(m,scene){
+    const light=D.depths[scene.floor].light;
+    for(const z of scene.hazards){
+      const live=z.remaining<=0,progress=1-Math.max(0,z.remaining)/z.delay;
+      const n=z.r>3?48:20;
+      const point=(i,r,h)=>[z.x+r*Math.cos(i*tau/n),h,z.y+r*Math.sin(i*tau/n)];
+      const ring=(radius,width,height,tint)=>{
+        for(let i=0;i<n;i++)m.face(tint,point(i,radius,height),point(i+1,radius,height),
+          point(i+1,radius-width,height),point(i,radius-width,height),3);
+      };
+      ring(z.r,.105,.044,live?0xffefe3:light);
+      if(z.inner)ring(z.inner+.09,.09,.045,light);
+      if(!live){
+        ring(z.inner+(z.r-z.inner)*progress,.055,.038,0xff5b35);
+        if(z.pattern===7)m.diamond(light,z.x,.4+z.remaining*4,z.y,.57,1.12,3);
+        for(let i=0;i<n;i+=4)m.pipe(light,point(i,z.r,.04),point(i,z.r,.17+progress*.38),.052,0,5,3);
+      }else{
+        const height=.14+1.6*Math.sin(Math.PI*(-z.remaining/z.linger));
+        for(let i=0;i<n;i+=2){
+          const d=z.inner+(z.r-z.inner)*(i%4?.44:.86);
+          const color=z.pattern===1?0xffdfad:light;
+          m.pipe(color,point(i,d,.03),point(i,d+.12,height*(z.linger>1?.37:1)),.16,.005,5,3);
+        }
+      }
+    }
+  }
+  return {advance,draw};
+})(typeof module!=="undefined"&&module.exports?require("./dungeon"):Dungeon,
+   typeof module!=="undefined"&&module.exports?require("./combat"):Combat);
+if(typeof module!=="undefined"&&module.exports)module.exports=Guardians;
+
+</script>
+<script>
 // Короткие эффекты синтезируются после действия игрока. Сетевых запросов нет.
 const Sound=(()=>{
   let ctx,master,noise,rotor,drive,enabled=true;
@@ -1461,9 +1627,16 @@ const Fighters=(()=>{
     {plate:0x4e6970,trim:0xe3c082,cloth:0x153941,eyes:0x58ffed,weapon:"scythe",skull:true,king:true},
     {plate:0x454052,trim:0xbf9461,cloth:0x411744,eyes:0xf378ff,weapon:"great",wing:true},
     {plate:0x53594a,trim:0xb8864e,cloth:0x174d38,eyes:0x9dfa6b,hood:true,bow:true},
-    {plate:0x534273,trim:0xe9bf68,cloth:0x452166,eyes:0xee99ff,hood:true,mage:true}
+    {plate:0x534273,trim:0xe9bf68,cloth:0x452166,eyes:0xee99ff,hood:true,mage:true},
+    {plate:0x392c28,trim:0xe67b28,cloth:0x952615,eyes:0xff4b0d,weapon:"axe",heavy:true,skull:true},
+    {plate:0x60b5d8,trim:0xcaf4ff,cloth:0x204371,eyes:0x8cffff,weapon:"great",king:true,heavy:true},
+    {plate:0x4a6533,trim:0x9ca85f,cloth:0x20341c,eyes:0xc7ff39,weapon:"scythe",skull:true,hood:true},
+    {plate:0x2d8192,trim:0xe4be68,cloth:0x132d43,eyes:0x47efff,weapon:"hammer",king:true},
+    {plate:0x353461,trim:0xffce65,cloth:0x2e1967,eyes:0xffdb72,weapon:"sword",hood:true,wing:true},
+    {plate:0x922737,trim:0xcc9b65,cloth:0x4d1017,eyes:0xff3939,weapon:"axe",heavy:true,king:true,skull:true},
+    {plate:0x272038,trim:0xad6dac,cloth:0x420f44,eyes:0xff5fc8,weapon:"great",wing:true,king:true,skull:true}
   ];
-  const names=["Каменный страж","Костяной король","Владыка безмолвия"];
+  const names=Dungeon.depths.map(d=>d.boss);
   function horn(m,points,col,root){
     for(let i=1;i<points.length;i++){
       const n=points.length-1;
@@ -2061,11 +2234,148 @@ const Weapon=(()=>{
 
 </script>
 <script>
+// Символы стражей, настенный рельеф, опоры и пол арены.
+const Architecture=(()=>{
+  const gilt=0xe6b369,bronze=0x9b622f,iron=0x2d2932,bone=0xe0d4ae;
+  const tau=Math.PI*2;
+  function wheel(m,r,z,color,thickness=.053,tilt=1){
+    const at=i=>[r*Math.cos(tau*i/28),r*Math.sin(tau*i/28)*tilt,z];
+    for(let i=0;i<28;i++)m.pipe(color,at(i),at(i+1),thickness,thickness,5,3);
+  }
+  function skull(m,light){
+    m.profile(bone,0,0,[[-.58,.36,.25],[-.27,.63,.36],[.16,.71,.45],[.49,.6,.34],[.65,.32,.24]],10,8);
+    for(const s of [-1,1]){
+      m.orb(iron,s*.302,.012,.39,.244,.191,.096,6,8);
+      m.orb(light,s*.302,.004,.473,.101,.079,.041,3,7);
+      m.pipe(bone,[s*.06,.135,.45],[s*.546,.302,.328],.076,.12);
+      for(let j=0;j<3;j++)m.box(bone,s*(.064+.134*j),-.586,.24,.098,.31,.16,8);
+    }
+    m.diamond(iron,0,-.29,.37,.186,.32);
+  }
+  function crest(m,floor,theme){
+    const {light,cloth,stone}=theme;
+    const sides=[-1,1];
+    if(floor===0){
+      // Барельеф с боевым молотом и железными скобами.
+      m.face(gilt,[0,1.9,0],[1.9,0,0],[0,-1.9,0],[-1.9,0,0]);
+      m.face(cloth,[0,1.76,.04],[1.76,0,.04],[0,-1.76,.04],[-1.76,0,.04]);
+      m.post(gilt,0,-1.34,.51,.092,2.1);
+      m.box(iron,0,.51,.49,2.18,.74,.58);
+      for(const s of sides){
+        m.box(stone,.94*s,.51,.51,.41,.91,.7);
+        m.box(light,.692*s,.51,.51,.064,.84,.68,3);
+        for(let i=0;i<3;i++)m.pipe(gilt,[s*1.21,.48-i*.35,.14],[s*(2.45-i*.29),1.02-i*.56,.14],.13,.027);
+      }
+      m.diamond(light,0,.51,.82,.48,.54,3);
+    }else if(floor===1){
+      for(const s of sides)m.pipe(bone,[s*1.65,-1.06,0],[-s*1.65,.73,0],.118,.11);
+      m.group(0,-.26,.34,0,1.52,()=>skull(m,light));
+      m.box(gilt,0,.59,.63,1.92,.28,.59);
+      for(let j=-2;j<=2;j++)m.post(gilt,j*.41,.69,.74,.227,.94-.15*Math.abs(j),0,5);
+      m.diamond(light,0,.62,.97,.32,.43,3);
+    }else if(floor===2){
+      // Колокол и крылья повторяют силуэт Владыки безмолвия.
+      wheel(m,1.38,.14,light);
+      for(const s of sides)for(let k=0;k<6;k++){
+        const x=s*(2.67-.18*k),y=1.48-.48*k;
+        m.face(k%2?stone:gilt,[s*.69,.51-k*.21,.19],[x,y,.17],[x-s*.44,y-.51,.17],[s*.74,.33-k*.21,.19]);
+        m.pipe(light,[x,y,.22],[x-s*.44,y-.51,.22],.047,.012,5,3);
+      }
+      m.profile(bronze,0,.43,[[-.69,1,.65],[-.51,.79,.55],[.46,.57,.45],[.74,.34,.34],[.83,.08,.08]]);
+      for(const y of [-.68,-.46,.43])m.post(gilt,0,y,.43,y<-.6?1.06:y<0?.84:.62,.057);
+      m.orb(light,0,-.84,.5,.21,.23,.21,3);
+    }else if(floor===3){
+      m.box(iron,0,0,0,4.14,2.97,.41,5);
+      m.box(light,0,0,.26,3.74,2.49,.2,3);
+      for(let j=-4;j<=4;j++)m.box(iron,j*.4,0,.48,.16,2.63,.18,5);
+      for(const s of sides)m.box(bronze,0,s*.83,.59,3.88,.17,.13);
+    }else if(floor===4){
+      for(let j=0;j<6;j++)m.group(0,0,.22,0,1,()=>{
+        m.post(light,0,0,0,.128,1.82,.024,6,3);
+        for(const s of sides)m.pipe(0xc3eeff,[0,.78,0],[s*.41,1.18,0],.095,.024,5,3);
+      },0,j*tau/6);
+      m.diamond(0xbde8f4,0,0,.24,.81,1.21);
+    }else if(floor===5){
+      for(const s of sides)for(let j=0;j<6;j++){
+        const x=s*(.2+.34*j),y=.7*Math.sin(.82*j);
+        m.pipe(0x58452c,[x,y,.14],[x+s*.34,.7*Math.sin(.82*(j+1)),.14],.155,.09,7,7);
+        m.orb(0x719b36,x,y+(j%2?.28:-.28),.19,.25,.37,.18,6,7);
+        m.diamond(light,x,y-.08,.37,.145,.32,3);
+      }
+      m.group(0,0,.5,0,1.36,()=>skull(m,light));
+    }else if(floor===6){
+      wheel(m,1.49,.24,light,.04);
+      m.post(gilt,0,-1.58,.42,.09,2.7);
+      for(const s of sides){
+        m.pipe(gilt,[0,-.36,.42],[s*.72,.15,.42],.105);
+        m.post(gilt,s*.72,.15,.42,.079,.62);
+      }
+      for(let j=-1;j<=1;j++)m.post(light,.72*j,j?.75:1.04,.42,.214,.57,0,5,3);
+    }else if(floor===7){
+      for(let j=0;j<3;j++)m.group(0,0,.2,0,1,()=>wheel(m,1.98,.12*j,j===1?light:gilt,.048,.39),0,j*tau/3);
+      m.orb(light,0,0,.44,.49,.49,.49,3);
+    }else if(floor===8){
+      for(const s of sides)m.group(0,0,.32+s*.109,0,1,()=>{
+        m.post(0xb8a79a,0,-1.96,0,0,2.7,.263,4);
+        m.box(gilt,0,.74,0,1.44,.15,.46);
+        m.post(iron,0,.81,0,.108,.82);
+        m.diamond(light,0,1.61,0,.314,.44,3);
+      },0,s*.88);
+      m.group(0,-.04,.82,0,.86,()=>skull(m,light));
+    }else{
+      m.orb(0x0b0511,0,0,.41,1.23,1.23,.33);
+      wheel(m,1.26,.56,light,.124);
+      for(let j=0;j<20;j++){
+        const a=tau*j/20,x=Math.cos(a),y=Math.sin(a),d=j%2?1.69:2.08;
+        m.pipe(j%2?gilt:light,[x*1.32,y*1.32,.56],[x*d,y*d,.56],.089,.004,4,3);
+      }
+      m.diamond(light,0,0,.77,.33,1.4,3);
+    }
+  }
+  function decorate(m,scene,high){
+    const {room:r,floor,template}=scene,{cx,cy}=r;
+    const theme=Dungeon.depths[floor],{light,stone}=theme;
+    const arena=template.boss;
+    for(const s of [-1,1]){
+      const z=s===1?1.15:r.height-1.15;
+      m.group(cx,arena?8.37:6.84,z,s===1?0:Math.PI,arena?1.64:.94,()=>crest(m,floor,theme));
+    }
+    for(const q of r.hangings){
+      m.group(q.x,5.64,q.y,q.yaw,arena?1.24:.88,()=>{
+        if(floor===0||floor===3){
+          for(let j=-2;j<=2;j++){
+            m.box(iron,j*.68,0,0,.64,1,.51,5);
+            m.box(light,j*.68,0,.27,.12,.55,.055,3);
+            if(floor===0)m.box(stone,j*.68,.66,0,.64,.27,.65,1);
+            else m.post(iron,j*.68,.5,0,.13,high-5,.13);
+          }
+        }else if(floor===1||floor===8){
+          for(let j=-1;j<=1;j++)m.group(j*1.04,0,0,0,.72,()=>skull(m,light));
+        }else if(floor===4||floor===5){
+          for(let j=-4;j<=4;j++){
+            const len=1.2+1.15*Math.sin(j*3.46+q.y);
+            m.pipe(floor===4?0x8ed6ff:0x669434,[j*.36,1.64,0],[j*.36+.19,1.64-len,0],floor===4?.27:.083,0);
+            m.diamond(light,j*.36+.15,1.82-len,.08,.149,.38,3);
+          }
+        }else m.group(0,.66,0,0,.66,()=>crest(m,floor,theme));
+      });
+    }
+    if(!arena)return;
+    // Узор из камня и латуни лежит ниже предупреждений об атаке.
+    const at=(i,d)=>[cx+d*Math.cos(i*tau/64),.026,cy+d*Math.sin(i*tau/64)];
+    for(let j=0;j<64;j++){
+      for(const d of [5.26,6.53])m.face(gilt,at(j,d),at(j+1,d),at(j+1,d+.079),at(j,d+.079));
+      if(!(j%4))m.face(theme.cloth,at(j,5.42),at(j+1,5.91),at(j,6.35),at(j-1,5.91));
+    }
+  }
+  return {decorate};
+})();
+
+</script>
+<script>
 const Models=(()=>{
   const gold=0xc58b49, brass=0x87512a, pale=0xffdb8b, iron=0x363248, steel=0x79738b, edge=0xb9b1bf;
   const black=0x171421,red=0xad2031,wood=0x76402a,oak=0xaa6738;
-  const walls=[0x8c8278,0x717e7d,0x776a64];
-  const carpets=[0x7d2630,0x294962,0x593348];
 
   function arch(m,x,y,z,r,h,t,depth,col) {
     const pt=(i,d,k)=>{
@@ -2157,7 +2467,7 @@ const Models=(()=>{
   function byWall(m,slot,type){
     m.group(slot.x,0,slot.y,slot.yaw,1,()=>part(m,"stock/"+type,q=>furniture(q,0,0,type)));
   }
-  function gate(m,d,open,high,col,look){
+  function gate(m,d,open,high,col,look,cloth){
     const mark=d.kind==="side"?0xd79cff:d.kind==="back"||d.kind==="up"?0x76ceff:0x70ffbc;
     const z=.2;
     m.box(col,0,(high+4.53)/2,0,3,high-4.53,.1,1);
@@ -2191,7 +2501,7 @@ const Models=(()=>{
     for(const s of [-1,1]){
       m.box(steel,s*1.7,1.5,z,.44,3,.68);
       m.box(brass,s*1.47,1.5,z+.33,.09,3,.12);
-      banner(m,s*2.85,4.24,z+.32,look.wall,red);
+      banner(m,s*2.85,4.24,z+.32,look.wall,cloth);
       if(open)m.box(mark,s*1.47,1.57,z+.41,.035,2.8,.06,3);
     }
     arch(m,0,3,z,1.47,1.55,.47,.68,steel);
@@ -2218,11 +2528,13 @@ const Models=(()=>{
   function hall(scene){
     const m=new Mesh(), {room:r,look,floor,template}=scene;
     const {width:w,height:h,cx,cy,grid}=r,high=template.boss?13:9;
-    const col=walls[floor],rug=carpets[look.rug];
-    m.box(0x706578,cx,-.06,cy,w,.12,h,2);
+    const {stone:col,cloth:rug,light}=Dungeon.depths[floor];
+    m.box(col,cx,-.06,cy,w,.12,h,2);
     m.box(0x3e3346,cx,high+.11,cy,w,.2,h,2);
-    m.box(rug,cx,.008,cy,2.73,.014,h-2,4);
-    for(const i of [-1,1])for(const dx of [1.12,1.31])m.box(gold,cx+i*dx,.017,cy,.048,.012,h-2);
+    const edgeX=1.18+.13*look.rug;
+    m.box(rug,cx,.008,cy,2*edgeX+.12,.014,h-2,4);
+    for(const i of [-1,1])for(const dx of [edgeX-.17,edgeX])m.box(gold,cx+i*dx,.017,cy,.048,.012,h-2);
+    Architecture.decorate(m,scene,high);
     const rows=new Map();
     for(let z=1;z<h-1;z++)for(let x=1;x<w-1;x++){
       const u=x+.5,v=z+.5,type=grid[x+w*z];
@@ -2232,7 +2544,15 @@ const Models=(()=>{
           [1.14,.11,1.04,brass],[3.58,.11,1.09,brass],[3.8,.33,1.24,iron],[4,.15,1.4,steel],[high-.4,.65,1.4,iron]]){
           m.box(color,u,y,v,d,b,d);
         }
-        m.diamond(gold,u,2.65,v+.5,.42,.9);
+        for(const s of [-1,1]){
+          m.diamond(gold,u,2.65,v+s*.5,.42,.9);
+          m.diamond(light,u,2.65,v+s*.652,.17,.51,3);
+          if(floor===4||floor===7)m.post(light,u,4,v+s*.49,.047,high-4,.047,5,3);
+          if(floor===1||floor===5)for(let k=0;k<4;k++){
+            m.pipe(floor===1?0xe2cca0:0x618135,[u,1.26+k*.43,v+s*.54],
+              [u+s*.41,1.48+k*.43,v+s*.54],.064,.025);
+          }
+        }
         if(u>cx)rows.set(v,u-cx);
       }
       if(type)continue;
@@ -2256,11 +2576,11 @@ const Models=(()=>{
     for(const door of r.doors){
       const open=scene.open.has(door.to);
       m.group(door.x,0,door.y,Math.atan2(-door.dx,-door.dy),1,()=>{
-        gate(m,door,open,high,col,look);
+        gate(m,door,open,high,col,look,rug);
       });
     }
     if(!r.doors.some(d=>d.dy===-1)){
-      for(const s of [-1,1])banner(m,cx+s*2.7,4.36,1.35,look.wall,red);
+      for(const s of [-1,1])banner(m,cx+s*2.7,4.36,1.35,look.wall,rug);
       m.diamond(gold,cx,2.4,1.19,.94,2.3);
       m.diamond(iron,cx,2.4,1.36,.54,1.52);
     }
@@ -2278,7 +2598,7 @@ const Models=(()=>{
         }
       });
     }
-    for(const q of r.hangings)m.group(q.x,0,q.y,q.yaw,1,()=>banner(m,0,4.76,0,look.wall,red));
+    for(const q of r.hangings)m.group(q.x,0,q.y,q.yaw,1,()=>banner(m,0,4.76,0,look.wall,rug));
     byWall(m,r.relic,look.relic);
     r.storage.forEach((s,i)=>byWall(m,s,(look.relic+i+1)%4));
     if(scene.preview){
@@ -2309,13 +2629,14 @@ const Models=(()=>{
       const h=2.04+look.lamp*.12,dy=.094*Math.sin(time*12+q.x+q.y);
       for(let i=-1;i<=1;i++){
         const x=q.x+i*.113;
-        m.pipe(0xff5d17,[x,h,q.y],[x+dy,h+.64+dy-.19*Math.abs(i),q.y+.074*i],.122,.005,7,3);
+        m.pipe(Dungeon.depths[scene.floor].light,[x,h,q.y],[x+dy,h+.64+dy-.19*Math.abs(i),q.y+.074*i],.122,.005,7,3);
         m.post(0xffdb74,x,h,q.y,.135,.32-dy*.48,0,7,3);
         m.post(0xffc15a,x+dy,h+.6+dy+.19*i,q.y,.014,.067,0,4,3);
       }
     }
     for(const enemy of scene.enemies)Fighters.draw(m,enemy,scene,part);
     for(const shot of scene.missiles)Ranged.draw(m,shot,time);
+    Guardians.draw(m,scene);
     return m.buffer();
   }
   function weapon(scene){const m=held.reset();Weapon.draw(m,scene,part);return m.buffer()}
@@ -2356,6 +2677,7 @@ function makeRenderer(canvas) {
     flat in float mat;
     uniform vec3 eye;
     uniform vec3 lights[8];
+    uniform vec3 firelight;
     uniform float t;
     uniform float flash;
     uniform bool weapon;
@@ -2424,7 +2746,7 @@ function makeRenderer(canvas) {
           vec3 l=delta*inversesqrt(.005+d2);
           float angle=max(0.,dot(l,norm));
           float power=(1.+.055*sin(t*9.+float(i)*1.6))/(1.+.225*d2);
-          lit+=vec3(2.15,1.08,.38)*power*(.52+angle);
+          lit+=(.1+firelight*1.95)*power*(.52+angle);
           spec+=pow(max(0.,dot(reflect(-l,norm),v)),26.)*power;
         }
         lit+=vec3(1.,.44,.19)*flash*7./(1.+dist*dist*.5);
@@ -2447,7 +2769,7 @@ function makeRenderer(canvas) {
       }
       if(mat==0.)outc+=vec3(.11,.12,.17)*pow(1.-clamp(dot(norm,v),0.,1.),4.);
       if(mat==3.)outc=tint*1.26;
-      if(!weapon)outc=mix(outc,vec3(.085,.106,.145),smoothstep(4.,49.,dist)*.89);
+      if(!weapon)outc=mix(outc,vec3(.056,.067,.095)+firelight*.078,smoothstep(4.,49.,dist)*.89);
       color=vec4(outc,1.);
     }`;
   const program=gl.createProgram();
@@ -2489,7 +2811,7 @@ function makeRenderer(canvas) {
   gl.enable(gl.DEPTH_TEST);
   gl.clearColor(.062,.04,.088,1);
   const u={};
-  for(const name of ["eye","view","lights","t","flash","weapon","middle","shadows","zoom","lens"])u[name]=gl.getUniformLocation(program,name);
+  for(const name of ["eye","view","lights","firelight","t","flash","weapon","middle","shadows","zoom","lens"])u[name]=gl.getUniformLocation(program,name);
   const dynamic=gl.createBuffer(),halls=new Map();
   let visible;
   function paint(buf,size){
@@ -2550,6 +2872,8 @@ function makeRenderer(canvas) {
   function render(scene){
     if(needsResize){resize();needsResize=false}
     const {player:p,room:r,enemies,look,flash,damage,time,notice,slot}=scene;
+    const hue=Dungeon.depths[scene.floor].light,flameColor="#"+hue.toString(16).padStart(6,"0");
+    gl.uniform3f(u.firelight,(hue>>16)/255,((hue>>8)&255)/255,(hue&255)/255);
     if(visible!==scene.nearby){
       for(const mesh of halls.values())gl.deleteBuffer(mesh.buf);
       halls.clear();
@@ -2587,7 +2911,7 @@ function makeRenderer(canvas) {
       if(!loc||!Room.visible(r,p,q))continue;
       const [x,y,s]=loc;
       const flame=c.createRadialGradient(x,y,0,x,y,Math.min(450,s*1.7));
-      flame.addColorStop(0,'#ffb65099');flame.addColorStop(.24,'#ff731d39');flame.addColorStop(1,'#ff591300');
+      flame.addColorStop(0,flameColor+"99");flame.addColorStop(.24,flameColor+"39");flame.addColorStop(1,flameColor+"00");
       c.fillStyle=flame;c.fillRect(x-2*s,y-2*s,s*4,s*4);
     }
     for(const q of scene.missiles){
@@ -2711,6 +3035,8 @@ function openMap(game){
   }
   function show(level){
     const f=game.floors[level];
+    const depth=D.depths[level];
+    $("domain").textContent="Этаж "+(level+1)+" · "+depth.name+" · "+depth.boss;
     for(const [i,b] of [...controls.children].entries())b.setAttribute("aria-pressed",String(i===level));
     chart.replaceChildren();
     const ns="http://www.w3.org/2000/svg";
@@ -2739,7 +3065,11 @@ function openMap(game){
     }
     inspect(level===D.floorOf(game,game.current)?game.current:f.main[0].id);
   }
-  game.floors.forEach((f,i)=>button(controls,"Этаж "+(i+1),()=>show(i)));
+  game.floors.forEach((f,i)=>{
+    const b=button(controls,String(i+1),()=>show(i));
+    b.title="Этаж "+(i+1)+" · "+D.depths[i].name;
+    b.setAttribute("aria-label",b.title);
+  });
   $("atlas").showModal();
   show(D.floorOf(game,game.current));
 }
@@ -2977,7 +3307,8 @@ window.SiteUI=(()=>{
   function hud(){
     const n=D.floorOf(game,game.current),t=D.template(game.current),look=game.history[game.current];
     $("run").textContent="Забег "+game.number;
-    $("floor").textContent="Этаж "+(n+1)+" / 3";
+    $("floor").textContent="Этаж "+(n+1)+" / "+game.floors.length;
+    $("floor").title=D.depths[n].name;
     $("lives").textContent="♥".repeat(3-game.deaths)+"♡".repeat(game.deaths);
     $("lives").setAttribute("aria-label","Жизней осталось "+(3-game.deaths));
     $("title").textContent=t.name+(game.before[t.id]?"  ·  Знакомый зал":"");
@@ -3061,12 +3392,13 @@ window.SiteUI=(()=>{
     const player=pose||{...room.start,...Movement.initial(),hp:100,a:0,pitch:0};
     scene={room,look,template,enemies,taken:!D.hasSupplies(game),active:game.active,
       gear,slot:gear.slot,cooldown:timers[gear.slot],throttle:0,chain:0,ammo:game.ammo,
-      rules:D.modes[game.mode],missiles:[],player,damage:0,hit:0,flash:0,time:0,notice:"",floor:plan.floor};
+      rules:D.modes[game.mode],missiles:[],hazards:[],player,damage:0,hit:0,flash:0,time:0,notice:"",floor:plan.floor};
+    if(template.id===game.floors[plan.floor].main[0].id)announce(D.depths[plan.floor].name,2.5);
     surroundings();
     save();hud();
   }
   function finish(){
-    modal("Подземелье пройдено","Победа на трёх этажах. Зачищено залов — "+game.cleared.length+".",
+    modal("Подземелье пройдено","Все десять стражей повержены. Зачищено залов — "+game.cleared.length+".",
       [["Следующий забег",()=>{game=D.start(undefined,game);load();start()}]]);
   }
   function load(show=true){
@@ -3082,6 +3414,7 @@ window.SiteUI=(()=>{
   function cross(door){
     const next=D.enter(game,door.to);
     if(next===game)return;
+    const stocked=next.ammo!==game.ammo;
     const previous=game.current;
     game=next;
     if(game.finished){save();finish();return}
@@ -3089,6 +3422,7 @@ window.SiteUI=(()=>{
       const p=scene.player;
       roomAt(Movement.through(p,door));
     }else{
+      if(stocked){gear.shell=null;reloading=false}
       plan=Passages.build(game);
       roomAt();
       const entry=scene.room.doors.find(d=>d.to===previous);
@@ -3097,7 +3431,8 @@ window.SiteUI=(()=>{
           a:Math.atan2(-entry.dx,entry.dy)});
       }
     }
-    announce(scene.template.name+(scene.enemies.length?"  ·  Ворота закрыты":"  ·  Зачищено"));
+    announce(door.other?scene.template.name+(scene.enemies.length?"  ·  Ворота закрыты":"  ·  Зачищено"):
+      "Этаж "+(plan.floor+1)+"  ·  "+D.depths[plan.floor].name+(stocked?"  ·  Оружие заряжено":""),2.5);
     render(scene);
   }
   function death(){
@@ -3301,6 +3636,13 @@ window.SiteUI=(()=>{
     }
     Room.separate(room,enemies);
     Ranged.advance(scene,dt);
+    if(scene.template.boss){
+      const warning=Guardians.advance(scene,dt);
+      if(warning){
+        Sound.cast(["fire","void","ice"][scene.floor%3]);
+        announce(warning+"  ·  Уклоняйся!",1.05);
+      }
+    }
     if(!p.hp){death();return}
     render(scene);
   }
