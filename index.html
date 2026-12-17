@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="version" content="0.10.0">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="version" content="0.11.0">
 <title>Разгром • Три жизни</title>
 <style>
 *{box-sizing:border-box}
@@ -300,24 +300,152 @@ body:not(.at-menu) .tools button{width:38px;height:38px}
 body:not(.at-menu) #sparks{display:none}
 .touch .guide-keys{display:none}
 .touch .touch-tip{display:block;color:#ffddad}
-.touch:has(#overlay[hidden]) #touchpad{position:fixed;inset:0;z-index:3;pointer-events:none;display:block;--unit:clamp(50px,9vw,88px)}
-#touchpad>*{pointer-events:auto;position:absolute;touch-action:none}
-#touchpad button{color:#fff4df;font-weight:600;min-height:42px;padding:7px 10px;background:#1a110fb8;border-color:#ffc38499;font-size:.875rem}
-#touchpad button:active,#touchpad .pressed{background:#a82d1b}
-#touchpad #attack{width:var(--unit);height:var(--unit);right:4%;bottom:21%;border-radius:50%;background:#a52414c0}
-#attack svg{width:70%;display:block;margin:auto}
-#stick{left:5%;bottom:18%;width:calc(var(--unit)*1.48);aspect-ratio:1;border:1px solid #fff9;border-radius:50%;background:#0e0b0b66;display:grid;place-items:center}
-#stick i{width:46%;height:46%;border-radius:50%;background:#ffdfb290;border:1px solid #fff9}
-#swap{right:4%;top:24%}
-#charge{right:4%;top:calc(24% + 48px)}
-#zoom{right:calc(5% + var(--unit));bottom:21%}
-#jump{left:4%;top:24%}
-#slide{left:calc(6% + var(--unit)*1.5);bottom:19%}
-@media(max-height:490px) and (orientation:landscape){
-  #swap,#charge,#jump{top:26%}
-  #charge{right:calc(5% + 80px)}
-  #attack,#stick{bottom:15%}
+.panel,dialog#guide{color:#f9e6d1;border:1px solid #a3744e;outline:1px solid #62402d;outline-offset:-6px;background:radial-gradient(ellipse at 9% 0,#45241b,#201612 46%,#120f0e);padding:clamp(18px,4vw,32px);max-width:94vw;max-height:92dvh;overflow:auto;scrollbar-color:#916043 #1c1210;color-scheme:dark;box-shadow:0 12px 64px #000b}
+.panel{width:min(515px,94vw);font:500 1rem/1.45 system-ui}
+.panel::backdrop{background:#050305c7;backdrop-filter:blur(5px)}
+.panel h2,.panel #lessonStep{font:800 clamp(1.3rem,3vw,1.8rem)/1.2 system-ui;letter-spacing:.045em;text-transform:uppercase;color:#fff4db}
+.panel>.row:first-child{margin-bottom:14px}
+.panel button,#saveSlot{min-height:42px;border:1px solid #a77554;background:linear-gradient(140deg,#37241c,#201612);color:#ffe0b9;font-size:1rem;font-weight:650;border-radius:3px}
+.panel button:hover,#saveSlot:hover{border-color:#ffd390;filter:brightness(1.2)}
+.panel button.dismiss{font-size:26px;min-height:36px}
+.panel .primary,#settings #how{color:#fff4e5;background:linear-gradient(160deg,#d53b1f,#9e1d10);border-color:#f9633a}
+.panel label{border-top:1px solid #69453990;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;cursor:pointer;min-height:52px}
+#settings input{flex:none;cursor:pointer;accent-color:#f75d32;margin:0}
+#settings [role=switch]{appearance:none;width:47px;height:26px;border:1px solid #876c57;border-radius:16px;background:#100e0d;padding:3px}
+#settings [role=switch]:before{content:"";display:block;width:18px;height:18px;border-radius:50%;background:#c9ae93;transition:transform .15s}
+#settings [role=switch]:checked{background:#b3341c;border-color:#ff8f60}
+#settings [role=switch]:checked:before{transform:translateX(21px);background:#fff3dd}
+#settings [type=range]{width:clamp(72px,23vw,166px);margin-left:auto}
+.panel output{width:3.3em;flex:none;color:#fac589;text-align:right;font-size:.88rem;font-variant-numeric:tabular-nums}
+.panel select,#saveName{font:inherit;min-width:0;background:#171210;border:1px solid #906044;border-radius:3px;padding:8px;color:#ffeacf}
+.panel select{width:42%}
+#saveName{flex:1}
+#settings #how,#saveSlot,#slotConfirm{width:100%;margin-top:12px}
+body:not(.touch) #settings .mobile-option{display:none}
+#guideBody strong{display:block;color:#ffca91}
+.warning:not(:empty){margin-top:14px;color:#ffb079}
+#slotList{display:grid;gap:8px}
+#slotList button{padding:10px;display:flex;align-items:center;gap:14px;text-align:left;overflow-wrap:anywhere}
+#slotList button[aria-pressed=true]{border-color:#ffc572;background:#532811}
+#slotList b{font:700 1.4rem Georgia;color:#f6a564;white-space:nowrap;flex:none}
+#slotList small{display:block;font:400 .83rem/1.5 system-ui;color:#d4bead}
+#slotPrompt{margin:0;color:#e5c4a4;font-size:.9rem}
+#slotForm{margin-top:12px}
+#lesson{width:min(510px,94vw);background:radial-gradient(ellipse at 50% 30%,#452415,#201513 55%,#140f0f)}
+#lessonStep{color:#f5bb82;font-size:.9rem;letter-spacing:.12em}
+#lesson #skipLesson{background:none;color:#dfc5ae;border:none;font-weight:500;min-height:34px;padding:0}
+#progress{height:3px;background:linear-gradient(90deg,#ff6338 var(--done),#634132 var(--done))}
+#lessonContent{display:flex;flex-direction:column;justify-content:center;text-align:center;align-items:center;min-height:288px;gap:22px;margin:12px 0}
+#lessonText{line-height:1.55;margin:.8rem 0 0;color:#f6e1d2}
+#lessonIcon{flex:none;width:69px;stroke:#ffb66d;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 13px #fa4b18a8)}
+#lesson .row:last-child{display:grid;grid-template-columns:1fr 1.4fr}
+#lesson button:disabled{opacity:.42}
+#lesson #prevLesson:disabled{visibility:hidden}
+@media(max-height:500px){
+  #lesson{width:min(650px,94vw);padding:16px 22px}
+  #lessonContent{flex-direction:row;min-height:122px;text-align:left;margin:12px 0}
+  #lessonText{font-size:.92rem;margin-top:6px;line-height:1.4}
+  #lessonIcon{width:55px}
+  #lesson>.row:first-child{margin-bottom:4px}
+  .panel label{min-height:43px;padding:7px 0}
 }
+@media(max-width:420px){.panel label{font-size:.9rem;gap:6px}.panel output{width:2.9em}.panel #nameRow{flex-wrap:wrap}#saveName{min-width:140px}}
+@media(max-width:365px){#settings input[type=range]{width:60px}.panel label{font-size:.82rem}}
+@media(max-height:390px) and (orientation:landscape){.start-panel:has(#main-buttons:not([hidden])) h1{width:54vh}.start-panel .subtitle{font-size:.77rem}.menu-buttons{gap:7px}}
+@media(max-height:325px) and (orientation:landscape){.start-panel h1{max-width:46vh}#mode-title{display:none}}
+dialog{overscroll-behavior:contain}
+.touch dialog{max-height:92dvh;overflow-y:auto}
+.touch dialog:not(#lesson)>.row:first-child{position:sticky;top:-2px;z-index:3;isolation:isolate;flex-wrap:nowrap}
+.touch dialog:not(#lesson)>.row:first-child:before{content:"";position:absolute;inset:-36px -10px -5px;z-index:-1;background:linear-gradient(#201515 80%,#201515fa);border-bottom:1px solid #6f4835}
+.touch dialog:not(#lesson)>.row:first-child button{white-space:nowrap;flex:none;min-height:40px}
+.touch dialog .bag-close kbd,.touch .bag-hint,.touch #run,.touch #title{display:none}
+.touch #atlas{padding:16px}
+.touch #levels button{min-height:40px}
+.touch dialog .bag-header h2,.touch #mapHead{font-size:clamp(17px,4.9vw,24px)}
+.touch #inventory,.touch #altar,.touch #shop{padding:16px}
+.touch #atlas .row:first-child{margin-bottom:12px}
+.touch #purseTip{right:0}
+#rotate{text-align:center}
+#rotate svg{margin:12px auto 24px}
+#rotate::backdrop{background:#100907}
+.touch #nameRow input{font-size:16px}
+@media(orientation:landscape) and (max-height:500px){
+  .touch #slots{width:min(720px,94vw);padding:15px 20px}
+  .touch #slotList{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+  .touch #slotList button{padding:9px;gap:6px;min-width:0;font-size:.9rem}
+  .touch #slotList b{font-size:1rem}
+  .touch #slotList small{font-size:.76rem}
+  .touch #slotForm,.touch #slotConfirm{margin-top:7px}
+  .touch #nameRow{padding:5px 0}
+}
+.panel #nameCount{width:3.75em;white-space:nowrap}
+#androidLink{display:flex;align-items:center;gap:8px;position:absolute;bottom:2.4vh;right:3.1vw;text-decoration:none;font:700 .82rem system-ui;letter-spacing:.06em;text-transform:uppercase;color:#ffe0b0;padding:10px;text-shadow:0 2px 6px black}
+#androidLink svg{width:18px}
+#androidLink:hover{color:white}
+@media(max-aspect-ratio:11/10){#androidLink{top:max(22px,3.8vh);left:3.1vw;bottom:auto;right:auto;height:46px;background:#120c0abf;border:1px solid #e8c6a678;border-radius:3px}}
+@media(max-height:600px) and (max-aspect-ratio:11/10){.at-menu:has(#difficulty:not([hidden])) :is(#androidLink,.tools){display:none}}
+.touch #purse.show-gold #purseTip{display:block}
+.touch #stats{gap:6px}
+.touch #stats button{font:600 clamp(.78rem,3.8vw,.9rem) system-ui;min-height:38px;padding:6px 9px}
+.touch main header{padding:calc(5px + env(safe-area-inset-top)) calc(105px + env(safe-area-inset-right)) 5px max(9px,env(safe-area-inset-left));min-height:48px}
+.touch:not(.at-menu) .tools{top:calc(5px + env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right))}
+.touch.app main header{padding-right:calc(56px + env(safe-area-inset-right))}
+.touch #actions button{min-height:44px;padding:10px 15px}
+.touch #actions{gap:8px}
+.touch #overlay{touch-action:pan-y}
+.touch #campAction{bottom:27%;padding:12px 14px;max-width:85vw}
+@media(max-width:530px){
+  .touch main header{padding-right:calc(52px + env(safe-area-inset-right))}
+  .touch:not(.at-menu) #screen{display:none}
+  .touch #floor{display:none}
+  .touch #actions{display:grid;width:min(78vw,270px)}
+}
+@media(max-width:370px){
+  .touch #stats button{padding:5px;font-size:.77rem}
+  .touch #lives{font-size:16px;letter-spacing:1px}
+  .touch #stats{gap:4px}
+}
+.touch #overlay[hidden]~#touchpad{
+  --unit:calc(clamp(43px,min(6.6vw,13.2dvh),72px)*var(--size,1));
+  --left:max(19px,env(safe-area-inset-left));--right:max(17px,env(safe-area-inset-right));
+  --base:calc(max(14px,env(safe-area-inset-bottom)) + 2dvh);
+  display:block;position:absolute;inset:0;pointer-events:none;z-index:3;
+}
+#touchpad>*{position:absolute}
+#touchpad button,#stick{pointer-events:auto;touch-action:none;border-radius:50%;border:1.5px solid #f1cf9999;background:#170f0cc4;box-shadow:0 2px 6px #0007,inset 0 0 0 3px #ffcd8e12;display:grid;place-items:center}
+#touchpad button{color:#fff2d6;width:var(--unit);height:var(--unit);padding:0}
+#touchpad svg{pointer-events:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;width:60%}
+#touchpad #attack{width:calc(1.47 * var(--unit));height:calc(1.47 * var(--unit));right:var(--right);bottom:calc(var(--base) + 1.05 * var(--unit));background:#982817c9;border-color:#ffad7d}
+#attack svg{width:62%;stroke-width:1.7}
+#zoom{right:calc(var(--right) + 1.66 * var(--unit));bottom:calc(var(--base) + 1.31 * var(--unit))}
+#charge{right:calc(var(--right) + 2.45 * var(--unit));bottom:var(--base)}
+#jump{right:calc(var(--right) + .08 * var(--unit));bottom:var(--base)}
+#slide{right:calc(var(--right) + 1.26 * var(--unit));bottom:var(--base)}
+#touchpad #attack.pressed,#touchpad button.pressed,#touchpad #charge.loading{background:#e34822dd;border-color:#ffdea8}
+#touchpad #charge.empty{background:#8e2a1c;color:white}
+#stick{left:var(--left);bottom:calc(var(--base) + .12 * var(--unit));width:calc(2.36 * var(--unit));aspect-ratio:1;background:radial-gradient(#49392d77,#140e0b99);border-color:#f3dcc079}
+#stick:before{position:absolute;top:3%;content:"";width:10%;height:10%;border:solid #ffdca6;border-width:2px 2px 0 0;transform:rotate(-45deg)}
+#stick i{width:43%;height:43%;border-radius:50%;background:#ffdfb296;border:1px solid #fff9}
+#hotbar{left:48%;bottom:max(9px,env(safe-area-inset-bottom));display:flex;gap:4px;transform:translateX(-50%)}
+#hotbar button{width:clamp(51px,8.15vw,80px);height:clamp(46px,13.6dvh,62px);border:1px solid #bc956cc4;border-radius:5px;grid-template-rows:1fr auto;font:bold clamp(11px,1.7vw,14px)/1.25 system-ui;font-variant-numeric:tabular-nums;background:#120d0bea;box-shadow:inset 0 3px var(--rune);padding:4px 0}
+#hotbar svg{width:70%;max-height:24px;fill:currentColor;stroke-width:1.2}
+#hotbar button[aria-pressed=true]{color:#ffe29e;border-color:#ffd78d;background:#68331de8;outline:1px solid #ffbc65}
+#hotbar button.dry span{color:#ff8266}
+#vitals{top:10px;left:max(12px,env(safe-area-inset-left));display:flex;align-items:center;gap:7px;color:#fff5da;font:bold .8rem system-ui;box-shadow:0 1px 5px #0006;background:#170909bf;padding:6px 9px;border-radius:3px}
+#vitals i{width:clamp(54px,10vw,112px);height:7px;background:linear-gradient(90deg,#fa5142 var(--hp),#612020 var(--hp))}
+#touchpad.camp :is(#attack,#zoom,#charge,#hotbar){display:none}
+@media(max-aspect-ratio:1/1),(max-width:590px) and (min-height:410px){
+  .touch #overlay[hidden]~#touchpad{--unit:calc(clamp(42px,12vw,61px)*var(--size));--base:calc(92px + env(safe-area-inset-bottom));--left:14px;--right:13px}
+  #hotbar{left:50%;gap:7px;bottom:calc(13px + env(safe-area-inset-bottom))}
+  #hotbar button{width:min(20vw,86px);height:60px;font-size:14px}
+  .touch #campAction{bottom:42%}
+}
+@media(orientation:landscape) and (max-width:680px){
+  .touch #overlay[hidden]~#touchpad{--unit:min(7vw,calc(43px * var(--size)));--left:10px;--right:10px}
+  #hotbar{left:46%;gap:3px}
+  #hotbar button{width:8.5vw;font-size:10px}
+}
+@media(orientation:landscape){.touch #chart{max-width:min(100%,83vh);margin:auto}.touch #legend{font-size:12px}}
 
 </style>
 </head>
@@ -336,17 +464,45 @@ body:not(.at-menu) #sparks{display:none}
         <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 2L22 12 5 22Z"/></svg>
         <span>Играть</span>
       </button>
-      <button id="how">
-        <svg viewBox="0 0 26 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7">
-          <rect x="1" y="4" width="24" height="16" rx="2"/><path d="M5 8H7M9 8H11M13 8H15M17 8H21M5 12H9M11 12H13M15 12H17M19 12H21M8 16H18"/>
-        </svg>
-        Управление
-      </button>
+      <button id="loadGame"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 5h7l2 3h9v12H3zM8 14h8m-4-4v8"/></svg>Загрузить</button>
+      <button id="settingsButton"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 5h5m5 0h10M2 12h12m5 0h3M2 19h4m5 0h11"/><circle cx="9.5" cy="5" r="2.5"/><circle cx="16.5" cy="12" r="2.5"/><circle cx="8.5" cy="19" r="2.5"/></svg>Настройки</button>
     </div>
     <p id="start-error" role="alert"></p>
   </section>
-  <div class="edition">Версия 0.10.0</div>
+  <div class="edition">Версия 0.11.0</div>
+  <a id="androidLink" href="https://chamomilo.github.io/razgrom/android/" target="_blank" rel="noopener" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Android APK
+  </a>
 </div>
+<dialog id="settings" class="panel" aria-labelledby="prefHead">
+  <div class="row"><h2 id="prefHead">Настройки</h2><form method="dialog"><button class="dismiss" aria-label="Закрыть">×</button></form></div>
+  <label>Язык / Language<select id="language"><option value="ru" lang="ru">Русский</option><option value="en" lang="en">English</option></select></label>
+  <label>Звук<input type="checkbox" role="switch" id="soundToggle"></label>
+  <label>Обучение после выбора сложности<input type="checkbox" role="switch" id="tutorialToggle"></label>
+  <label>Названия комнат<input type="checkbox" role="switch" id="namesToggle"></label>
+  <label>Чувствительность<input type="range" min="40" max="200" step="5" id="sensitivity"><output for="sensitivity"></output></label>
+  <button id="how">Управление</button>
+  <div class="warning" role="status"></div>
+</dialog>
+<dialog id="lesson" class="panel" aria-labelledby="lessonTitle">
+  <div class="row"><span id="lessonStep"></span><button id="skipLesson">Пропустить</button></div>
+  <div id="progress"></div>
+  <div id="lessonContent" aria-live="polite">
+    <svg id="lessonIcon" viewBox="0 0 48 48" aria-hidden="true"><path/></svg>
+    <div><h2 id="lessonTitle"></h2><p id="lessonText"></p></div>
+  </div>
+  <div class="row"><button id="prevLesson">Назад</button><button id="nextLesson" class="primary" autofocus>Далее</button></div>
+</dialog>
+<dialog id="slots" class="panel" aria-labelledby="slotsTitle">
+  <div class="row"><h2 id="slotsTitle">Загрузить</h2><form method="dialog"><button class="dismiss" aria-label="Закрыть">×</button></form></div>
+  <div id="slotList"></div>
+  <form id="slotForm" hidden>
+    <label id="nameRow"><span>Название</span><input id="saveName" type="text" autocomplete="off" spellcheck="false"><output id="nameCount" for="saveName"></output></label>
+    <p id="slotPrompt"></p>
+    <button class="primary" id="slotConfirm"></button>
+  </form>
+  <div class="warning" role="status"></div>
+</dialog>
 <div class="tools">
   <button id="sound" aria-label="Выключить звук" title="Выключить звук" aria-pressed="true">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9H7L12 5V19L7 15H3Z"/><path class="loud" d="M15.5 8.5Q19 12 15.5 15.5M18.5 5.5Q25 12 18.5 18.5"/><path class="muted" d="M16 9L22 15M22 9L16 15"/></svg>
@@ -357,13 +513,6 @@ body:not(.at-menu) #sparks{display:none}
 </div>
 <dialog id="guide" aria-labelledby="guide-title">
   <div class="row"><h2 id="guide-title">Управление</h2><form method="dialog"><button class="dismiss" aria-label="Закрыть">×</button></form></div>
-  <p>Пройди десять этажей и победи их стражей. Выбегай из светящихся кругов перед ударом босса или перепрыгивай их. Арки откроются после зачистки зала. После третьей гибели подземелье изменится.</p>
-  <p>Ищи у стен тайники со светящимся кристаллом. Шанс найти припасы в зале зависит от сложности. При первом спуске на новый этаж магазины и бак пополняются.</p>
-  <p>Цветные метки на полу предупреждают об опасности. Когда ты стоишь в зоне удара, внизу экрана идёт обратный отсчёт.</p>
-  <p>Дробовик заряжается по одному патрону. Чтобы прервать зарядку, нажми огонь.</p>
-  <p>Подбирай монеты и наведи курсор на мешочек в инвентаре, чтобы увидеть сумму. На привале нажми E у прилавка для покупки или у лежанки для бесплатного восстановления HP.</p>
-  <p>Нажми E у костра, чтобы бесплатно сохранить точку возрождения. Восстановление всех потерянных сердечек стоит 35 монет. После третьей гибели начнётся новый забег.</p>
-  <p>Руны для оружия выпадают с магов. На алтаре выбери оружие и установи руну. Снять её и вернуть в инвентарь можно бесплатно. Световой клинок доступен только для меча.</p>
   <div class="guide-keys">
     <div><kbd>W A S D</kbd>Движение</div><div><kbd>Мышь</kbd>Обзор</div>
     <div><kbd>Shift</kbd>Бег</div><div><kbd>ЛКМ</kbd>Атака</div>
@@ -374,18 +523,8 @@ body:not(.at-menu) #sparks{display:none}
     <div><kbd>M</kbd>Карта</div><div><kbd>V</kbd>Звук</div>
     <div><kbd>Esc</kbd>Пауза</div><div><kbd>F</kbd>Атака с клавиатуры</div>
   </div>
-  <p class="touch-tip">Левый джойстик отвечает за движение и бег. Веди пальцем по залу, чтобы осмотреться. Удерживай огонь для очереди. Удобнее играть в горизонтальном режиме.</p>
-  <p class="guide-note">Забег сохраняется в этом браузере. После перезагрузки ты вернёшься ко входу в текущий зал.</p>
+  <div id="guideBody"></div>
 </dialog>
-<div id="touchpad">
-  <div id="stick" aria-label="Движение"><i></i></div>
-  <button id="attack" aria-label="Огонь"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="10"/><path d="M16 1V11M16 21V31M1 16H11M21 16H31"/></svg></button>
-  <button id="zoom">Прицел</button>
-  <button id="charge">Зарядить</button>
-  <button id="swap">Сменить</button>
-  <button id="jump">Прыжок</button>
-  <button id="slide">Подкат</button>
-</div>
 
 <main>
 <header>
@@ -544,6 +683,7 @@ body:not(.at-menu) #sparks{display:none}
   <p id="fireStatus"></p>
   <div class="balance"><span id="fireHearts"></span><b id="fireGold"></b></div>
   <button type="button" id="restoreLives"></button>
+  <button type="button" id="saveSlot">Сохранить в слот</button>
   <p id="fireInfo" role="status"></p>
 </dialog>
 <dialog id="shop" aria-labelledby="shopName">
@@ -1677,13 +1817,14 @@ const Passages = ((D,R,Camp) => {
       return along>=d.length+(d.other ? .86 : .33) && Math.abs(across)<1.41;
     });
   }
-  function label(d){
-    if(d.camp)return "Пещера у костра";
+  function label(d,names=false){
+    if(d.camp)return "К привалу";
     if(!d.to)return "Выход из подземелья";
     if(d.arena)return "Назад на арену";
     if(d.kind==="down")return "Спуск на следующий этаж";
     if(d.kind==="up")return "Вернуться этажом выше";
-    return (d.kind==="side"?"Боковой зал · ":d.kind==="back"?"Назад · ":"")+D.template(d.to).name;
+    if(names)return D.template(d.to).name;
+    return d.kind==="side"?"Боковой проход":d.kind==="back"?"Вернуться":"Дальше";
   }
   return {build,position,transform,fits,crossed,label};
 })(typeof module!=="undefined"&&module.exports?require("./dungeon"):Dungeon,
@@ -1701,9 +1842,9 @@ const Movement = ((P) => {
   const eye=p=>1.6+p.jump+p.bob*.013-.83*p.low;
   const smooth=(value,target,rate,dt)=>value+(target-value)*(1-Math.exp(-rate*dt));
 
-  function look(p,dx,dy,locked){
+  function look(p,dx,dy,locked,gain=1){
     // Скачок системного курсора к центру окна не должен разворачивать игрока.
-    const sensitivity=locked ? .0026 : .0047;
+    const sensitivity=(locked ? .0026 : .0047)*gain;
     const angle=Math.hypot(dx,dy)*sensitivity;
     if(!Number.isFinite(angle)||angle===0||angle>.75)return;
     // Ограничиваем единичный рывок по длине вектора, сохраняя направление.
@@ -1883,12 +2024,37 @@ const Combat=((R,M)=>{
     removeDead(scene.enemies,defeated);
     return hits;
   }
+  // Небольшая доводка в пределах перекрестия. Вне конуса направление полностью задаёт игрок.
+  function assist(scene,dt){
+    if(scene.slot>1||scene.camp||dt<=0)return false;
+    const p=scene.player,eye=M.eye(p),sin=Math.sin(p.a),cos=Math.cos(p.a);
+    const shotgun=scene.slot===1,limit=(shotgun?.172:.123)*(1-.24*p.aim);
+    let best=limit,yaw=0,pitch=0;
+    for(const enemy of scene.enemies){
+      if(enemy.shield||enemy.hp<=0||enemy.rise>.26)continue;
+      const dx=enemy.x-p.x,dy=enemy.y-p.y,front=dx*sin-dy*cos;
+      if(front<.65||front>(shotgun?14:32))continue;
+      const turn=Math.atan2(dx*cos+dy*sin,front);
+      if(Math.abs(turn)>=best)continue;
+      const bottom=(enemy.altitude||0)+.7,top=bottom+(enemy.boss?2.45:.87);
+      const focus=Math.min(top,Math.max(bottom,eye+Math.tan(p.pitch)*front));
+      const tilt=Math.atan2(focus-eye,front)-p.pitch;
+      const angle=Math.hypot(turn,tilt);
+      if(angle>=best||!R.visible(scene.room,p,enemy))continue;
+      yaw=turn;pitch=tilt;best=angle;
+    }
+    if(best===limit)return false;
+    const step=Math.min(1-Math.exp(-dt*9),dt*.95/Math.max(.001,best));
+    p.a+=yaw*step;
+    p.pitch+=pitch*step;
+    return true;
+  }
   function hurt(scene,amount){
     const damage=amount*scene.rules.enemy*(scene.active.includes(2)?.5:1);
     scene.player.hp=Math.max(0,scene.player.hp-damage);
     scene.damage=1;
   }
-  return {weapons,strike,advance,equip,hurt};
+  return {weapons,strike,advance,assist,equip,hurt};
 })(typeof module!=="undefined"&&module.exports?require("./room"):Room,
    typeof module!=="undefined"&&module.exports?require("./movement"):Movement);
 if(typeof module!=="undefined"&&module.exports)module.exports=Combat;
@@ -2464,7 +2630,7 @@ const Sound=(()=>{
       note.connect(level);level.connect(master);note.start(t);note.stop(t+.34);
     }
   }
-  return {init,shot,motor,toggle,draw,cast,raiseHammer,slam,shell,coins};
+  return {init,shot,motor,toggle,draw,cast,raiseHammer,slam,shell,coins,get enabled(){return enabled}};
 })();
 
 </script>
@@ -4131,14 +4297,15 @@ function makeRenderer(canvas) {
     paint(dynamic,data.length);
   }
   const hud=document.getElementById("hud"), c=hud.getContext('2d');
+  const mobile=window.SiteUI?.touch;
   let W=hud.width,H=hud.height,edge,focal;
   function resize(){
     const ratio=window.SiteUI?canvas.clientWidth/Math.max(1,canvas.clientHeight):16/9;
     if(!ratio)return;
-    W=Math.max(960,Math.round(720*ratio));
+    W=mobile?Math.max(560,Math.min(1680,Math.round(canvas.clientWidth*1.6))):Math.max(960,Math.round(720*ratio));
     H=Math.round(W/ratio);
     hud.width=W;hud.height=H;
-    const scale=Math.min(1,Math.sqrt(1500000/(W*H)));
+    const scale=Math.min(1,Math.sqrt((mobile?840000:1500000)/(W*H)));
     canvas.width=Math.round(W*scale);canvas.height=Math.round(H*scale);
     gl.viewport(0,0,canvas.width,canvas.height);
     focal=Math.min(W*.66,H*.7645);
@@ -4151,7 +4318,7 @@ function makeRenderer(canvas) {
   if(window.SiteUI)new ResizeObserver(()=>{needsResize=true}).observe(canvas);
   function label(msg,x,y,size,color,align='left'){
     c.fillStyle=color;c.textAlign=align;
-    c.font='bold '+size+'px system-ui';c.fillText(msg,x,y);
+    c.font='bold '+size+'px system-ui';c.fillText(Locale.text(msg),x,y,W-28);
   }
   function drawHall(zone,camera,y){
     const r=zone.room;
@@ -4243,18 +4410,22 @@ function makeRenderer(canvas) {
         }else label("!",x,y-15,37,'#ffb256','center');
       }
     }
-    c.fillStyle="#090612a8";c.fillRect(24,H-79,307,54);
-    c.fillStyle="#702239";c.fillRect(102,H-58,212,12);
-    c.fillStyle="#ff5c51";c.fillRect(102,H-58,212*p.hp/100,12);
-    label(String(p.hp),39,H-42,27,"#fff4dd");
+    if(!mobile){
+      c.fillStyle="#090612a8";c.fillRect(24,H-79,307,54);
+      c.fillStyle="#702239";c.fillRect(102,H-58,212,12);
+      c.fillStyle="#ff5c51";c.fillRect(102,H-58,212*p.hp/100,12);
+      label(String(p.hp),39,H-42,27,"#fff4dd");
+    }
+    const offset=mobile?Math.round((W<=H?Math.min(canvas.clientHeight*.41,100+Math.min(61,canvas.clientWidth*.12)*3.1):62)*W/canvas.clientWidth):0;
     const boss=enemies.find(m=>m.boss);
-    if(!scene.camp)label(!enemies.length?"ЗАЛ ЗАЧИЩЕН":"ВРАГОВ   "+enemies.length,30,46,22,"#ffe4b2");
-    if(scene.goldTime>0)label(scene.goldGain,32,H-94-27*scene.active.length,20,"#ffcf6a");
+    if(!scene.camp&&!(mobile&&boss))label(!enemies.length?"ЗАЛ ЗАЧИЩЕН":"ВРАГОВ   "+enemies.length,mobile?21:30,mobile?88:46,22,"#ffe4b2");
+    if(scene.goldTime>0)label(scene.goldGain,mobile?W/2:32,mobile?158:H-94-27*scene.active.length,20,"#ffcf6a",mobile?"center":"left");
     if(boss){
-      label(Fighters.names[scene.floor],W/2,36,23,"#ffe0b0","center");
-      c.fillStyle="#27141b";c.fillRect(W/2-195,48,390,6);
-      c.fillStyle=boss.shield?"#4cffe5":"#cf3a36";c.fillRect(W/2-195,48,390*boss.hp/boss.max,6);
-      if(boss.shield)label("ЩИТ   ·   СКЕЛЕТОВ   "+enemies.filter(m=>m.minion).length,W/2,80,19,"#80ffe9","center");
+      const dy=mobile&&W<1000?68:0;
+      label(Fighters.names[scene.floor],W/2,36+dy,23,"#ffe0b0","center");
+      c.fillStyle="#27141b";c.fillRect(W/2-195,48+dy,390,6);
+      c.fillStyle=boss.shield?"#4cffe5":"#cf3a36";c.fillRect(W/2-195,48+dy,390*boss.hp/boss.max,6);
+      if(boss.shield)label("ЩИТ   ·   СКЕЛЕТОВ   "+enemies.filter(m=>m.minion).length,W/2,80+dy,19,"#80ffe9","center");
     }
     if(p.slide>0||p.run>.5)label(p.slide>0?"ПОДКАТ":"БЕГ",W-30,46,22,"#ffe4b2","right");
     if(p.frost>0)label("ЗАМЕДЛЕНИЕ",W-30,76,19,"#9ce7ff","right");
@@ -4263,7 +4434,7 @@ function makeRenderer(canvas) {
     const danger=enemies.filter(m=>m.focus&&Ranged.inside(m.focus,p)).sort((a,b)=>a.wind-b.wind);
     for(const [i,m] of danger.entries()){
       const spec=Ranged.attacks[m.focus.type],color="#"+spec.color.toString(16).padStart(6,"0");
-      const x=W/2,base=H-41-i*47;
+      const x=W/2,base=H-offset-41-i*47;
       c.fillStyle="#100b10e6";c.fillRect(x-104,base-33,208,42);
       const dial=(end,tint)=>{
         c.strokeStyle=tint;c.lineWidth=3;c.beginPath();
@@ -4291,15 +4462,15 @@ function makeRenderer(canvas) {
       }
       if(options.length){
         const door=options.sort((a,b)=>b.score-a.score)[0].d;
-        const txt=Passages.label(door);
+        const txt=Locale.text(Passages.label(door,window.SiteUI?.names));
         c.font="bold 22px system-ui";
         const w=c.measureText(txt).width+44;
-        c.fillStyle="#0d0a18d9";c.fillRect((W-w)/2,H-82,w,46);
-        label(txt,W/2,H-52,22,door.kind==="side"?"#e8c1ff":door.kind==="back"||door.kind==="up"?"#95dcff":"#91ffd1","center");
+        c.fillStyle="#0d0a18d9";c.fillRect((W-w)/2,H-offset-82,w,46);
+        label(txt,W/2,H-offset-52,22,door.kind==="side"?"#e8c1ff":door.kind==="back"||door.kind==="up"?"#95dcff":"#91ffd1","center");
       }
     }
-    scene.active.forEach((item,i)=>label(Dungeon.contents[item],32,H-94-27*i,21,item===1?"#ffb464":"#92daff"));
-    if(notice)label(notice,W/2,88,Math.min(26,Math.floor(W/52)),"#ffdd9a","center");
+    scene.active.forEach((item,i)=>label(Dungeon.contents[item],mobile?W-30:32,mobile?142+i*28:H-94-27*i,21,item===1?"#ffb464":"#92daff",mobile?"right":"left"));
+    if(notice)label(notice,W/2,mobile?(boss&&W<1000?184:119):88,mobile?22:Math.min(26,Math.floor(W/52)),"#ffdd9a","center");
     if(scene.camp){
       for(const [obj,h,name] of [[Camp.shop,3.55,"Торговец"],[Camp.bed,1.32,"Лежанка"],[Camp.altar,2.88,"Алтарь"],
         [{x:0,y:0},1.95,scene.lit?"Сохранено":"Костёр"]]){
@@ -4316,20 +4487,25 @@ function makeRenderer(canvas) {
       }
       return;
     }
-    const current=Combat.weapons[slot],ammo=scene.ammo;
-    const loading=slot===1&&scene.gear.shell;
-    const left=ammo.loaded[slot],stock=ammo.reserve[slot],saw=slot===2;
-    c.fillStyle="#090612dd";c.fillRect(W-355,H-79,331,54);
-    label((slot+1)+"   "+current.name.toUpperCase(),W-340,H-45,21,"#fff0d3");
-    const sword=slot===3,rune=Dungeon.runes[scene.enchant[slot]];
-    const count=sword?(scene.swing>0?"ВЗМАХ":"ГОТОВ"):Ammo.display(ammo,slot)+(saw?"  ×"+stock:"  /  "+stock);
-    label(count,W-40,H-45,22,sword||left?"#ffdb98":"#ff8273","right");
-    if(rune)label(rune.label.toUpperCase(),W-34,H-126,18,"#"+rune.color.toString(16).padStart(6,"0"),"right");
-    if(loading)label("ЗАРЯДКА   "+left+" / 7",W-34,H-94,20,"#ffdd9a","right");
-    else if(!sword&&!left&&scene.gear.lift===1)label(stock?(saw?"R  ·  ЗАПРАВИТЬ":"R  ·  ЗАРЯДИТЬ"):
-      (saw?"НУЖНА КАНИСТРА":"НЕТ ПАТРОНОВ"),W-34,H-94,20,"#ffbc89","right");
-    c.fillStyle=left<=Ammo.capacity[slot]*.2?"#ff6a50":"#e4b575";
-    c.fillRect(W-355,H-28,331*(scene.gear.lift<1?scene.gear.lift:sword?1-scene.swing/current.interval:left/Ammo.capacity[slot]),3);
+    if(!mobile){
+      const current=Combat.weapons[slot],ammo=scene.ammo;
+      const loading=slot===1&&scene.gear.shell;
+      const left=ammo.loaded[slot],stock=ammo.reserve[slot],saw=slot===2;
+      c.fillStyle="#090612dd";c.fillRect(W-355,H-79,331,54);
+      label((slot+1)+"   "+current.name.toUpperCase(),W-340,H-45,21,"#fff0d3");
+      const sword=slot===3,rune=Dungeon.runes[scene.enchant[slot]];
+      const count=sword?(scene.swing>0?"ВЗМАХ":"ГОТОВ"):Ammo.display(ammo,slot)+(saw?"  ×"+stock:"  /  "+stock);
+      label(count,W-40,H-45,22,sword||left?"#ffdb98":"#ff8273","right");
+      if(rune)label(rune.label.toUpperCase(),W-34,H-126,18,"#"+rune.color.toString(16).padStart(6,"0"),"right");
+      if(loading)label("ЗАРЯДКА   "+left+" / 7",W-34,H-94,20,"#ffdd9a","right");
+      else if(!sword&&!left&&scene.gear.lift===1)label(stock?(saw?"R  ·  ЗАПРАВИТЬ":"R  ·  ЗАРЯДИТЬ"):
+        (saw?"НУЖНА КАНИСТРА":"НЕТ ПАТРОНОВ"),W-34,H-94,20,"#ffbc89","right");
+      c.fillStyle=left<=Ammo.capacity[slot]*.2?"#ff6a50":"#e4b575";
+      c.fillRect(W-355,H-28,331*(scene.gear.lift<1?scene.gear.lift:sword?1-scene.swing/current.interval:left/Ammo.capacity[slot]),3);
+    }else if(scene.assisted){
+      c.strokeStyle="#ffbc5e";c.lineWidth=2;
+      c.beginPath();c.arc(W/2,H/2,18,0,Math.PI*2);c.stroke();
+    }
     c.globalAlpha=1-p.aim;
     if(slot===1){
       c.strokeStyle=scene.hit>0?"#ff7248":"#fff7cdc4";c.lineWidth=1.6;
@@ -4353,6 +4529,7 @@ function makeRenderer(canvas) {
 <script>
 function openMap(game){
   const D=Dungeon,$=id=>document.getElementById(id);
+  const name=id=>window.SiteUI?.names?D.template(id).name:"Зал № "+id;
   const controls=$("levels"), chart=$("chart");
   controls.replaceChildren();
   const floor=D.floorOf(game,game.current);
@@ -4365,7 +4542,7 @@ function openMap(game){
   const describe=v=>[D.ornaments[v.wall],D.supplies[v.stock],D.contents[v.item]].join("  ·  ");
   function inspect(id){
     const current=id===game.current, done=game.cleared.includes(id);
-    $("hallName").textContent=D.template(id).name+(current?(game.camp?"  ·  Вы в пещере за ареной":"  ·  Вы здесь"):"")+(done?"  ·  Зачищено":"");
+    $("hallName").textContent=name(id)+(current?(game.camp?"  ·  Вы на привале":"  ·  Вы здесь"):"")+(done?"  ·  Зачищено":"");
     const look=game.history[id];
     $("now").textContent="Сейчас — "+(D.hasSupplies(game,id)?describe(look):
       D.ornaments[look.wall]+"  ·  "+(game.taken.includes(id)?"Припасы собраны":"Припасов нет"));
@@ -4375,8 +4552,7 @@ function openMap(game){
   }
   function show(level){
     const f=game.floors[level];
-    const depth=D.depths[level];
-    $("domain").textContent="Этаж "+(level+1)+" · "+depth.name+" · "+depth.boss;
+    $("domain").textContent="Этаж "+(level+1)+" · Зачищено "+[...D.rooms(f),f.boss].filter(id=>game.cleared.includes(id)).length+" из 9";
     for(const [i,b] of [...controls.children].entries())b.setAttribute("aria-pressed",String(i===level));
     chart.replaceChildren();
     const ns="http://www.w3.org/2000/svg";
@@ -4398,7 +4574,7 @@ function openMap(game){
     for(const r of [...route,...f.side]){
       const {id}=r;
       const b=button(chart,id===f.boss?"♛":String(id).padStart(2,"0"),()=>inspect(id));
-      b.setAttribute("aria-label",D.template(id).name+(id===game.current?", вы здесь":"")+(game.before[id]?", знакомый зал":""));
+      b.setAttribute("aria-label",name(id)+(id===game.current?", вы здесь":"")+(game.before[id]?", знакомый зал":""));
       b.dataset.id=id;b.dataset.current=id===game.current;b.dataset.boss=id===f.boss;
       b.dataset.old=Boolean(game.before[id]);b.dataset.cleared=game.cleared.includes(id);
       b.style.left=(x(r)/6)+"%";b.style.top=(y(r)/3.2)+"%";
@@ -4407,7 +4583,7 @@ function openMap(game){
   }
   game.floors.forEach((f,i)=>{
     const b=button(controls,String(i+1),()=>show(i));
-    b.title="Этаж "+(i+1)+" · "+D.depths[i].name;
+    b.title="Этаж "+(i+1);
     if(f.boss===game.checkpoint){
       b.title+=" · Костёр возрождения";
       b.dataset.fire="true";
@@ -4534,13 +4710,13 @@ const Inventory=(()=>{
           const next=buy(i);
           if(game===next)return;
           game=next;
-          update(Dungeon.contents[i]+" — в инвентаре. Открой его клавишей Tab.");
+          update(Dungeon.contents[i]+(window.SiteUI?.touch?" — в инвентаре.":" — в инвентаре. Открой его клавишей Tab."));
         };
       });
     }
     shop.querySelector(".bag-close").onclick=leave;
     shop.oncancel=e=>{e.preventDefault();leave()};
-    update(game.gold<Dungeon.prices[0]?"Не хватает золота. Собирай монеты с поверженных врагов.":"Покупки попадают в инвентарь. Используй их через Tab.");
+    update(game.gold<Dungeon.prices[0]?"Не хватает золота. Собирай монеты с поверженных врагов.":window.SiteUI?.touch?"Покупки попадают в инвентарь.":"Покупки попадают в инвентарь. Используй их через Tab.");
     shop.showModal();
   }
   function altar(game,slot,change,leave){
@@ -4596,16 +4772,491 @@ const Inventory=(()=>{
 
 </script>
 <script>
+// Русские подписи остаются исходными данными игры. Переводим только представление.
+const Locale=(()=>{
+  const words=new Map();
+  words.set("Поверни телефон","Rotate your phone");
+  words.set("Игра работает только в горизонтальном положении.","The game runs in landscape only.");
+  const pairs=[["Разгром","Razgrom"],
+    ["Три жизни","Three Lives"],
+    ["Главное меню","Main menu"],
+    ["Выбери сложность","Choose difficulty"],
+    ["Играть","Play"],
+    ["Продолжить","Continue"],
+    ["Настройки","Settings"],
+    ["Управление","Controls"],
+    ["Назад","Back"],
+    ["В меню","Main menu"],
+    ["Версия","Version"],
+    ["Закрыть","Close"],
+    ["Язык / Language","Language / Язык"],
+    ["Выключить звук","Mute"],
+    ["Включить звук","Unmute"],
+    ["На весь экран","Full screen"],
+    ["Выйти из полноэкранного режима","Exit full screen"],
+    ["Обучение после выбора сложности","Tutorial after difficulty selection"],
+    ["Названия комнат","Room names"],
+    ["Помощь с прицелом","Aim assist"],
+    ["Чувствительность","Sensitivity"],
+    ["Размер кнопок","Button size"],
+    ["Настройки действуют до закрытия страницы.","Settings last until this page is closed."],
+    ["Обучение","Tutorial"],
+    ["Пропустить","Skip"],
+    ["Далее","Next"],
+    ["В бой","Fight"],
+    ["Загрузить","Load"],
+    ["Сохранить в слот","Save to slot"],
+    ["Перезаписать","Overwrite"],
+    ["Игра сохранена","Game saved"],
+    ["Сохранить игру","Save game"],
+    ["Сохранить","Save"],
+    ["Предыдущее сохранение в этом слоте будет заменено.","This will replace the previous save in this slot."],
+    ["Загрузка заменит текущий автосейв. Другие слоты сохранятся.","Loading replaces the current autosave. Other slots stay intact."],
+    ["Название до 13 символов.","Use up to 13 characters."],
+    ["Название","Name"],
+    ["Повреждено","Corrupted"],
+    ["Пусто","Empty"],
+    ["Слот изменился. Открой список заново.","Slot changed. Reopen the list."],
+    ["Хранилище недоступно. Проверь свободное место и разрешения.","Storage unavailable. Check available space and permissions."],
+    ["Автосохранение недоступно. Прогресс хранится до закрытия страницы.","Autosave unavailable. Progress lasts until this page is closed."],
+    ["Для запуска нужен WebGL 2. Открой игру в браузере с включённым аппаратным ускорением.","WebGL 2 required. Enable hardware acceleration or update your browser."],
+    ["Казуальная","Casual"],
+    ["Обычная","Normal"],
+    ["Сложная","Hard"],
+    ["Кошмарная","Nightmare"],
+    ["Предметы","Loot"],
+    ["Твой урон","Your damage"],
+    ["Урон врагов","Enemy damage"],
+    ["Подземелье","Dungeon"],
+    ["Вид от первого лица","First-person view"],
+    ["Начать игру","Start"],
+    ["Испытать гибель","Test death"],
+    ["Движение","Move"],
+    ["Мышь","Mouse"],
+    ["Обзор","Look around"],
+    ["Бег","Sprint"],
+    ["ЛКМ","LMB"],
+    ["Атака с клавиатуры","Keyboard attack"],
+    ["Атака","Attack"],
+    ["Подкат","Slide"],
+    ["ПКМ","RMB"],
+    ["Прицел","Aim"],
+    ["Пробел","Space"],
+    ["Прыжок","Jump"],
+    ["Зарядить / заправить","Reload / refuel"],
+    ["Смена оружия","Switch weapons"],
+    ["Действие на привале","Interact at camp"],
+    ["Звук","Sound"],
+    ["Пауза","Pause"],
+    ["Инвентарь","Inventory"],
+    ["Сумка","Bag"],
+    ["Карта подземелья","Dungeon map"],
+    ["Карта","Map"],
+    ["Забег","Run"],
+    ["Этаж","Floor"],
+    ["Жизней осталось","Lives left"],
+    ["Привал между этажами","Camp between floors"],
+    ["Пещера у костра","Campfire cave"],
+    ["К привалу","To camp"],
+    ["Привал","Camp"],
+    ["Зал №","Room #"],
+    ["Золотой контур — ваш зал","Gold outline — your room"],
+    ["Зелёный — зачищен","Green — cleared"],
+    ["Знакомый зал","Familiar room"],
+    ["Босс","Boss"],
+    ["Вы здесь","You are here"],
+    ["Вы на привале","You are at camp"],
+    ["Сейчас","Now"],
+    ["Прошлый забег","Previous run"],
+    ["В прошлом забеге этого зала не было.","This room was absent from your last run."],
+    ["Ворота закрыты","Gates sealed"],
+    ["Оружие заряжено","Weapons loaded"],
+    ["ЗАЛ ЗАЧИЩЕН","ROOM CLEARED"],
+    ["Зачищено","Cleared"],
+    ["ВРАГОВ","ENEMIES"],
+    ["Костёр возрождения","Respawn point"],
+    ["Выход из подземелья","Dungeon exit"],
+    ["Назад на арену","Back to arena"],
+    ["Спуск на следующий этаж","Descend to the next floor"],
+    ["Вернуться этажом выше","Return to the floor above"],
+    ["Боковой проход","Side passage"],
+    ["Вернуться","Go back"],
+    ["Дальше","Go forward"],
+    ["Подземелье пройдено","Dungeon complete"],
+    ["Все десять стражей повержены. Зачищено залов","All ten guardians defeated. Rooms cleared"],
+    ["Следующий забег","Next run"],
+    ["ПОТРАЧЕНО","WASTED"],
+    ["Третья гибель. Впереди новое подземелье. Первый зал прошлого забега теперь на","Three deaths. A new dungeon awaits. The previous entrance is now on floor"],
+    ["-м этаже.","."],
+    ["Начать забег","Start run"],
+    ["Гибель","Death"],
+    ["Возвращение к костру после этажа","Returning to the campfire after floor"],
+    ["Возвращение ко входу в зал.","Returning to the entrance."],
+    ["Зачищенные комнаты сохранены.","Cleared rooms saved."],
+    ["Вернуться к костру","Return to campfire"],
+    ["Попробовать снова","Try again"],
+    ["Страж повержен","Guardian defeated"],
+    ["Путь открыт","Path open"],
+    ["Зал зачищен","Room cleared"],
+    ["Проходы открыты","Gates open"],
+    ["Костяной щит","Bone shield"],
+    ["Щит разрушен","Shield broken"],
+    ["Уклоняйся!","Dodge!"],
+    ["ЩИТ","SHIELD"],
+    ["СКЕЛЕТОВ","SKELETONS"],
+    ["ПЛАМЕННЫЙ","BURNING"],
+    ["ЗАМОРОЖЕН","FROZEN"],
+    ["ОТРАВЛЕННЫЙ","POISONED"],
+    ["ЗАМЕДЛЕНИЕ","SLOWED"],
+    ["ОТРАВЛЕНИЕ","POISONED"],
+    ["Стрела","Arrow"],
+    ["Огонь","Fire"],
+    ["Лёд","Ice"],
+    ["Веер","Fan"],
+    ["Магия","Magic"],
+    ["Кость","Bone"],
+    ["Здоровье уже полное","Already at full health"],
+    ["Здоровье полное","Full health"],
+    ["Здоровье","Health"],
+    ["Мешочек золота","Gold pouch"],
+    ["Монет в мешочке","Gold in pouch"],
+    ["Боезапас и топливо","Ammo and fuel"],
+    ["Выбор","Select"],
+    ["Подтвердить","Confirm"],
+    ["Сундук","Chest"],
+    ["Бочки","Barrels"],
+    ["Ящики","Crates"],
+    ["Амфоры","Amphorae"],
+    ["Знамёна","Banners"],
+    ["Щиты","Shields"],
+    ["Цепи","Chains"],
+    ["Подвесные чаши","Hanging braziers"],
+    ["Припасы собраны","Supplies collected"],
+    ["Припасов нет","No supplies"],
+    ["Припасы","Supplies"],
+    ["Лечебное зелье","Healing potion"],
+    ["Руна огня","Fire rune"],
+    ["Руна защиты","Protection rune"],
+    ["Восстанавливает до","Restores up to"],
+    ["ед. здоровья.","HP."],
+    ["Удваивает урон пулемёта и дробовика.","Doubles machine gun and shotgun damage."],
+    ["Вдвое снижает входящий урон.","Halves incoming damage."],
+    ["Активно","Active"],
+    ["Нет в запасе","None left"],
+    ["Использовать","Use"],
+    ["Канистры","Fuel cans"],
+    ["по 20 с","20 s each"],
+    ["В запасе","Reserve"],
+    ["патр.","rounds"],
+    ["Взять дробовик и заряжать по одному патрону. Огонь прервёт зарядку.","Load the shotgun one shell at a time. Fire to interrupt."],
+    ["Заправить","Refuel"],
+    ["Зарядить","Reload"],
+    ["Бак полон","Tank full"],
+    ["Заряжено","Loaded"],
+    ["Есть бензин","Fuel left"],
+    ["Ищите у стен припасы с парящим кристаллом.","Look for supplies marked by floating crystals near the walls."],
+    ["Золото можно потратить на привале между этажами.","Spend gold at camp between floors."],
+    ["Зачарования сохраняются до конца забега. Снять их можно на алтаре.","Enchantments last for the run. Remove them at the altar."],
+    ["Пулемёт","Machine gun"],
+    ["Дробовик","Shotgun"],
+    ["Бензопила","Chainsaw"],
+    ["Меч","Sword"],
+    ["Канистра","Fuel can"],
+    ["Заправка","Refueling"],
+    ["Перезарядка","Reloading"],
+    ["В баке ещё есть бензин","Fuel left in the tank"],
+    ["Магазин полон","Magazine full"],
+    ["Нет канистр","No fuel cans"],
+    ["Найдите припасы","Find supplies"],
+    ["Нет запасных патронов","No spare ammo"],
+    ["НУЖНА КАНИСТРА","FUEL CAN NEEDED"],
+    ["НЕТ ПАТРОНОВ","NO AMMO"],
+    ["ЗАРЯДКА","LOADING"],
+    ["ВЗМАХ","SWING"],
+    ["ГОТОВ","READY"],
+    ["усиление действует","boost active"],
+    ["Торговать","Trade"],
+    ["Зачаровать оружие","Enchant weapon"],
+    ["Отдохнуть","Rest"],
+    ["Костёр · сохранить игру","Campfire · save"],
+    ["Торговец","Merchant"],
+    ["Лежанка","Bed"],
+    ["Алтарь рун","Rune altar"],
+    ["Алтарь","Altar"],
+    ["Сохранено","Saved"],
+    ["Костёр","Campfire"],
+    ["Отдых у костра","Resting at camp"],
+    ["После отдыха","Rested"],
+    ["Точка возрождения сохранена","Respawn point saved"],
+    ["Точка действует до закрытия страницы","Respawn point lasts until you close the page"],
+    ["Между этажами","Between floors"],
+    ["Вернуть все жизни","Restore all lives"],
+    ["Все три сердца на месте.","All three hearts are full."],
+    ["Не хватает золота. Нужно ещё","Not enough gold. Still needed"],
+    ["Цена одинакова за одно или два потерянных сердца.","One price for one or two lost hearts."],
+    ["Жизни восстановлены. Потрачено","Lives restored. Spent"],
+    ["зол.","gold"],
+    ["монет.","gold."],
+    ["Лавка у костра","Camp shop"],
+    ["В мешочке","In pouch"],
+    ["Золото","Gold"],
+    ["Купить","Buy"],
+    ["цена","price"],
+    ["в инвентаре.","in inventory."],
+    ["Открой его клавишей Tab.","Press Tab to open it."],
+    ["Не хватает золота. Собирай монеты с поверженных врагов.","Not enough gold. Collect coins from fallen enemies."],
+    ["Покупки попадают в инвентарь.","Purchases go to your inventory."],
+    ["Используй их через Tab.","Press Tab to use them."],
+    ["Выбери оружие","Choose weapon"],
+    ["Снять руну","Remove rune"],
+    ["Оружие без зачарования","No enchantment"],
+    ["Только меч","Sword only"],
+    ["Установлена","Equipped"],
+    ["Зачаровать","Enchant"],
+    ["Заменить","Replace"],
+    ["Руны выпадают с магов. При снятии и замене руна бесплатно возвращается в инвентарь.","Mages drop runes. Removing or replacing a rune returns it to your inventory for free."],
+    ["Предыдущая руна возвращена.","Previous rune returned."],
+    ["возвращена в инвентарь.","returned to inventory."],
+    ["Пламенная руна","Flame rune"],
+    ["Пламя","Flame"],
+    ["Руна заморозки","Frost rune"],
+    ["Заморозка","Frost"],
+    ["Руна отравления","Poison rune"],
+    ["Яд","Poison"],
+    ["Руна зачарования","Light rune"],
+    ["Световой клинок","Light blade"],
+    ["Поджигает цель на 2 секунды, сохраняя урон удара.","Burns the target for 2 seconds in addition to the hit."],
+    ["Вдвое замедляет движение врага на 2 секунды.","Halves enemy speed for 2 seconds."],
+    ["Отравляет цель на 4 секунды и постепенно наносит урон.","Poisons the target for 4 seconds, dealing damage over time."],
+    ["Только для меча. Каждый взмах выпускает световой клинок.","Sword only. Each swing launches a blade of light."],
+    ["Зал каменного стража","Stone Guardian’s Hall"],
+    ["Каменный страж","Stone Guardian"],
+    ["Удар молота","Hammer slam"],
+    ["Двор костяного короля","Bone King’s Court"],
+    ["Костяной король","Bone King"],
+    ["Костяные пики","Bone spikes"],
+    ["Собор безмолвия","Cathedral of Silence"],
+    ["Владыка безмолвия","Lord of Silence"],
+    ["Звон безмолвия","Silent toll"],
+    ["Плавильный зал","Smelting Hall"],
+    ["Кузнец пепла","Ash Smith"],
+    ["Огненная тропа","Fire trail"],
+    ["Хрустальный трон","Crystal Throne"],
+    ["Князь инея","Prince of Frost"],
+    ["Метель","Blizzard"],
+    ["Чумная оранжерея","Plague Greenhouse"],
+    ["Чумной жнец","Plague Reaper"],
+    ["Ядовитая роща","Poison grove"],
+    ["Алтарь прилива","Tidal Altar"],
+    ["Страж прилива","Tide Guardian"],
+    ["Двойной прилив","Double tide"],
+    ["Звёздный купол","Star Dome"],
+    ["Звездочёт","Stargazer"],
+    ["Звездопад","Starfall"],
+    ["Эшафот","Scaffold"],
+    ["Алый палач","Scarlet Executioner"],
+    ["Крест палача","Executioner’s cross"],
+    ["Врата затмения","Eclipse Gate"],
+    ["Владыка бездны","Lord of the Abyss"],
+    ["Затмение","Eclipse"],
+    ["Склеп","Crypt"],
+    ["Бастион","Bastion"],
+    ["Часовня","Chapel"],
+    ["Ротонда","Rotunda"],
+    ["Галерея","Gallery"],
+    ["Арсенал","Armory"],
+    [" из "," of "],
+    [" и "," and "]];
+  for(const [ru,en] of pairs){
+    words.set(ru,en);
+    if(!words.has(ru.toUpperCase()))words.set(ru.toUpperCase(),en.toUpperCase());
+    if(!words.has(ru.toLowerCase()))words.set(ru.toLowerCase(),en.toLowerCase());
+  }
+  const matcher=new RegExp([...words.keys()].sort((a,b)=>b.length-a.length)
+    .map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|"),"g");
+  let english=false;
+  function text(value){
+    if(!english||typeof value!=="string"||!/[а-яё]/i.test(value))return value;
+    return value.replace(matcher,match=>words.get(match)).replace(/(\d),(\d)/g,"$1.$2").replace(/(\d) с(?=\s|$)/g,"$1 s");
+  }
+  // Запоминаем оригинал при замене текста, чтобы можно было сразу вернуть русский.
+  const originals=new WeakMap(),attrs=["title","aria-label","alt"];
+  function translate(node,attr){
+    const value=attr?node.getAttribute(attr):node.data;
+    if(!value)return;
+    const saved=originals.get(node)?.[attr];
+    const original=saved?.out===value?saved.source:value;
+    const out=text(original);
+    if(out===value)return;
+    if(!originals.has(node))originals.set(node,{});
+    originals.get(node)[attr]={source:original,out};
+    if(attr)node.setAttribute(attr,out);
+    else node.data=out;
+  }
+  const exclude="script,style,[translate=no],option,#guideBody,#lessonText,#lessonTitle,#hotbar span";
+  function visit(node){
+    if(node.nodeType===3){translate(node);return}
+    if(node.nodeType!==1||node.matches(exclude))return;
+    for(const attr of attrs)if(node.hasAttribute(attr))translate(node,attr);
+    for(const child of node.childNodes)visit(child);
+  }
+  const observer=new MutationObserver(changes=>{
+    for(const change of changes){
+      const target=change.target.nodeType===3?change.target.parentElement:change.target;
+      if(!target||target.closest(exclude))continue;
+      if(change.type==="attributes")translate(target,change.attributeName);
+      else if(change.type==="characterData")translate(change.target);
+      else for(const child of change.addedNodes)visit(child);
+    }
+  });
+  function set(language){
+    observer.disconnect();english=language==="en";
+    document.documentElement.lang=language;
+    visit(document.body);visit(document.querySelector("title"));
+    if(english)observer.observe(document.body,{subtree:true,characterData:true,childList:true,attributeFilter:attrs});
+  }
+  return {set,text};
+})();
+
+</script>
+<script>
+// Ручные снимки у костра не участвуют в автосохранении текущего забега.
+const Saves=((Dungeon)=>{
+  const segmenter=typeof Intl.Segmenter==="function"?new Intl.Segmenter(undefined,{granularity:"grapheme"}):null;
+  const letters=s=>segmenter?Array.from(segmenter.segment(s),c=>c.segment):Array.from(s);
+  const clip=s=>letters(s).slice(0,13).join("");
+  const key=i=>"razgrom.slot.v1."+i;
+  function read(raw){
+    if(raw===null)return null;
+    try{
+      const data=JSON.parse(raw);
+      const game=Dungeon.restore(data.game);
+      if(!game?.camp||game.finished||game.checkpoint!==game.current||
+        !Number.isInteger(data.weapon)||data.weapon<0||data.weapon>3||
+        typeof data.name!=="string"||clip(data.name)!==data.name||!Number.isFinite(data.time))throw Error();
+      return {...data,game};
+    }catch{return {broken:true}}
+  }
+  function open(game,weapon,done){
+    const $=id=>document.getElementById(id);
+    const dialog=$("slots"),form=$("slotForm"),field=$("saveName"),list=$("slotList");
+    const warning=dialog.querySelector(".warning"),saving=!!game;
+    const english=document.documentElement.lang==="en";
+    const error=()=>warning.textContent="Хранилище недоступно. Проверь свободное место и разрешения.";
+    $("slotsTitle").textContent=saving?"Сохранить игру":"Загрузить";
+    $("nameRow").hidden=!saving;
+    form.hidden=true;warning.textContent="";list.replaceChildren();
+    function count(){
+      field.value=clip(field.value);
+      $("nameCount").textContent=letters(field.value).length+" / 13";
+    }
+    field.oninput=e=>{if(!e.isComposing)count()};
+    field.oncompositionend=count;
+    for(let i=0;i<3;i++){
+      const button=document.createElement("button");
+      button.innerHTML="<b></b><span><strong translate='no' dir='auto'></strong><small></small></span>";
+      const title=button.querySelector("strong"),sub=button.querySelector("small");
+      button.dataset.slot=i;button.querySelector("b").textContent="0"+(i+1);
+      const fallback=(english?"Slot ":"Слот ")+(i+1);
+      let raw;
+      try{raw=localStorage.getItem(key(i))}catch{error();button.disabled=true;raw=null}
+      const record=read(raw);
+      title.textContent=record?.name||fallback;
+      if(record?.game){
+        const g=record.game,floor=Dungeon.floorOf(g,g.current)+1;
+        sub.textContent="Этаж "+floor+" → "+(floor+1)+" · "+Dungeon.modes[g.mode].name+" · "+
+          new Date(record.time).toLocaleString(english?"en-GB":"ru-RU",{dateStyle:"short",timeStyle:"short"});
+      }else{
+        sub.textContent=record?"Повреждено":"Пусто";
+        if(!saving)button.disabled=true;
+      }
+      button.onclick=()=>{
+        for(const row of list.children)row.setAttribute("aria-pressed",String(row===button));
+        form.hidden=false;warning.textContent="";
+        $("slotPrompt").textContent=saving?(record?"Предыдущее сохранение в этом слоте будет заменено.":"Название до 13 символов."):"Загрузка заменит текущий автосейв. Другие слоты сохранятся.";
+        $("slotConfirm").textContent=saving?(record?"Перезаписать":"Сохранить"):"Загрузить";
+        if(saving){
+          field.placeholder=fallback;field.value=record?.name||"";count();field.focus();field.select();
+        }
+        form.onsubmit=e=>{
+          e.preventDefault();
+          try{
+            if(localStorage.getItem(key(i))!==raw){
+              warning.textContent="Слот изменился. Открой список заново.";return;
+            }
+            if(saving){
+              const data=JSON.stringify({name:clip(field.value).trim()||fallback,game,weapon,time:Date.now()});
+              if(!read(data)?.game)throw Error();
+              localStorage.setItem(key(i),data);
+            }
+          }catch{error();return}
+          dialog.close();
+          if(saving)done(i);
+          else done(record.game,record.weapon);
+        };
+        $("slotConfirm").scrollIntoView({block:"nearest"});
+      };
+      list.append(button);
+    }
+    dialog.showModal();
+  }
+  return {open,read,clip};
+ })(typeof module!=="undefined"&&module.exports?require("./dungeon"):Dungeon);
+if(typeof module!=="undefined"&&module.exports)module.exports=Saves;
+
+</script>
+<script>
 // Вход в игру и элементы управления для браузера.
 window.SiteUI=(()=>{
   const $=id=>document.getElementById(id);
-  const touch=matchMedia("(pointer:coarse)").matches;
+  const app=!!$("touchpad")&&location.hostname==="appassets.androidplatform.net";
+  const touch=app;
+  const prefKey="razgrom.settings.v1";
+  const prefs={language:"ru",sound:true,names:false,tutorial:true,assist:true,sensitivity:100,buttonSize:100};
+  let savedPrefs;
+  try{savedPrefs=JSON.parse(localStorage.getItem(prefKey))}catch{}
+  function persist(){
+    try{localStorage.setItem(prefKey,JSON.stringify(prefs))}
+    catch{$("settings").querySelector(".warning").textContent="Настройки действуют до закрытия страницы."}
+  }
+  for(const key of ["tutorial","names","sound","assist"]){
+    if(typeof savedPrefs?.[key]==="boolean")prefs[key]=savedPrefs[key];
+    const toggle=$(key+"Toggle");
+    if(!toggle)continue;
+    toggle.checked=prefs[key];
+    toggle.onchange=()=>{
+      if(key==="sound"){$("sound").click();return}
+      prefs[key]=toggle.checked;persist();
+    };
+  }
+  if(!prefs.sound)Sound.toggle();
+  for(const key of ["sensitivity","buttonSize"]){
+    const range=$(key);
+    if(!range)continue;
+    range.value=Number.isFinite(savedPrefs?.[key])?savedPrefs[key]:100;
+    const set=()=>{
+      prefs[key]=Number(range.value);
+      range.nextElementSibling.textContent=range.value+"%";
+      if(key==="buttonSize")$("touchpad").style.setProperty("--size",range.value/100);
+    };
+    set();range.oninput=()=>{set();persist()};
+  }
+  const language=$("language");
+  language.value=savedPrefs?.language==="en"?"en":"ru";
+  function translate(){
+    prefs.language=language.value;
+    Locale.set(prefs.language);
+  }
+  language.onchange=()=>{translate();persist()};
+  document.body.classList.toggle("app",app);
+  $("androidLink").hidden=app||location.protocol==="file:";
+  if(touch)$("stage").append($("touchpad"));
   document.body.classList.toggle("touch",touch);
   $("stats").insertBefore($("title"),$("lives"));
   $("stats").append($("begin"));
   document.body.append($("storage"));
-  if(innerWidth<620){
-    $("bagKey").firstChild.nodeValue="Припасы";
+  if(touch){
+    $("bagKey").firstChild.nodeValue="Сумка";
     $("mapKey").textContent="Карта";
   }
   for(let i=0;i<32;i++){
@@ -4613,14 +5264,98 @@ window.SiteUI=(()=>{
     spark.style.cssText="left:"+Math.random()*91+"%;top:"+(44+Math.random()*75)+"%;animation-delay:-"+Math.random()*11+"s;animation-duration:"+(6+Math.random()*7)+"s";
     $("sparks").append(spark);
   }
-  const inMenu=()=>document.body.classList.contains("at-menu")||$("guide").open;
+  const inMenu=()=>document.body.classList.contains("at-menu")||!!document.querySelector("#settings[open],#lesson[open],#guide[open],#slots[open],#rotate[open]");
+  const en=()=>prefs.language==="en";
+  function steps(){
+    const pages=en()?[
+      ["Explore",touch?"Move with the left stick. Push it to the edge to sprint. Drag anywhere in the hall to look around.":"Move with WASD, hold Shift to sprint and use the mouse to look around. The arrow keys also turn the camera."],
+      ["Take aim",touch?"Hold the red button and drag to aim while attacking. Tap the scope to zoom. Aim assist helps the machine gun and shotgun.":"Left click or hold F to attack. Hold the right mouse button to aim the machine gun or shotgun."],
+      ["Switch weapons",touch?"Tap one of the four weapons below. Tap the circular arrow to reload or refuel. The sword needs no ammo.":"Use 1–4 or the wheel to switch weapons. Press R to reload or refuel. The sword needs no ammo."],
+      ["Dodge",touch?"Move out of glowing circles. Tap the up arrow to jump or the sliding figure to slide. Clear the hall and walk through an open arch.":"Step out of glowing circles. Jump with Space or slide with C. Clear the hall and walk through an open arch."],
+      ["Stock up",touch?"Walk up to crystals, gold and runes. Open Bag to use supplies. Map shows cleared rooms. Tap Pause for settings.":"Walk up to crystals, gold and runes. Use Tab for inventory, M for the map and Esc for settings in the pause menu."],
+      ["Make camp","After a boss, rest on the hay, trade or enchant a weapon. Use the fire to set a checkpoint, save to a slot or recover lost lives for 35 gold. Three deaths start a new run."]
+    ]:[
+      ["Движение",touch?"Веди левый джойстик до края, чтобы бежать. Проведи пальцем по залу, чтобы повернуть камеру.":"Ходи клавишами WASD. Зажми Shift, чтобы бежать. Поворачивай камеру мышью или стрелками."],
+      ["Прицел и огонь",touch?"Зажми красную кнопку для атаки. Двигай палец по ней, чтобы вести огонь на ходу. Кнопка прицела приближает цель. Помощь работает с пулемётом и дробовиком.":"Нажми левую кнопку мыши или F для атаки. Зажми правую кнопку, чтобы прицелиться из пулемёта или дробовика."],
+      ["Смена оружия",touch?"Коснись одного из четырёх видов оружия внизу. Круговая стрелка заряжает оружие или заправляет пилу. Для меча патроны не нужны.":"Выбирай оружие клавишами 1–4 или колёсиком. Нажми R для перезарядки или заправки. Для меча патроны не нужны."],
+      ["Уклонение",touch?"Выбегай из светящихся кругов. Стрелка вверх отвечает за прыжок, фигурка рядом — за подкат. После зачистки пройди через открытую арку.":"Выбегай из светящихся кругов. Пробел отвечает за прыжок, C — за подкат. После зачистки пройди через открытую арку."],
+      ["Припасы",touch?"Подходи к кристаллам, монетам и рунам. Открой сумку, чтобы использовать припасы. На карте видны зачищенные залы. Настройки доступны в паузе.":"Подходи к кристаллам, монетам и рунам. Tab открывает инвентарь, M — карту. Настройки доступны в меню паузы по Esc."],
+      ["Привал","После босса отдохни на сене, загляни к торговцу или алтарю. Костёр даёт точку возрождения, позволяет выбрать слот сохранения и вернуть жизни за 35 монет. После трёх смертей начнётся новый забег."]
+    ];
+    return pages;
+  }
+  const icons=[
+    "M24 3V45M3 24H45M17 10 24 3 31 10M17 38 24 45 31 38M10 17 3 24 10 31M38 17 45 24 38 31",
+    "M24 8a16 16 0 1 1-.01 0M24 2v13M24 33v13M2 24h13M33 24h13M23 24h2",
+    "M18 34 40 12 43 4 35 7 13 29zM8 24l16 16M14 34 5 43M3 40l5 5",
+    "M5 38h38M9 29 24 14 39 29M9 19 24 4 39 19",
+    "M4 20h40v19H4zM4 20v-6l6-6h28l6 6v6M13 8v31M35 8v31M21 20v7h6v-7",
+    "M21 35C6 31 10 21 15 15q0 7 5 6C18 12 27 9 23 3q13 6 9 19l5-6q7 13-9 19M7 37l34 7M7 44l34-7"
+  ];
+  function lesson(mode,done,force=false){
+    if(!force&&!prefs.tutorial){done();return}
+    const pages=steps(),dlg=$("lesson");
+    let step=0;
+    function paint(){
+      const [title,body]=pages[step];
+      $("lessonTitle").textContent=title;$("lessonText").textContent=body;
+      $("lessonStep").textContent=Dungeon.modes[mode].name+"   ·   "+(step+1)+" / "+pages.length;
+      $("lessonIcon").firstElementChild.setAttribute("d",icons[step]);
+      $("progress").style.setProperty("--done",(step+1)*100/pages.length+"%");
+      $("prevLesson").disabled=!step;
+      $("nextLesson").textContent=step===pages.length-1?"В бой":"Далее";
+    }
+    const finish=()=>{dlg.close();done()};
+    dlg.oncancel=e=>{e.preventDefault();finish()};
+    $("skipLesson").onclick=finish;
+    $("nextLesson").onclick=()=>++step===pages.length?finish():paint();
+    $("prevLesson").onclick=()=>{step--;paint()};
+    paint();dlg.showModal();
+  }
+  function guide(){
+    const body=$("guideBody");
+    body.replaceChildren();
+    const pages=steps();
+    if(!touch)pages.splice(0,5);
+    pages.push(...(en()?[
+      ["Supplies","Search for crystals near walls. Fire to interrupt a shotgun reload. A can lasts 20 seconds. Each new floor replenishes magazines and fuel on your first visit."],
+      ["At camp",touch?"Tap the action button near a station. Tap the purse in your bag to count your coins.":"Press E near a station. Hover over the purse in your inventory to count your coins."],
+      ["Runes","Mages sometimes drop runes. You can remove a rune at the altar for free. Only the sword can unleash a blade of light."],
+      ["Saving","The run saves automatically on this device. Save at a campfire to keep a separate copy. Choose Load from the main menu to return to it."]
+    ]:[
+      ["Припасы","Ищи кристаллы у стен. Дробовик заряжается по одному патрону. Огонь прервёт зарядку. Канистры хватает на 20 секунд. При первом спуске на новый этаж магазины и бак пополняются."],
+      ["В пещере",touch?"Нажми кнопку действия рядом с нужным местом. Чтобы узнать запас золота, коснись мешочка в сумке.":"Нажми E у нужного места. Чтобы узнать запас золота, наведи курсор на мешочек в инвентаре."],
+      ["Руны","Руны иногда выпадают с магов. На алтаре можно бесплатно снять руну. Световой клинок доступен только для меча."],
+      ["Сохранение","Забег автоматически сохраняется на устройстве. У костра можно записать его в отдельный слот. Чтобы вернуться к нему, выбери «Загрузить» в главном меню."]
+    ]));
+    for(const [heading,tip] of pages){
+      const p=document.createElement("p"),strong=document.createElement("strong");
+      strong.textContent=heading;p.append(strong," "+tip);body.append(p);
+    }
+    $("guide").showModal();$("guide").scrollTop=0;
+  }
+  function settings(){$("settings").showModal();$("settings").scrollTop=0}
+  $("settingsButton").onclick=settings;
+  function back(){
+    if($("rotate")?.open)return true;
+    const dlg=["slots","guide","settings","lesson","inventory","atlas","altar","shop","firepit"].map($).find(d=>d.open);
+    if(dlg){
+      if(dlg.dispatchEvent(new Event("cancel",{cancelable:true}))&&dlg.open)dlg.close();
+      return true;
+    }
+    if(!$("difficulty").hidden){home();return true}
+    if(inMenu())return false;
+    if($("overlay").hidden)$("begin").click();
+    else if($("overlay").dataset.paused==="true")$("actions").firstElementChild.click();
+    else home();
+    return true;
+  }
   function home(){
     document.body.classList.add("at-menu");
     $("difficulty").hidden=true;
     $("main-buttons").hidden=false;
     $("play").focus({preventScroll:true});
   }
-  function guide(){$("guide").showModal()}
   $("how").onclick=guide;
   $("guide").addEventListener("click",e=>{
     if(e.target!==$("guide"))return;
@@ -4628,7 +5363,9 @@ window.SiteUI=(()=>{
     if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close();
   });
   function showSound(){
-    const active=$("audioState").textContent==="звук включён";
+    const active=Sound.enabled;
+    $("soundToggle").checked=active;
+    if(prefs.sound!==active){prefs.sound=active;persist()}
     $("sound").setAttribute("aria-pressed",String(active));
     $("sound").title=$("sound").ariaLabel=active?"Выключить звук":"Включить звук";
   }
@@ -4636,7 +5373,8 @@ window.SiteUI=(()=>{
     $("audioState").textContent=Sound.toggle()?"звук включён":"звук выключен";
     showSound();
   };
-  $("screen").hidden=!document.fullscreenEnabled;
+  showSound();translate();
+  $("screen").hidden=app||!document.fullscreenEnabled;
   $("screen").onclick=async()=>{
     try{
       if(document.fullscreenElement)await document.exitFullscreen();
@@ -4647,13 +5385,40 @@ window.SiteUI=(()=>{
     $("screen").title=$("screen").ariaLabel=document.fullscreenElement?"Выйти из полноэкранного режима":"На весь экран";
   });
   let stickId=null;
+  const hotbar=touch?Array.from($("hotbar").children):[];
+  const pointers=new Map();
   function reset(){
-    stickId=null;
+    if(!touch)return;
+    pointers.clear();stickId=null;
     ui.forward=ui.side=0;ui.sprint=false;
     $("stick").firstElementChild.style.transform="";
-    $("zoom").classList.remove("pressed");
+    for(const node of $("touchpad").querySelectorAll(".pressed"))node.classList.remove("pressed");
+    $("zoom").setAttribute("aria-pressed","false");
   }
-  function connect(saved,gameMode,chooseMode,launch,action){
+  let previousState="";
+  function status(scene){
+    const {gear,ammo,player,camp}=scene;
+    const state=[prefs.language,player.hp,camp,gear.wanted,!!gear.shell,...ammo.loaded.map(Math.ceil),...ammo.reserve,...scene.enchant].join("|");
+    if(previousState===state)return;
+    previousState=state;
+    $("vitals").style.setProperty("--hp",player.hp+"%");
+    $("hpValue").textContent=player.hp+" HP";
+    $("touchpad").classList.toggle("camp",camp);
+    $("zoom").hidden=gear.wanted>=2;
+    $("charge").hidden=gear.wanted===3;
+    $("charge").classList.toggle("loading",!!gear.shell);
+    $("charge").classList.toggle("empty",ammo.loaded[gear.wanted]===0&&ammo.reserve[gear.wanted]>0);
+    if(camp||gear.wanted>=2){$("zoom").classList.remove("pressed");$("zoom").setAttribute("aria-pressed","false")}
+    hotbar.forEach((b,i)=>{
+      const rune=Dungeon.runes[scene.enchant[i]];
+      const count=i===3?"∞":i===2?Math.ceil(ammo.loaded[i])+(en()?"s ×":"с ×")+ammo.reserve[i]:ammo.loaded[i]+" / "+ammo.reserve[i];
+      if(b.lastElementChild.textContent!==count)b.lastElementChild.textContent=count;
+      b.setAttribute("aria-pressed",String(i===gear.wanted));
+      b.classList.toggle("dry",ammo.loaded[i]===0);
+      b.style.setProperty("--rune",rune?"#"+rune.color.toString(16).padStart(6,"0"):"transparent");
+    });
+  }
+  function connect(saved,gameMode,chooseMode,launch,action,look,resume){
     const format=value=>String(value).replace(".",",");
     const buttons=new Map();
     for(const [key,rule] of Object.entries(Dungeon.modes)){
@@ -4680,6 +5445,17 @@ window.SiteUI=(()=>{
         event.preventDefault();home();
       }
     });
+    $("loadGame").onclick=()=>Saves.open(null,0,(snapshot,weapon)=>{
+      gameMode=snapshot.mode;
+      document.body.classList.remove("at-menu");
+      try{resume(snapshot,weapon);label.textContent="Продолжить"}
+      catch(err){launchError(err)}
+    });
+    function launchError(err){
+      home();
+      $("start-error").textContent="Для запуска нужен WebGL 2. Открой игру в браузере с включённым аппаратным ускорением.";
+      console.error(err);
+    }
     function begin(key){
       gameMode=key;
       chooseMode(key);
@@ -4688,13 +5464,20 @@ window.SiteUI=(()=>{
       try{
         launch();
         label.textContent="Продолжить";
-      }catch(err){
-        home();
-        $("start-error").textContent="Для запуска нужен WebGL 2. Открой игру в браузере с включённым аппаратным ускорением.";
-        console.error(err);
-      }
+      }catch(err){launchError(err)}
     }
     if(!touch)return;
+    const portrait=matchMedia("(orientation: portrait)");
+    function checkOrientation(){
+      const rotate=$("rotate");
+      if(portrait.matches){
+        if($("view").classList.contains("active"))$("begin").click();
+        if(!rotate.open)rotate.showModal();
+      }else if(rotate.open)rotate.close();
+    }
+    $("rotate").oncancel=e=>e.preventDefault();
+    portrait.addEventListener("change",checkOrientation);
+    checkOrientation();
     const stick=$("stick");
     function move(e){
       if(e.pointerId!==stickId)return;
@@ -4708,7 +5491,8 @@ window.SiteUI=(()=>{
       ui.sprint=distance>limit*.94;
     }
     stick.onpointerdown=e=>{
-      stickId=e.pointerId;stick.setPointerCapture(stickId);move(e);
+      if(stickId!==null)return;
+      e.preventDefault();stickId=e.pointerId;stick.setPointerCapture(stickId);move(e);
     };
     stick.onpointermove=move;
     stick.onlostpointercapture=e=>{
@@ -4717,15 +5501,38 @@ window.SiteUI=(()=>{
       stick.firstElementChild.style.transform="";
     };
     for(const button of $("touchpad").querySelectorAll("button")){
+      const id=button.id;
       button.onpointerdown=e=>{
-        e.preventDefault();button.setPointerCapture(e.pointerId);
-        if(button.id==="swap")$("zoom").classList.remove("pressed");
-        action(button.id,button.id==="zoom"?button.classList.toggle("pressed"):true);
+        e.preventDefault();
+        if(pointers.has(button))return;
+        button.setPointerCapture(e.pointerId);
+        pointers.set(button,{id:e.pointerId,x:e.clientX,y:e.clientY});
+        if(button.hasAttribute("data-weapon")){
+          $("zoom").classList.remove("pressed");$("zoom").setAttribute("aria-pressed","false");
+          action("weapon",Number(button.dataset.weapon));return;
+        }
+        if(id==="zoom"){
+          const pressed=button.classList.toggle("pressed");
+          button.setAttribute("aria-pressed",String(pressed));action(id,pressed);
+        }else{button.classList.add("pressed");action(id,true)}
       };
-      button.onlostpointercapture=()=>{if(button.id!=="zoom")action(button.id,false)};
+      button.onpointermove=e=>{
+        const p=pointers.get(button);
+        if(id!=="attack"||p?.id!==e.pointerId)return;
+        look(e.clientX-p.x,e.clientY-p.y);p.x=e.clientX;p.y=e.clientY;
+      };
+      button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>{
+        if(pointers.get(button)?.id!==e.pointerId)return;
+        pointers.delete(button);
+        if(id!=="zoom"){
+          button.classList.remove("pressed");
+          if(id==="attack"||id==="jump")action(id,false);
+        }
+      };
     }
   }
-  const ui={connect,showSound,inMenu,home,guide,touch,reset,forward:0,side:0,sprint:false};
+  const ui={connect,showSound,inMenu,home,guide,touch,reset,back,status,lesson,settings,forward:0,side:0,sprint:false,
+    get names(){return prefs.names},get assist(){return prefs.assist},get sensitivity(){return prefs.sensitivity/100}};
   return ui;
 })();
 
@@ -4744,6 +5551,7 @@ window.SiteUI=(()=>{
   let reloading=false,fuelChanged=false;
   let game,scene,plan,playing=false,fire=false,pending=false,slideQueued=false,last=0,raf;
   let locked=false,drag=null,anchor=null,aimHeld=false,resetMotion=true;
+  let jumpQueued=false;
   try {
     game=D.restore(JSON.parse(localStorage.getItem(key)));
   } catch { /* Закрытый режим может запрещать локальное хранилище. */ }
@@ -4754,25 +5562,31 @@ window.SiteUI=(()=>{
     try{localStorage.setItem(key,JSON.stringify(game));return true}
     catch{$("storage").textContent="Автосохранение недоступно. Прогресс хранится до закрытия страницы.";return false}
   }
+  function floorLabel(){
+    const n=D.floorOf(game,game.current);
+    if(site?.touch)return game.camp?"Привал":"Этаж "+(n+1);
+    return game.camp?"Привал "+(n+1)+" → "+(n+2):"Этаж "+(n+1)+" / "+game.floors.length;
+  }
   function hud(){
-    const n=D.floorOf(game,game.current),t=D.template(game.current),look=game.history[game.current];
+    const look=game.history[game.current];
     $("run").textContent="Забег "+game.number;
-    $("floor").textContent=game.camp?"Привал "+(n+1)+" → "+(n+2):"Этаж "+(n+1)+" / "+game.floors.length;
-    $("floor").title=D.depths[n].name;
+    $("floor").textContent=floorLabel();
     $("lives").textContent="♥".repeat(3-game.deaths)+"♡".repeat(game.deaths);
     $("lives").setAttribute("aria-label","Жизней осталось "+(3-game.deaths));
-    $("title").textContent=game.camp?"Пещера у костра":t.name+(game.before[t.id]?"  ·  Знакомый зал":"");
+    $("title").textContent=site?.names?scene.template.name:site?.touch?"":scene.rules.name;
     const stock=D.hasSupplies(game)?[D.supplies[look.stock],D.contents[look.item]]:
       [game.taken.includes(game.current)?"Припасы собраны":"Припасов нет"];
     $("look").textContent=game.camp?"У костра, прилавка, алтаря или лежанки нажмите E":[D.ornaments[look.wall],...stock].join("  ·  ");
     $("begin").textContent=playing?"Пауза":"Начать игру";
+    $("begin").ariaLabel=$("begin").textContent;
+    if(site?.touch)site.status(scene);
     $("bagCount").textContent=[...game.inventory,...game.ammo.reserve].reduce((sum,n)=>sum+n,0);
     $("bagKey").disabled=game.finished||$("overlay").classList.contains("death")&&!$("overlay").hidden;
     $("lose").disabled=game.finished||game.cleared.includes(game.current);
     $("begin").hidden=!$("overlay").hidden;
   }
   function stop(){
-    playing=fire=pending=slideQueued=aimHeld=false;
+    playing=fire=pending=slideQueued=jumpQueued=aimHeld=false;
     action.hidden=true;
     if(fuelChanged)save();
     Sound.motor();
@@ -4788,11 +5602,14 @@ window.SiteUI=(()=>{
   function modal(title,caption,actions){
     stop();
     $("overlay").classList.toggle("death",title==="ПОТРАЧЕНО");
+    $("overlay").dataset.paused=String(title==="Пауза");
     $("heading").textContent=title;
     $("caption").textContent=caption;
     $("actions").replaceChildren();
     if(site){
-      if(title==="Пауза")actions.push(["Управление",site.guide]);
+      if(title==="Пауза"){
+        actions.push(["Обучение",()=>site.lesson(game.mode,start,true)],["Настройки",site.settings]);
+      }
       actions.push(["В меню",site.home]);
     }
     for(const [text,handler] of actions){
@@ -4822,7 +5639,7 @@ window.SiteUI=(()=>{
     raf=requestAnimationFrame(frame);
   }
   function pause(){
-    if(playing)modal("Пауза","Забег "+game.number+"  ·  "+scene.template.name+"  ·  "+scene.rules.name,[["Продолжить",start]]);
+    if(playing)modal("Пауза","Забег "+game.number+"  ·  "+floorLabel()+"  ·  "+scene.rules.name,[["Продолжить",start]]);
   }
   // Из уже зачищенного зала видны соседние комнаты. Бой начнётся за порогом.
   function surroundings(){
@@ -4851,7 +5668,6 @@ window.SiteUI=(()=>{
       camp:game.camp,lit:game.checkpoint===game.current,drops:D.piles(game),nextSpawn:enemies.length,enchant:game.enchant,blades:[],swing:0,
       gear,slot:gear.slot,cooldown:timers[gear.slot],throttle:0,chain:0,ammo:game.ammo,
       rules:D.modes[game.mode],impacts:[],hazards:[],player,damage:0,hit:0,flash:0,time:0,notice:"",floor:plan.floor};
-    if(template.id===game.floors[plan.floor].main[0].id)announce(D.depths[plan.floor].name,2.5);
     surroundings();
     save();hud();
   }
@@ -4890,8 +5706,8 @@ window.SiteUI=(()=>{
           a:Math.atan2(-entry.dx,entry.dy)});
       }
     }
-    announce(game.camp?"Пещера у костра":door.other?scene.template.name+(scene.enemies.length?"  ·  Ворота закрыты":"  ·  Зачищено"):
-      "Этаж "+(plan.floor+1)+"  ·  "+D.depths[plan.floor].name+(stocked?"  ·  Оружие заряжено":""),2.5);
+    announce(game.camp?"Привал":site?.names?scene.template.name:door.other?(scene.enemies.length?"Ворота закрыты":"Зачищено"):
+      "Этаж "+(plan.floor+1)+(stocked?"  ·  Оружие заряжено":""),1.6);
     render(scene);
   }
   function death(){
@@ -5056,9 +5872,9 @@ window.SiteUI=(()=>{
     const door=Movement.advance(p,dt,{
       aim:!scene.camp&&aimHeld&&ready&&gear.slot<2,
       forward:pressed("KeyW")-pressed("KeyS")+(site?.forward||0),side:pressed("KeyD")-pressed("KeyA")+(site?.side||0),
-      sprint:pressed("ShiftLeft","ShiftRight")||site?.sprint,jump:pressed("Space"),slide:slideQueued
+      sprint:pressed("ShiftLeft","ShiftRight")||site?.sprint,jump:jumpQueued||pressed("Space"),slide:slideQueued
     },room,scene.open.size>0);
-    slideQueued=false;
+    slideQueued=jumpQueued=false;
     if(door){cross(door);return}
     if(scene.camp){
       const target=Camp.near(p);
@@ -5084,10 +5900,11 @@ window.SiteUI=(()=>{
       game=D.take(game);scene.taken=true;scene.ammo=game.ammo;
       const names=["Пулемёт","Дробовик","Канистра"];
       const found=drop.flatMap((n,i)=>n?[names[i]+" +"+n]:[]);
-      announce([D.contents[look.item],...found,"[Tab]"].join("   ·   "),2.5);
+      announce([D.contents[look.item],...found,site?.touch?"Сумка":"[Tab]"].join("   ·   "),2.5);
       save();hud();
     }
     let trigger=ready&&(pending||fire||keys.has("KeyF"));
+    scene.assisted=!!(site?.touch&&site.assist&&ready&&(aimHeld||trigger)&&Combat.assist(scene,dt));
     if(trigger&&gear.slot!==3&&game.ammo.loaded[gear.slot]===0){
       pending=false;trigger=false;
     }
@@ -5169,6 +5986,7 @@ window.SiteUI=(()=>{
     if(!playing)return;
     const dt=Math.max(0,Math.min(.045,(now-last)/1000));
     last=now;update(dt);
+    if(playing&&site?.touch)site.status(scene);
     if(playing)raf=requestAnimationFrame(frame);
   }
   // Карта и инвентарь останавливают бой без открытия меню паузы.
@@ -5195,6 +6013,10 @@ window.SiteUI=(()=>{
     $("fireStatus").textContent=(stored?"Точка возрождения сохранена":"Точка действует до закрытия страницы")+
       " · Между этажами "+(plan.floor+1)+" и "+(plan.floor+2);
     const restore=$("restoreLives");
+    $("saveSlot").hidden=!site;
+    $("saveSlot").onclick=()=>Saves.open(game,gear.slot,i=>{
+      $("fireInfo").textContent="Игра сохранена · "+(i+1);
+    });
     const refresh=()=>{
       $("fireHearts").textContent=$("lives").textContent;
       $("fireGold").textContent=game.gold+" зол.";
@@ -5278,7 +6100,8 @@ window.SiteUI=(()=>{
     select((gear.wanted+(e.deltaY>0?1:3))%4);
   },{passive:false});
   canvas.addEventListener("pointerdown",e=>{
-    if(locked||!(e.button===2&&!playing||e.pointerType==="touch"))return;
+    if(locked||!(e.button===2&&!playing||site?.touch&&e.pointerType==="touch"))return;
+    if(drag!==null||site?.inMenu())return;
     e.preventDefault();
     drag=e.pointerId;anchor={x:e.clientX,y:e.clientY,id:e.pointerId};
     canvas.setPointerCapture?.(drag);
@@ -5287,7 +6110,8 @@ window.SiteUI=(()=>{
     if(locked||document.pointerLockElement===canvas||(!playing&&drag===null)||!$("overlay").hidden)return;
     if(drag!==null?drag!==e.pointerId:e.pointerType==="touch")return;
     if(anchor?.id===e.pointerId){
-      Movement.look(scene.player,e.clientX-anchor.x,e.clientY-anchor.y,false);
+      if(e.pointerType==="touch")touchLook(e.clientX-anchor.x,e.clientY-anchor.y);
+      else Movement.look(scene.player,e.clientX-anchor.x,e.clientY-anchor.y,false,site?.sensitivity);
       if(!playing)render(scene);
     }
     anchor={x:e.clientX,y:e.clientY,id:e.pointerId};
@@ -5297,7 +6121,7 @@ window.SiteUI=(()=>{
   }
   for(const name of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(name,release);
   canvas.addEventListener("pointerleave",()=>{
-    if(!locked&&drag===null){resetLook();fire=aimHeld=false}
+    if(!locked&&drag===null){resetLook();if(!site?.touch)fire=aimHeld=false}
   });
   canvas.addEventListener("mousedown",e=>{
     if(playing&&scene.camp){if(e.button===0)interact();return}
@@ -5317,7 +6141,7 @@ window.SiteUI=(()=>{
     if(!playing||!locked||document.pointerLockElement!==canvas)return;
     // Сразу после захвата браузер может прислать смещение от старой позиции курсора.
     if(resetMotion){resetMotion=false;return}
-    Movement.look(scene.player,e.movementX,e.movementY,true);
+    Movement.look(scene.player,e.movementX,e.movementY,true,site?.sensitivity);
   });
   document.addEventListener("pointerlockchange",()=>{
     const wasLocked=locked;
@@ -5330,6 +6154,7 @@ window.SiteUI=(()=>{
   });
   document.addEventListener("pointerlockerror",cameraHint);
   window.addEventListener("blur",pause);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)pause()});
   window.addEventListener("pagehide",()=>{if(fuelChanged)save()});
   window.addEventListener("keydown",e=>{
     if(site?.inMenu())return;
@@ -5376,6 +6201,11 @@ window.SiteUI=(()=>{
     e.preventDefault();keys.add(e.code);
   });
   window.addEventListener("keyup",e=>keys.delete(e.code));
+  function touchLook(x,y){
+    if(!playing)return;
+    const gain=Math.min(1.94,Math.max(1.18,810/Math.max(1,canvas.clientWidth)));
+    Movement.look(scene.player,x*gain,y*gain*.85,false,site?.sensitivity);
+  }
   if(site){
     site.connect(savedRun,game.mode,mode=>{
       game.mode=mode;
@@ -5391,17 +6221,23 @@ window.SiteUI=(()=>{
         load(false);
       }
       if(game.finished){finish();return}
-      start();
+      render(scene);
+      site.lesson(game.mode,start);
     },(action,down)=>{
       if(!playing)return;
+      if(action==="weapon"){aimHeld=false;select(down);return}
       if(scene.camp&&action==="attack"){if(down)interact();return}
       if(action==="attack"){fire=down;if(down)pending=true}
       if(action==="zoom")aimHeld=down;
-      if(action==="jump")down?keys.add("Space"):keys.delete("Space");
+      if(action==="jump"&&down)jumpQueued=true;
       if(!down)return;
       if(action==="slide")slideQueued=true;
-      if(action==="swap"){aimHeld=false;select((gear.wanted+1)%4)}
       if(action==="charge")quickReload();
+    },touchLook,(snapshot,slot)=>{
+      if(!render)render=makeRenderer(canvas);
+      game=snapshot;
+      gear.wanted=slot;
+      load(false);render(scene);start();
     });
   }else{
     render=makeRenderer(canvas);

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#110706">
+<title>Разгром — Три жизни для Android</title>
+<meta name="description" content="Скачать Разгром для Android. Трёхмерный шутер с десятью этажами подземелья. Играй без интернета.">
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgNjQgNjQiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CiAgPHBhdGggZmlsbD0iIzE4MDkwYSIgZD0iTTAgMEg2NFY2NEgwWiIvPgogIDxwYXRoIGZpbGw9IiNlNzM1MjMiIGQ9Ik00IDVMMjAgMjAgMzAgMTZWNTJMMTUgNDEgMTYgMzIgMjQgMzggMjMgMzAgMTMgMjdaTTYwIDVMNDQgMjAgMzQgMTZWNTJMNDkgNDEgNDggMzIgNDAgMzggNDEgMzAgNTEgMjdaIi8+CiAgPHBhdGggZmlsbD0iI2YzZGRiYSIgZD0iTTMyIDRMMzYgMTIgMzIgMTcgMjggMTJaTTI1IDUwTDMyIDU0IDM5IDUwIDMyIDYxWiIvPgo8L3N2Zz4K">
+<style>
+*{box-sizing:border-box}
+html{background:#0d0706;color:#ffefdb;font:16px/1.5 system-ui,sans-serif;color-scheme:dark}
+body{margin:0;isolation:isolate}
+body:before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(90deg,#090504e6 0%,#0d0604b0 32%,#0d060407 72%),url(../guardian.png) center 38% / cover no-repeat}
+main{width:min(43%,640px);margin-left:7%;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:64px 0}
+h1{margin:0;width:100%;filter:drop-shadow(0 6px 12px #080201b3)}
+h1 img{display:block;width:100%}
+h1 span{display:flex;gap:1em;align-items:center;margin-top:8px;color:#ff563b;text-transform:uppercase;letter-spacing:.42em;white-space:nowrap;font:850 clamp(16px,1.67vw,24px)/1.2 system-ui}
+h1 span:before,h1 span:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,#b2432200,#b24322)}
+h1 span:after{transform:rotate(180deg)}
+p{font-size:clamp(16px,1.35vw,22px);max-width:28em;margin:28px 0;color:#ebd6c5;text-shadow:0 2px 6px #000}
+a{color:inherit;text-decoration:none}
+.actions{width:min(100%,416px);text-align:center}
+.download,.play{display:flex;justify-content:center;align-items:center;gap:13px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;padding:17px 14px}
+.download{background:linear-gradient(158deg,#ee4220,#bb1e10 75%);box-shadow:inset 0 0 0 1px #ff794e;clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);font-size:clamp(17px,1.4vw,22px)}
+.play{font-size:.84rem;color:#ffdfb6;font-weight:700}
+.download:hover,.play:hover,summary:hover{filter:brightness(1.3)}
+svg{width:24px;height:24px;flex:none}
+.play svg{width:15px;height:15px}
+.meta{display:block;margin:11px 0 0;font-weight:600;letter-spacing:.035em;font-size:.86rem;color:#eac09a}
+details{border-block:1px solid #804c37;width:min(100%,510px);background:#130b08a8;padding:0 14px;margin-top:12px}
+summary{cursor:pointer;list-style:none;padding:14px 0;display:flex;align-items:center;justify-content:space-between;font-weight:600}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";font:22px/1 system-ui;color:#fe9160}
+details[open] summary:after{content:"−"}
+ol{padding-left:22px;margin:0 0 12px}li{margin:8px 0}li::marker{color:#ff9657}
+small{display:block;overflow-wrap:anywhere;font-size:.8rem;color:#c5ab95;margin:14px 0}
+code{font-size:.82rem}
+@media(max-aspect-ratio:11/10){
+  body:before{background:linear-gradient(#0b070300 3%,#0b070325 27%,#0d0706ee 57%,#0d0706 83%),url(../guardian.png) 83% top / auto 74% no-repeat}
+  main{margin:auto;padding:clamp(215px,39svh,510px) 0 max(24px,env(safe-area-inset-bottom));width:min(88%,520px);align-items:center}
+  h1{width:min(100%,440px)}
+  p{margin:22px auto;text-align:center;text-wrap:balance;font-size:1rem}
+  .download{padding:15px 8px}
+  .meta{font-size:.8rem}
+  details{margin-top:4px}
+}
+@media(max-height:520px) and (orientation:landscape){
+  main{padding:22px 0;width:48%;margin-left:6%}h1{width:75%}h1 span{font-size:.85rem}
+  p{font-size:.87rem;margin:14px 0}.download,.play{padding:9px;font-size:.86rem}.meta{font-size:.75rem}
+  details{margin-top:4px;font-size:.86rem}summary{padding:9px 0}
+}
+</style>
+</head>
+<body>
+<main>
+<h1><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA3MTQgMTY2Ij4KICA8dGl0bGU+0KDQsNC30LPRgNC+0Lw8L3RpdGxlPgogIDxkZWZzPgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJzdG9uZSIgeDI9IjAiIHkyPSIxIj4KICAgICAgPHN0b3Agc3RvcC1jb2xvcj0iI2ZmZjVkZiIvPjxzdG9wIG9mZnNldD0iLjQ0IiBzdG9wLWNvbG9yPSIjZmZmN2UzIi8+PHN0b3Agb2Zmc2V0PSIuNzQiIHN0b3AtY29sb3I9IiNlZmRkYzIiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNhZjkwNzUiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8ZmlsdGVyIGlkPSJncmFpbiIgeD0iLTQlIiB5PSItNCUiIHdpZHRoPSIxMDglIiBoZWlnaHQ9IjEwOCUiPgogICAgICA8ZmVUdXJidWxlbmNlIHR5cGU9ImZyYWN0YWxOb2lzZSIgYmFzZUZyZXF1ZW5jeT0iLjIxIiBudW1PY3RhdmVzPSI0IiBzZWVkPSIyMyIgcmVzdWx0PSJkdXN0Ii8+CiAgICAgIDxmZUNvbG9yTWF0cml4IGluPSJkdXN0IiB0eXBlPSJtYXRyaXgiIHZhbHVlcz0iMCAwIDAgMCAxICAwIDAgMCAwIDEgIDAgMCAwIDAgMSAgMCA4IDAgMCAtMiIgcmVzdWx0PSJ3b3JuIi8+CiAgICAgIDxmZUNvbXBvc2l0ZSBpbj0iU291cmNlR3JhcGhpYyIgaW4yPSJ3b3JuIiBvcGVyYXRvcj0iaW4iLz4KICAgIDwvZmlsdGVyPgogICAgPGcgaWQ9ImxldHRlcnMiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgIDxwYXRoIGQ9Ik0wIDRMODAgMTIgOTYgMzBWNzhMNzYgOTdINDhMMzkgMTA3VjE0MEw5IDE2M1YyMVpNMzkgMzhWNzFINjBMNjYgNjVWNDRMNjEgMzlaIi8+CiAgICAgIDxwYXRoIGQ9Ik0xMTMgMTVMMTc3IDE4IDIwMSAxMzggMTY3IDE0MCAxNjMgMTE3SDEzMUwxMjcgMTQyIDk0IDE0NSAxMjEgMzJaTTEzNyA5MkgxNThMMTQ4IDQ1WiIvPgogICAgICA8cGF0aCBkPSJNMjAyIDE3TDI3NyAyMCAyOTUgMzZWNjdMMjgxIDc5IDI5NiA5MVYxMjBMMjc4IDEzNkgyMDBMMjEzIDExMEgyNThMMjY0IDEwNVY5N0wyNTcgOTJIMjI5VjY3SDI1NkwyNjIgNjJWNTFMMjU2IDQ2SDIxNFoiLz4KICAgICAgPHBhdGggZD0iTTMwMiAyMEg0MDFMMzkxIDQ3SDM0MlYxMzNMMzI1IDE1NiAzMDkgMTM1VjMxWiIvPgogICAgICA8cGF0aCBkPSJNNDAxIDIwTDQ4MyAxOCA1MDAgMzRWODJMNDgyIDEwMEg0NDdMNDM5IDEwOFYxMzZINDA3VjMwWk00MzkgNDVWNzRINDYzTDQ2OSA2OFY1MEw0NjMgNDRaIi8+CiAgICAgIDxwYXRoIGQ9Ik01MDcgMzVMNTI1IDE2IDU4MiAxMyA2MDEgMzFWMTIzTDU4MiAxNDIgNTI0IDEzOCA1MDcgMTIxWk01MzkgNDhWMTA2TDU0NSAxMTIgNTYzIDExMyA1NjkgMTA3VjQ1TDU2MyA0MCA1NDUgNDJaIi8+CiAgICAgIDxwYXRoIGQ9Ik02MDYgMTJMNjQ0IDkgNjU4IDU5IDY3NCA3IDcxNCAzIDcwNiAxOVYxNjNMNjc2IDE0MFY3Nkw2NTggMTIyIDYzOSA3NlYxNDRMNjA5IDE0MlYyMVoiLz4KICAgIDwvZz4KICA8L2RlZnM+CiAgPHVzZSBocmVmPSIjbGV0dGVycyIgeT0iNCIgZmlsbD0iIzY5MWUxNCIvPgogIDx1c2UgaHJlZj0iI2xldHRlcnMiIHN0cm9rZT0iIzFiMGUwYSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSIjNjk1MjQyIi8+CiAgPHVzZSBocmVmPSIjbGV0dGVycyIgZmlsbD0idXJsKCNzdG9uZSkiIGZpbHRlcj0idXJsKCNncmFpbikiLz4KICA8cGF0aCBkPSJNMTMgNjhMMjkgNjIgOSA3NFpNMTAwIDEyMEwxMjkgOTUgMTEzIDExMSAxMTYgMTExIDk4IDEyN1pNMTgxIDc1TDE3MyA3NiAxODkgNjhaTTIxNiAxMjFMMjQ3IDEwMSAyMjQgMTE4Wk0zMTkgOTFMMzQwIDgwIDMyNSA5MCAzNDMgODMgMzExIDEwMVpNNDE1IDM2TDQzNCAyNyA0MjUgMzQgNDI3IDM0IDQxMCA0MlpNNDY0IDEwNUw0OTUgNzIgNDgyIDg5IDQ5MSA4M1pNNTA1IDk1TDUyNyA4NyA1MTYgOTQgNTIzIDkyIDUwNyAxMDBaTTU3MiA1NEw1OTggNDEgNTgwIDUzWk02MjcgMTI3TDY0NyAxMDUgNjQwIDExNlpNNjg4IDEwM0w3MDcgODMgNzAwIDk0IDcwOCA4OCA2ODcgMTEwWiIgZmlsbD0iIzIxMTgxNCIvPgo8L3N2Zz4K" alt="Разгром"><span>Три жизни</span></h1>
+<p>Пройди десять этажей подземелья и победи их стражей. Играй на Android без интернета.</p>
+<div class="actions">
+  <a class="download" href="../razgrom.apk" download="razgrom.apk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v13M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Скачать APK</a>
+  <span class="meta">Android 8+ &nbsp; · &nbsp; 2,82 МБ &nbsp; · &nbsp; Версия 0.11.0</span>
+  <a class="play" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2l17 10L4 22z" fill="currentColor"/></svg>Версия для ПК</a>
+</div>
+<details>
+  <summary>Как установить игру</summary>
+  <ol>
+    <li>Скачай <b>razgrom.apk</b> и открой файл в загрузках телефона.</li>
+    <li>Если Android запросит разрешение на установку, проверь источник файла и следуй подсказкам системы.</li>
+    <li>Нажми «Установить», затем «Открыть». Выбери сложность, чтобы начать обучение.</li>
+  </ol>
+  <small>Игра работает только в альбомной ориентации. Нужна поддержка WebGL 2. Сохранения приложения и сайта хранятся отдельно. В игре доступны русский и английский языки.</small>
+  <small>SHA-256<br><code>40a71b6b233b055663362a25afb87d6cacd6ae3c20adad82e42a511ccea8ae71</code></small>
+</details>
+</main>
+</body>
+</html>
