@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="0.16.1">
+<meta name="version" content="0.16.4">
 <title>Разгром • Три жизни</title>
 <style>
 *{box-sizing:border-box}
@@ -547,7 +547,7 @@ dialog{overscroll-behavior:contain}
     </div>
     <p id="start-error" role="alert"></p>
   </section>
-  <div class="edition">Версия 0.16.1</div>
+  <div class="edition">Версия 0.16.4</div>
   <a id="windowsLink" href="https://chamomilo.github.io/razgrom/razgrom.exe" download="razgrom.exe" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Windows EXE
   </a>
@@ -1881,12 +1881,15 @@ const Room = ((catalogue,retinue) => {
       }
     }
     // У стража и его свиты разные размеры, запас здоровья и скорость.
-    const ranks=boss ? [[-4,6],[4,6],[-5,-3],[5,-3],[-3,-7],[3,-7]] :
+    // Три пары воинов полукругом впереди. Лучники и маги стоят позади них.
+    // Боковые точки находятся между колоннами на любой из десяти арен.
+    const ranks=boss ? [[-1.6,6.6],[1.6,6.6],[-4.5,5.5],[4.5,5.5],[-2.8,2.7],[2.8,2.7],
+      [-5.7,1.3],[5.7,1.3],[-4.6,-3.3],[4.6,-3.3]] :
       [[-1.45,3.55],[1.45,3.05],[-4.15,.85],[4.15,1.3],
        [-.82,-3.9],[.82,-3.55],[-4.4,-6],[4.4,-6]];
-    const count=boss?[3,3,4,3,4,4,5,4,5,6][tier]:[4,6,8,6,7,7,8,7,8,8][tier];
+    const count=boss?ranks.length:[4,6,8,6,7,7,8,7,8,8][tier];
     const mobs=ranks.slice(0,count).map(([x,y],i)=>{
-      const role=boss ? (i===1||i===4?"archer":i===2||i===5?"mage":"guard") :
+      const role=boss ? (i<6?"guard":i<8?"archer":"mage") :
         (i%4===2?"archer":i%4===3?"mage":"guard");
       const unit=retinue.get(tier,role);
       return {x:cx+x,y:cy+y,boss:false,hp:3+Math.min(tier,2)+(tier>=7?1:0)+(unit.hp||0),
@@ -1901,44 +1904,68 @@ const Room = ((catalogue,retinue) => {
   // На больших глубинах выпускаем подкрепления партиями. Номера обычных врагов
   // зарезервированы заранее, поэтому призывы босса не могут забрать их добычу.
   const waveSize=10;
+  // Свободная середина обычного зала. Игрок входит со стороны +Y.
+  const escort=[
+    ["guard", -2.72, 1.15,1,0],
+    ["guard",     0, 2.46,1.15,0],
+    ["guard",  2.72, 1.15,1,0],
+    ["archer",-4.28,-3.22,.92,.78],
+    ["mage",   4.28,-3.22,1,1.55]
+  ];
+  const scaledHealth=role=>role==="mage"?3.5:role==="archer"?4:4.5;
+  function captainParty(scene){
+    const {room,floor,enemies,rules}=scene;
+    // Оставляем командиру прежний номер добычи, свите выдаём следующие пять.
+    const guard=room.mobs[0],hp=rules.hpScale?18*rules.hpScale:10+3*floor;
+    const initial={boss:false,species:null,wind:0,hit:0,stride:0,walking:0,rise:0};
+    enemies.push({...guard,...retinue.captains[floor],...initial,mini:true,role:"captain",
+      cycle:0,special:1.75,spawn:scene.nextSpawn++,x:room.cx,y:room.cy-1.6,
+      hp,max:hp,speed:guard.speed*1.14,cool:0});
+    for(const [role,dx,dy,size,cool] of escort){
+      const member=room.mobs.find(m=>m.role===role);
+      const hp=rules.hpScale?scaledHealth(role)*rules.hpScale:member.hp;
+      enemies.push({...member,...initial,escort:true,spawn:scene.nextSpawn++,size,
+        x:room.cx+dx,y:room.cy+dy,hp,max:hp,cast:floor,cool});
+    }
+  }
   function populate(scene,game){
     const {room,template}=scene;
     scene.waiting=scene.nextSpawn=0;
+    scene.captainRoom=false;
     if(game.camp||template.secret||game.cleared.includes(game.current))return;
     scene.sizes=catalogue.sizes(game);
     const boss=template.boss;
     const swarm=scene.sizes.length===1&&catalogue.species(scene.sizes[0])==="goblin";
     scene.waveLimit=swarm?8:waveSize;
-    const count=swarm?16:catalogue.endless(game)?(boss?6:7)+catalogue.level(game)-1:room.mobs.length;
+    const count=swarm?16:catalogue.endless(game)?(boss?room.mobs.length:7)+catalogue.level(game)-1:room.mobs.length;
     scene.population=scene.nextSpawn=count;
     scene.waiting=count-Number(boss&&game.defeated.includes(game.current));
-    wave(scene);
-    if(catalogue.beforeBoss(game)){
-      // Своя позиция и номер добычи, без замены рядовых бойцов или награды стража.
-      const guard=room.mobs[0],hp=scene.rules.hpScale?18*scene.rules.hpScale:10+3*scene.floor;
-      scene.enemies.push({...guard,...retinue.captains[scene.floor],mini:true,cycle:0,special:1.75,spawn:scene.nextSpawn++,x:room.cx,y:room.cy-1.6,
-        hp,max:hp,species:null,speed:guard.speed*1.14,
-        wind:0,cool:0,hit:0,stride:0,walking:0,rise:0});
-    }
+    scene.captainRoom=catalogue.beforeBoss(game);
+    if(scene.captainRoom)captainParty(scene);
+    else wave(scene);
   }
   function wave(scene){
     if(!scene.waiting||scene.enemies.length)return false;
     const {room,player:p,enemies,rules}=scene;
     const first=scene.template.boss?1:0;
-    const limit=Math.min(scene.waiting,scene.waveLimit);
-    const leader=first&&scene.population===scene.waiting?1:0;
+    // Страж занимает отдельное место сверх десяти воинов свиты.
+    // При загрузке после его гибели начинаем с первого охранника.
+    const initialArena=first&&scene.population-scene.waiting<room.mobs.length;
+    const limit=initialArena?room.mobs.length-(scene.population-scene.waiting):Math.min(scene.waiting,scene.waveLimit);
     for(let i=0;i<limit;i++){
       const spawn=scene.population-scene.waiting;
       const m=room.mobs[spawn]??room.mobs[first+(spawn-first)%(room.mobs.length-first)];
-      const size=m.boss?1:catalogue.sizeAt(scene,i-leader,limit-leader);
+      // Случайные орки и гоблины бесконечного режима попадают только в подкрепления.
+      const size=m.boss?1:initialArena?catalogue.regularSizes[(spawn-1)%catalogue.regularSizes.length]:
+        catalogue.sizeAt(scene,i,limit);
       const species=catalogue.species(size);
       const unit=species?retinue.monster(scene.floor,species):m.unit;
       const role=unit?.role??m.role;
       // Общая база на роль сохраняет рост HP при случайной смене локации.
-      const base=m.boss?35:species==="goblin"?unit.hp:role==="mage"?3.5:role==="archer"?4:4.5;
+      const base=m.boss?35:species==="goblin"?unit.hp:scaledHealth(role);
       const hp=rules.hpScale?base*rules.hpScale:species?unit.hp:m.hp;
       let {x,y}=m;
-      if(spawn>=room.mobs.length||rules.hpScale&&!m.boss&&Math.hypot(x-p.x,y-p.y)<3){
+      if(scene.captainRoom||spawn>=room.mobs.length||rules.hpScale&&!m.boss&&Math.hypot(x-p.x,y-p.y)<3){
         // Ищем позицию в стороне от игрока и колонн.
         for(let j=0;j<64;j++){
           const a=spawn*2.4+j*1.73,r=5.5+(j%4);
@@ -1950,9 +1977,10 @@ const Room = ((catalogue,retinue) => {
       }
       const speed=species?unit.speed+(species==="goblin"?(i%3)*.18:0):m.speed;
       enemies.push({...m,race:unit?.race??m.race,armor:unit?.armor??m.armor,x,y,spawn,size,species,speed,hp,max:hp,role,unit,style:unit?.index??m.style,
+        escort:!!initialArena&&!m.boss,
         wind:0,cast:scene.floor+Math.floor(spawn/4),throwWait:species==="orc"?.18+i*.31:0,
         cool:role==="mage"||role==="archer"?i*.24:0,hit:0,stride:0,walking:0,
-        rise:spawn>=room.mobs.length?.65:0});
+        rise:(scene.captainRoom||spawn>=room.mobs.length) ? .65 : 0});
       scene.waiting--;
     }
     return true;
@@ -2937,7 +2965,7 @@ const Guardians=((D,C,R)=>{
         scene.nextSpawn??=scene.room.mobs?.length??4;
         const hp=1.5*(scene.rules?.hpScale??1);
         const spawn=scene.nextSpawn++,size=D.regularSizes[spawn%D.regularSizes.length];
-        scene.enemies.push({x,y,role:"guard",style:15,spawn,size,minion:true,race:"skeleton",armor:"none",boss:false,hp,max:hp,
+        scene.enemies.push({x,y,role:"guard",style:15,spawn,size,minion:true,race:"skeleton",armor:"black-iron",boss:false,hp,max:hp,
           speed:1.45+.12*(count%3),cool:.8,wind:0,hit:0,stride:0,walking:0,rise:.5+.06*(count%4)});
         count++;
       }
@@ -4723,7 +4751,7 @@ const Fighters=(()=>{
     {plate:0x353461,trim:0xffce65,cloth:0x2e1967,eyes:0xffdb72,weapon:"sword",hood:true,wing:true},
     {plate:0x922737,trim:0xcc9b65,cloth:0x4d1017,eyes:0xff3939,weapon:"axe",heavy:true,king:true,skull:true},
     {plate:0x272038,trim:0xad6dac,cloth:0x420f44,eyes:0xff5fc8,weapon:"great",wing:true,king:true,skull:true},
-    {plate:0x486465,trim:0xb89c68,cloth:0x174440,eyes:0x60ffe1,weapon:"sword",skull:true,minion:true}
+    {plate:0x171b23,trim:0x626e7b,cloth:0x123a39,eyes:0x60ffe1,weapon:"sword",skull:true,minion:true,armor:"black-iron"}
   ];
   const names=Dungeon.depths.map(d=>d.boss);
   const palettes=[
@@ -4893,6 +4921,7 @@ const Fighters=(()=>{
       }
       m.face(dusk,[0,1.794,.208],[-.024,1.739,.202],[.023,1.739,.202]);
       for(let i=-3;i<=3;i++)m.box(col,i*.021,1.698,.195-.002*i*i,.017,.041-(i%2)*.006,.019,8);
+      if(s.minion)hornedHelm(m,s);
       if(s.king){
         m.post(trim,0,1.91,.026,.162,.09,.184,16,5);
         for(let i=0;i<10;i++){
@@ -4919,22 +4948,49 @@ const Fighters=(()=>{
       }
     }
   }
+  // Череп остаётся открытым под надбровником, рога растут из боковых обойм.
+  function hornedHelm(m,{plate,trim,eyes}){
+    m.profile(plate,0,.014,[[1.851,.179,.198],[1.928,.17,.184],[2.011,.108,.122],[2.057,.011,.014]],12);
+    m.profile(trim,0,.014,[[1.849,.182,.205],[1.87,.184,.205],[1.884,.171,.19]],12);
+    m.pipe(trim,[0,2.053,.019],[0,1.88,.21],.016,.025,6,5);
+    m.diamond(eyes,0,1.91,.197,.038,.071,3);
+    for(const d of [-1,1]){
+      m.pipe(plate,[d*.149,1.897,.022],[d*.151,1.726,.094],.067,.038,7,5);
+      const root=[d*.143,1.93,.014],bend=[d*.264,1.987,.002];
+      horn(m,[root,bend,[d*.343,2.111,-.037],[d*.317,2.276,.03]],bone,.088);
+      m.pipe(trim,root,bend,.095,.07,9,5);
+      m.pipe(plate,[d*.175,1.946,.012],[d*.238,1.977,.005],.094,.079,9,5);
+    }
+  }
+  function spikedPauldron(m,{plate,trim},d){
+    m.profile(plate,0,0,[[-.153,.183,.182],[-.046,.164,.175],[.02,.108,.153]],10);
+    m.profile(trim,0,0,[[-.154,.188,.189],[-.131,.186,.188]],10);
+    m.profile(plate,0,0,[[-.063,.206,.224],[.041,.214,.216],[.144,.131,.15],[.17,.024,.041]],10);
+    m.profile(trim,0,0,[[-.067,.214,.228],[-.044,.218,.232]],10);
+    for(const [x,y,z,dx,dy,dz] of [[.014,.133,0,.073,.398,-.024],[.133,.075,.039,.334,.296,.073],[.161,.015,-.09,.39,.097,-.161]]){
+      const a=[d*x,y,z],b=[d*dx,dy,dz];
+      m.pipe(trim,a,a.map((v,i)=>v+.18*(b[i]-v)),.073,.056,7,5);
+      m.pipe(steel,a,b,.066,0,7,5);
+    }
+  }
   function body(m,s,hit){
     const {trim,cloth}=s,plate=hit?0xce897a:s.plate;
     if(s.minion){
       const ivory=hit?0xff7b5c:bone;
-      m.post(ivory,0,.91,-.054,.05,.73,.045,7,8);
-      m.post(ivory,0,1.22,.134,.023,.24,.036,6,8);
-      m.diamond(s.eyes,0,1.34,.04,.116,.22,3);
+      m.post(ivory,0,.91,-.054,.05,.71,.045,7,8);
+      m.profile(plate,0,0,[[.856,.249,.161],[1.02,.181,.126],[1.25,.214,.164]],12);
+      for(let j=0;j<3;j++){
+        const h=1.003+j*.091;
+        m.profile(trim,0,0,[[h,.196+j*.013,.142+j*.014],[h+.018,.2+j*.013,.146+j*.014]],12);
+      }
+      m.profile(plate,0,0,[[1.18,.226,.173],[1.361,.297,.221],[1.49,.305,.173],[1.565,.146,.119]],12);
+      m.profile(trim,0,0,[[1.531,.224,.149],[1.573,.148,.127]],12);
+      m.diamond(trim,0,1.348,.218,.157,.259,5);
+      m.diamond(s.eyes,0,1.348,.253,.083,.162,3);
       for(const side of [-1,1]){
         m.pipe(ivory,[0,.86,0],[.17*side,.996,0],.06,.092,7,8);
-        m.pipe(ivory,[0,1.47,0],[.337*side,1.466,0],.037,.053,7,8);
-        for(let j=0;j<5;j++){
-          const x=side*(.172+.018*j),y=1.162+j*.064;
-          m.pipe(ivory,[0,y+.031,-.055],[x,y,-.021],.019,.025,6,8);
-          m.pipe(ivory,[x,y,-.021],[x*.75,y-.041,.119],.025,.022,6,8);
-          m.pipe(ivory,[x*.75,y-.041,.119],[.007*side,y+.016,.14],.022,.013,6,8);
-        }
+        m.pipe(trim,[side*.036,1.352,.216],[side*.257,1.489,.117],.018,.032,6,5);
+        m.pipe(trim,[side*.031,1.286,.205],[side*.213,1.37,.157],.009,.018,6,5);
       }
       return;
     }
@@ -5206,7 +5262,8 @@ const Fighters=(()=>{
         const foot=[side*stance,.12*bootScale+up,stagger+step*(b?b.hip*.286:.266)];
         if(s.minion){
           m.pipe(bone,hip,knee,.047,.061,7,8);
-          m.pipe(bone,knee,foot,.052,.034,7,8);
+          m.pipe(s.plate,knee,foot,.09,.049,8,5);
+          m.pipe(s.trim,knee,[knee[0],knee[1]-.039,knee[2]],.098,.089,8,5);
           m.pipe(bone,foot,[foot[0],foot[1]-.07,foot[2]+.18],.047,.062,7,8);
           continue;
         }
@@ -5323,7 +5380,8 @@ const Fighters=(()=>{
           }
           if(s.minion){
             m.pipe(bone,shoulder,elbow,.051,.041,7,8);
-            m.pipe(bone,elbow,hand,.047,.037,7,8);
+            m.pipe(s.plate,elbow,hand,.083,.05,8,5);
+            m.group(...shoulder,0,1,()=>part(m,key+"pauldron"+dir,q=>spikedPauldron(q,s,dir)),striking?.18*swing:0,-dir*.105);
             m.orb(bone,...hand,.063,.072,.064,8,6);
             if(striking)m.group(...hand,0,1,()=>part(m,key+"weapon",q=>blade(q,s)),.29-swing,.31);
             continue;
@@ -6893,7 +6951,7 @@ function makeRenderer(canvas) {
     c.globalCompositeOperation="source-over";
     for(const m of enemies){
       const height=m.height??2.13*(m.size??1);
-      const above=m.mini?(m.armor==="equinox"?1.5:1.25):m.boss?.72:.26;
+      const above=m.mini?(m.armor==="equinox"?1.5:1.25):m.boss?.72:m.minion?.48:.26;
       const spot=project(m.x,height+above+(m.altitude||0),m.y);
       if(!spot||!Room.visible(r,p,m))continue;
       const [x,y]=spot;
