@@ -2,28 +2,49 @@
   "use strict";
   const $=id=>document.getElementById(id);
   const viewer=$("viewer"),film=$("film"),photo=$("photo");
-  for(const opener of document.querySelectorAll(".watch,.still")){
+  const startFilm=$("startFilm");
+  function showControls(){
+    startFilm.hidden=true;
+    film.controls=true;
+  }
+  function playFilm(){
+    showControls();
+    film.play().catch(showControls);
+    film.focus({preventScroll:true});
+  }
+  function filmFailed(){
+    showControls();
+    $("filmError").hidden=false;
+  }
+  film.addEventListener("error",filmFailed);
+  film.addEventListener("play",showControls);
+  if(film.error)filmFailed();
+  else {
+    film.controls=false;
+    startFilm.hidden=false;
+  }
+  startFilm.onclick=playFilm;
+  for(const link of document.querySelectorAll(".watch")){
+    link.addEventListener("click",event=>{
+      if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+      event.preventDefault();
+      $("trailer").scrollIntoView({block:"center"});
+      playFilm();
+    });
+  }
+  for(const opener of document.querySelectorAll(".still")){
     opener.setAttribute("aria-haspopup","dialog");
     opener.onclick=()=>{
-      const video=opener.classList.contains("watch");
-      $("modalHeading").textContent=video?"Разгром — Три жизни · Трейлер":opener.innerText;
+      film.pause();
+      $("modalHeading").textContent=opener.innerText;
       $("caption").textContent=opener.dataset.desc||"";
-      photo.hidden=video;
-      film.hidden=!video;
-      if(!video){
-        const src=opener.querySelector("img");
-        photo.src=src.src;photo.alt=src.alt;
-      }
+      const src=opener.querySelector("img");
+      photo.src=src.src;photo.alt=src.alt;
       viewer.showModal();
       viewer.scrollTop=0;
-      if(video){
-        film.currentTime=0;
-        film.play().catch(()=>{ /* Доступны встроенные кнопки проигрывателя. */ });
-      }
     };
   }
   $("close").onclick=()=>viewer.close();
-  viewer.onclose=()=>film.pause();
   viewer.onclick=e=>{
     if(e.target!==viewer)return;
     const rect=viewer.getBoundingClientRect();
@@ -101,8 +122,5 @@
   $("random").onclick=()=>{
     seed.value=String(Math.floor(Math.random()*4294967296));build();
   };
-  film.addEventListener("error",()=>{
-    $("caption").textContent="Видео не загрузилось. Скачай трейлер по ссылке внизу страницы.";
-  });
   build();
 })();

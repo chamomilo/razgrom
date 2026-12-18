@@ -1,13 +1,14 @@
 *{box-sizing:border-box}
 :root{color-scheme:dark;--text:#fff2db;--gold:#e4b571;--muted:#c8b7a5;--edge:#594136;--red:#ed4526;--serif:Georgia,"Times New Roman",serif}
 html{scroll-behavior:smooth;scroll-padding-top:24px}
+html:has(#trailer:target){scroll-behavior:auto}
 body{margin:0;background:#100d0d;color:var(--text);font:1rem/1.6 "Segoe UI",Arial,sans-serif}
 body:has(dialog[open]){overflow:hidden}
 button,a,input{font:inherit;color:inherit}
 button,a{cursor:pointer;transition:color .18s,filter .18s,background .18s;text-decoration:none}
 button{border:0;background:none;padding:0}
 button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #ffc571;outline-offset:5px}
-a:hover,nav button:hover,#random:hover{color:#ffbd69}
+a:hover,#random:hover{color:#ffbd69}
 svg{width:1.35em;height:1.35em;flex:none;vertical-align:middle}
 .defs,[hidden]{display:none!important}
 img{max-width:100%;display:block}
@@ -50,6 +51,21 @@ h1 span:after{transform:rotate(180deg);margin-left:-.35em}
 h2,h3{font-family:var(--serif);font-weight:700;line-height:1.15;letter-spacing:-.02em;margin:0;text-wrap:balance}
 h2{font-size:clamp(2rem,3.8vw,3.6rem)}
 h3{font-size:1.56rem}
+#trailer{max-width:1100px;max-width:min(1100px,calc((100svh - 208px)*16/9));margin-top:clamp(54px,5vw,84px);scroll-margin-top:16px}
+.filmHeading,.filmHeading a{display:flex;align-items:center}
+.filmHeading{justify-content:space-between;margin-bottom:clamp(16px,1.8vw,26px);gap:10px}
+.filmHeading a{gap:.32em;font-weight:600;color:var(--gold);white-space:nowrap;min-height:44px}
+.filmHeading a:hover{color:var(--text)}
+.filmHeading svg{width:1.25em;margin-right:.16em}
+.screen{position:relative;aspect-ratio:16/9;background:#080505;outline:1px solid #aa7348;box-shadow:0 18px 56px #0009,0 0 0 5px #1e140f,0 0 0 6px #573725}
+#film{display:block;width:100%;height:100%;object-fit:contain}
+#film:focus-visible{outline:2px solid #ffc571;outline-offset:6px}
+#startFilm{position:absolute;inset:0;display:grid;place-items:center;width:100%;height:100%;background:linear-gradient(transparent 65%,#0b070584)}
+#startFilm svg{width:clamp(52px,7vw,88px);height:auto;aspect-ratio:1;padding:clamp(14px,1.9vw,24px);color:#fff3dc;border-radius:50%;background:linear-gradient(#da3d1eee,#9e1d0efa);border:2px solid #ffcc8f;box-shadow:0 5px 25px #100604a6,0 0 0 5px #21090272;transition:transform .2s}
+#startFilm:is(:hover,:focus-visible) svg{transform:scale(1.09);filter:brightness(1.14)}
+#startFilm time{position:absolute;right:3%;bottom:4%;padding:2px 9px;background:#100806de;font-weight:600;font-variant-numeric:tabular-nums;font-size:clamp(.84rem,1.2vw,1.04rem)}
+#filmError{color:var(--gold)}
+@media(max-height:599px){#trailer{max-width:calc((100svh - 108px)*16/9);scroll-margin-top:0}.filmHeading h2{font-size:1.9rem}.filmHeading{margin-bottom:14px}}
 .about{text-align:center;padding:clamp(64px,6.2vw,95px) 0}
 .lead,.more,#download p{max-width:780px;font-size:1.12rem;color:#d4c6b8;line-height:1.65;text-wrap:pretty;margin:20px auto 0}
 .gallery{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:38px auto 29px}
@@ -109,7 +125,7 @@ dialog::backdrop{background:#060404ed}
 .modalTop strong{font:700 1.21rem var(--serif)}
 #close{font:1.75rem/1 Arial;width:40px;height:40px}
 #close:hover{background:#512818}
-dialog video,dialog img{max-height:calc(96dvh - 60px);width:100%;object-fit:contain;display:block;background:black;aspect-ratio:16/9}
+dialog img{max-height:calc(96dvh - 60px);width:100%;object-fit:contain;display:block;background:black;aspect-ratio:16/9}
 #caption{margin:0;padding:16px 22px 19px}
 #caption:empty{display:none}
 @media(max-width:1100px){
@@ -139,6 +155,9 @@ dialog video,dialog img{max-height:calc(96dvh - 60px);width:100%;object-fit:cont
   .bar{min-height:60px}.brand{font-size:1rem;gap:6px}.brand img{width:28px;height:28px}.browser{font-size:.86rem;padding:7px 10px;gap:7px}
   .browser svg{width:18px}.btn{font-size:.94rem;gap:7px;min-height:50px}
   .about,.lab,#download{padding:54px 0}
+  .filmHeading h2{font-size:clamp(1.38rem,6.4vw,2rem)}
+  .filmHeading a{font-size:.9rem}
+  .filmHeading a span{display:none}
   .lead,.more,#download p{font-size:1rem;text-align:left}.gallery{gap:10px;margin:24px auto}.still{aspect-ratio:1.18}
   .still span{left:10px;bottom:10px;text-align:left;right:5px;line-height:1.05;font-size:1.08rem}
   #download p{text-align:center}.tech h3{font-size:1.35rem}
