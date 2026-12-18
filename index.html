@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="0.16.0">
+<meta name="version" content="0.16.1">
 <title>Разгром • Три жизни</title>
 <style>
 *{box-sizing:border-box}
@@ -547,7 +547,7 @@ dialog{overscroll-behavior:contain}
     </div>
     <p id="start-error" role="alert"></p>
   </section>
-  <div class="edition">Версия 0.16.0</div>
+  <div class="edition">Версия 0.16.1</div>
   <a id="windowsLink" href="https://chamomilo.github.io/razgrom/razgrom.exe" download="razgrom.exe" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Windows EXE
   </a>
@@ -1664,7 +1664,41 @@ const Retinue=(()=>{
     ["naga","tide",2.02,1.10], ["archmage","astral",1.95,1.02],
     ["minotaur","arena",2.29,1.39], ["demon","abyss",2.26,1.27]
   ].map(([race,armor,scale,radius],i)=>({race,armor,scale,radius,height:scale*2.12,style:i<3?i+3:i+5}));
-  const heights=[1.41,1.53,1.34,1.89,1.51,1.58,1.47,1.31,1.69,1.61];
+  // Величины в локальных координатах модели. size задаёт прежний темп шага
+  // и дальность удара, а scale и пропорции определяют видимый рост и цель.
+  const physiques={
+    // Роланд держит спину прямо. Широкая грудная клетка, ноги в строевой стойке.
+    bulwark: {scale:2.04,hip:1.04,back:.68,chest:.421,waist:.226,depth:.219,neck:.098,head:.96,
+      arm:.136,length:.714,thigh:.146,stance:.204,lean:-.025,knee:.074},
+    // Высокий, почти бесплотный скелет под длинной мантией.
+    reliquary:{scale:1.92,hip:1.143,back:.745,chest:.246,waist:.128,depth:.119,neck:.164,head:.91,
+      arm:.057,length:.934,thigh:.064,stance:.116,lean:.126,knee:.091},
+    // Фехтовальщица с гибким корпусом, вес перенесён на согнутую переднюю ногу.
+    shadow: {scale:1.63,hip:.772,back:.498,chest:.246,waist:.133,depth:.132,neck:.107,head:.907,
+      arm:.074,length:.636,thigh:.103,stance:.288,lean:.29,knee:.199},
+    // Короткие ноги, тяжёлый живот и руки кузнеца.
+    furnace:{scale:2.01,hip:.679,back:.637,chest:.534,waist:.447,depth:.359,neck:.032,head:1.04,
+      arm:.215,length:.789,thigh:.217,stance:.329,lean:.14,knee:.139},
+    // Длинная шея и пружинящие задние лапы.
+    prism:  {scale:1.81,hip:.809,back:.554,chest:.331,waist:.182,depth:.184,neck:.243,head:.95,
+      arm:.104,length:.735,thigh:.153,stance:.218,lean:.385,knee:.242},
+    // Древесный ствол и длинные ветвистые руки.
+    thorns: {scale:2.17,hip:1.05,back:.94,chest:.373,waist:.296,depth:.229,neck:.179,head:.947,
+      arm:.118,length:1.179,thigh:.176,stance:.348,lean:.047,knee:.102},
+    // Высокая волнообразная стойка над витками хвоста.
+    coral:  {scale:1.94,hip:1.123,back:.748,chest:.326,waist:.154,depth:.163,neck:.14,head:.99,
+      arm:.091,length:.789,thigh:0,stance:0,lean:.068,knee:0},
+    // Компактная фигура, сутулые плечи и голова, склонённая над книгой.
+    equinox:{scale:1.418,hip:.747,back:.49,chest:.266,waist:.211,depth:.156,neck:.103,head:1.051,
+      arm:.078,length:.571,thigh:.092,stance:.137,lean:.187,knee:.085},
+    // Массивная холка, бычья шея и тяжёлые передние конечности.
+    bronze: {scale:2.105,hip:.88,back:.722,chest:.603,waist:.251,depth:.324,neck:.026,head:1.151,
+      arm:.225,length:.982,thigh:.227,stance:.359,lean:.327,knee:.254},
+    // Вытянутые пропорции, резкий переход от плеч к талии, длинные предплечья.
+    obsidian:{scale:2.22,hip:1.184,back:.759,chest:.46,waist:.151,depth:.174,neck:.108,head:.955,
+      arm:.097,length:1.134,thigh:.126,stance:.253,lean:.106,knee:.17}
+  };
+  const combatSizes=[1.41,1.53,1.34,1.89,1.51,1.58,1.47,1.31,1.69,1.61];
   const captains=[
     ["Роланд Знаменосец","bulwark","halberd","Каменный разлом"],
     ["Мортис Ключник","reliquary","key","Костяная клетка"],
@@ -1676,7 +1710,13 @@ const Retinue=(()=>{
     ["Элиан Хранитель Звёзд","equinox","wand","Звёздные весы"],
     ["Тарг Сломанный Рог","bronze","flail","Кровавая жатва"],
     ["Варрак Пожиратель Душ","obsidian","twin","Печать разлома"]
-  ].map(([name,armor,weapon,attack],tier)=>({name,armor,weapon,attack,race:lords[tier].race,size:heights[tier]}));
+  ].map(([name,armor,weapon,attack],tier)=>{
+    const build=physiques[armor];
+    const {scale,hip,back,neck,head,lean,chest,arm}=build;
+    const height=scale*(hip+(back+neck+.514*head)*Math.cos(lean));
+    const radius=scale*(chest+arm*.91);
+    return {name,armor,weapon,attack,race:lords[tier].race,size:combatSizes[tier],build,scale,height,radius};
+  });
   const races=[
     ["knight","dwarf","sylph"],["skeleton","skeleton","skeleton"],
     ["drow","drow","sylph"],["ogre","dwarf","imp"],
@@ -1960,7 +2000,7 @@ const Room = ((catalogue,retinue) => {
       const a=mobs[i],b=mobs[j];
       if(a.altitude>2.2||b.altitude>2.2)continue;
       const dx=b.x-a.x,dy=b.y-a.y,dist=Math.hypot(dx,dy);
-      const gap=(a.boss?a.radius??1.105:.535*(a.size??1))+(b.boss?b.radius??1.105:.535*(b.size??1))-dist;
+      const gap=(a.radius??(a.boss?1.105:.535*(a.size??1)))+(b.radius??(b.boss?1.105:.535*(b.size??1)))-dist;
       if(gap<=0)continue;
       const x=dist?dx/dist:1,y=dist?dy/dist:0;
       const push=(m,s)=>{
@@ -2511,8 +2551,8 @@ const Combat=((R,M)=>{
       enemies.splice(i,1);
     }
   }
-  const bodyHeight=m=>m.boss?m.height??4.1:2.13*(m.size??1);
-  const bodyRadius=m=>m.boss?m.radius??1.05:.56*(m.size??1);
+  const bodyHeight=m=>m.height??(m.boss?4.1:2.13*(m.size??1));
+  const bodyRadius=m=>m.radius??(m.boss?1.05:.56*(m.size??1));
   function sword(scene,defeated){
     const {player:p,enemies,room}=scene,sin=Math.sin(p.a),cos=Math.cos(p.a);
     const rune=scene.enchant?.[3];
@@ -2625,7 +2665,7 @@ const Combat=((R,M)=>{
       if(front<.65||front>(shotgun?14:32))continue;
       const turn=Math.atan2(dx*cos+dy*sin,front);
       if(Math.abs(turn)>=best)continue;
-      const size=enemy.size??1;
+      const size=enemy.mini?bodyHeight(enemy)/2.13:enemy.size??1;
       const bottom=(enemy.altitude||0)+.7*size,top=bottom+(enemy.boss?2.45:.87*size);
       const focus=Math.min(top,Math.max(bottom,eye+Math.tan(p.pitch)*front));
       const tilt=Math.atan2(focus-eye,front)-p.pitch;
@@ -4111,7 +4151,8 @@ const Heraldry=(()=>{
     if(armor==="leather"){s.plate=0x71412b;s.trim=0xd1a060}
     if(armor==="robes"){s.plate=base.cloth;s.cloth=base.plate}
     if(mini){
-      s.breadth=[.301,.308,.287,.482,.343,.332,.327,.302,.44,.33][tier];
+      s.build=actor.build;
+      s.breadth=actor.build.chest;
       s.heavy=false;
     }
     return s;
@@ -4217,13 +4258,89 @@ const Heraldry=(()=>{
       m.diamond(eyes,0,1.966,.209,.081,.114,3);
     }
   }
+  // Сечения доспехов строятся по грудной клетке, талии и длине спины.
+  // Их нельзя масштабировать вместе с головой, рукоятями и пальцами.
+  function captainTorso(m,s,hit){
+    const {armor,trim,eyes,cloth,flesh,build:b}=s;
+    const {hip,back,neck,head,depth:d,chest:w,waist:v}=b;
+    const y=u=>hip+back*u;
+    const shade=hit?0xd55439:s.plate;
+    const round=armor==="furnace",skeleton=armor==="reliquary",leather=armor==="shadow";
+    const tree=armor==="thorns",bull=armor==="bronze";
+    const hips=armor==="coral"?v*1.65:leather?v*1.55:v*1.12;
+    const ribs=round?v*1.14:v*.72+w*.32;
+    const breast=w*(bull?.98:.89),belly=round?.109:0;
+    const taper=round?.95:.85;
+    const collar=head*(s.brute?.227:skeleton?.083:.126);
+    const dye=leather||skeleton?cloth:shade;
+    m.profile(dye,0,0,[
+      [y(-.15),hips*.88,d*.83],[y(.07),hips,d*.92],
+      [y(.24),v,d*taper,belly*.45],[y(.44),ribs,round?d*1.12:d*.96,belly],
+      [y(.69),breast*.96,d*1.13,belly*.68],[y(.89),breast,d*1.14,belly*.28],
+      [y(1),w*.78,d*.98],[y(1.116),collar*.93,d*.59]
+    ],14,leather||skeleton?6:5);
+    // Основание шеи остаётся внутри ворота при наклоне и во время замаха.
+    m.pipe(skeleton?bone:flesh??dark,[0,y(1),0],[0,y(1)+neck+.094*head,.049],
+      collar*.965,collar*.883,10,skeleton?8:6);
+    m.profile(trim,0,0,[[y(1.023),w*.739,d*.947],[y(1.059),w*.656,d*.893]],14,5);
+    if(bull){
+      m.orb(flesh,0,y(.997),-d*.57,.405,.241,.205,6,9);
+      for(const i of [-1,0,1])m.pipe(cloth,[i*.081,y(1.08),-.26],[i*.12,y(1.43),-.33],.092,.014,6,6);
+    }
+    const beltZ=armor==="coral"?.294:d+.034;
+    m.profile(hide,0,0,[[y(.07),hips+.019,beltZ],[y(.221),v+.021,d*taper+.029,belly*.48]],12,6);
+    m.box(trim,0,y(.142),(beltZ+d)*.5+.011+belly*.34,Math.min(v*.88,.227),back*.149,.044,5);
+    if(skeleton){
+      m.profile(cloth,0,0,[[.068,.3,.22],[hip*.54,.226,.173],[hip,hips,.126]],14,6);
+      for(const h of [.082,.133])m.profile(trim,0,0,[[h,.308,.229],[h+.014,.307,.229]],14,5);
+      m.profile(shade,0,-.071,[[y(.853),.247,.157],[y(1.21),.296,.148],[y(1.35),.264,.099]],12,6);
+    }else if(!leather){
+      for(let j=0;j<3;j++){
+        const a=.23+j*.122,sw=v+(ribs-v)*Math.min(1,j*.5);
+        const z=belly*(.55+j*.225);
+        const depth=d*(round?1.08+.053*j:.984+j*.059);
+        m.profile(shade,0,z,[[y(a),sw+.029,depth+.025],[y(a+.113),sw+.013,depth]],12);
+        m.profile(trim,0,z,[[y(a),sw+.032,depth+.029],[y(a+.027),sw+.029,depth+.028]],12);
+      }
+    }
+    for(const dir of [-1,1]){
+      const x=u=>dir*u;
+      if(skeleton){
+        m.face(shade,[x(.124),hip,.13],[0,hip,.176],[0,.082,.258],[x(.203),.186,.218],6);
+        m.pipe(trim,[x(.046),hip,.181],[x(.088),.113,.259],.012,.02,6,5);
+        for(let i=0;i<3;i++)m.diamond(eyes,x(.118),.226+.131*i,.246-i*.013,.04,.077,3);
+      }else{
+        const hem=hip*(round?.58:leather?.64:.48);
+        const edge=armor==="coral"?beltZ-.009:.83*d;
+        m.face(cloth,[x(.83*hips),hip,edge],[0,hip,beltZ],[0,hem,beltZ+.078],[x(.771*hips),hem+.124,beltZ+.067],6);
+      }
+      if(leather){
+        m.pipe(hide,[x(w*.77),y(1.05),d*.69],[0,y(.555),d*1.21],.046,.044,7,6);
+        m.pipe(shade,[x(v*.82),y(.183),d*.733],[0,y(.555),d*1.21],.034,.046,6);
+      }else if(!skeleton){
+        for(let j=0;j<3;j++){
+          const a=.536+j*.13;
+          m.pipe(trim,[0,y(a),d*1.22+.031+belly*(1-j*.25)],
+            [x(w*(.662+j*.097)),y(a+.192),d*.601+belly*.35],.016,.009,6,5);
+        }
+      }
+      m.pipe(trim,[0,y(.798),d*1.24+.043+belly*.48],
+        [x(w*.818),y(1.048),d*.672],.021,.031,7,5);
+      if(tree)for(let j=0;j<3;j++)m.pipe(0x68422b,[x(v*.87),y(.08),j*.081-.09],
+        [x(w*.79),y(.939),j*.087-.083],.041,.051,6,7);
+    }
+    const gem=d*1.24+.062+belly*.48;
+    m.diamond(trim,0,y(.783),gem,w*.468,back*.393,5);
+    m.diamond(eyes,0,y(.783),gem+.033,w*.272,back*.229,3);
+  }
   function torso(m,s,hit){
+    if(s.mini)return captainTorso(m,s,hit);
     const {armor:a,trim,eyes,cloth,flesh,brute,breadth:width}=s;
-    const leather=a==="leather"||a==="shadow",robe=a==="robes"||a==="reliquary"||s.race==="archmage"&&!s.mini,tree=s.race==="treant";
+    const leather=a==="leather",robe=a==="robes"||s.race==="archmage",tree=s.race==="treant";
     const plate=hit?0xd55439:s.plate;
     const w=width*.89,belly=s.race==="ogre",thick=belly?.284:brute?.225:.172;
     const waist=belly?.33:brute?.242:.196;
-    const exposed=(brute||tree)&&!s.mini&&!robe&&!leather;
+    const exposed=(brute||tree)&&!robe&&!leather;
     const surface=hit?plate:exposed?flesh:robe?cloth:plate;
     const mat=tree?7:exposed||robe||leather?6:5;
     m.profile(surface,0,0,[[.847,waist+.052,thick],[1.028,waist,thick],
@@ -4375,13 +4492,14 @@ const Heraldry=(()=>{
   }
   function tail(m,s,t,gait){
     const serpent=s.race==="naga";
-    let p=[0,serpent?.925:1.034,-.064];
+    let p=[0,s.build?.hip??(serpent?.925:1.034),-.064];
     for(let i=1;i<=12;i++){
       const u=i/12,r=u=>serpent?.304*(1-u*.97):.153*(1-u);
-      const h=serpent?.92*Math.max(0,1-2*u)**2+.04+r(u):.94-.84*u;
+      const base=s.build?.hip??(serpent?.92:.94);
+      const h=serpent?(base-(s.mini?.33:0))*Math.max(0,1-2*u)**2+.04+r(u):base*(1-u)+.1*u;
       const q=[Math.sin(u*7-1.6*t+gait*.5)*u*(serpent?.92:.54),h,-u*(serpent?1.73:1.23)];
       m.pipe(i%4===0?s.trim:s.flesh,p,q,r(u-1/12),r(u),9,i%4===0?5:6);
-      if(serpent&&i<6)m.pipe(0xe4c18c,[p[0],p[1],p[2]+r(u)],[q[0],q[1],q[2]+r(u)],.126,.115,7,8);
+      if(serpent&&i<6&&(!s.mini||i>2))m.pipe(0xe4c18c,[p[0],p[1],p[2]+r(u)],[q[0],q[1],q[2]+r(u)],.126,.115,7,8);
       if(!serpent)m.pipe(s.plate,q,[q[0],h+.316*(1-u),q[2]-.064],.062*(1-u),0,5,5);
       p=q;
     }
@@ -5011,6 +5129,26 @@ const Fighters=(()=>{
     const lift=up*(1-down),strike=down*(1-recover);
     return {lift,strike,recover,arc:Math.sin(Math.PI*down),pitch:.48*strike-.145*lift};
   }
+  // Положение кисти задано хватом. Локоть ищем на окружности сгиба
+  // двух равных по длине костей, чтобы рука не растягивалась при замахе.
+  function captainArm(s,shoulder,dir,swing,gait,ready){
+    const b=s.build,striking=dir<0||s.weapon==="twin",book=s.armor==="equinox"&&dir>0;
+    const raised=striking?swing:0;
+    const spread=s.brute?.29:s.race==="demon"?.365:book?-.18:.17;
+    const reach=book?.77:s.armor==="shadow"?.69:s.brute?.58:.51;
+    const low=book?.144:s.race==="treant"?.78:striking?.5:.605;
+    const dx=dir*(spread+.14*ready),dy=-low+.54*raised+ready*(striking?.866:1.04);
+    const dz=reach+.095*gait*dir+.147*raised+ready*(striking?-.25:.28);
+    const d=Math.hypot(dx,dy,dz);
+    const axis=[dx/d,dy/d,dz/d];
+    const distance=b.length*Math.min(.992,d),r=.5*Math.sqrt(b.length*b.length-distance*distance);
+    const pole=[dir*.57,-.77,-.65];
+    const dot=pole[0]*axis[0]+pole[1]*axis[1]+pole[2]*axis[2];
+    const perp=pole.map((n,i)=>n-dot*axis[i]),factor=r/Math.max(.0001,Math.hypot(...perp));
+    const hand=axis.map((n,i)=>shoulder[i]+distance*n);
+    const elbow=hand.map((n,i)=>(n+shoulder[i])*.5+perp[i]*factor);
+    return {hand,elbow};
+  }
   function draw(m,actor,scene,part){
     const {player:p,time}=scene,wardrobe=actor.unit?(clans[actor.species]??outfits):styles;
     const base=actor.mini?styles[Retinue.lords[scene.floor].style]:wardrobe[actor.style],hit=actor.hit>0;
@@ -5032,7 +5170,8 @@ const Fighters=(()=>{
     const gait=Math.sin(actor.stride)*actor.walking,breath=Math.sin(time*2.7+actor.style);
     const bend=pose?.strike||0;
     const ram=s.boss&&s.race==="minotaur",leap=s.boss&&s.race==="ogre";
-    const pitch=pose?.pitch??(ram?.65:leap?(rite?.age<.65?.32:-.21):-.13)*ready;
+    const b=s.build,pivot=b?.hip??.94,shoulderY=b?b.hip+b.back:1.467;
+    const pitch=pose?.pitch??((b?.lean??0)+(ram?.65:leap?(rite?.age<.65?.32:-.21):-.13)*ready);
     const bob=pose?-.14*bend:Math.abs(gait)*.034+.009*breath;
     const key=(s.armor??actor.species??(actor.unit?"retinue":"knight"))+"/"+actor.style+"/";
     const size=actor.scale??(actor.boss?1.93:(actor.size??1));
@@ -5044,54 +5183,72 @@ const Fighters=(()=>{
     m.group(actor.x,height,actor.y,angle,size,()=>{
       if(actor.mini){
         // Золотой венец с рубином отличает командира при любой расцветке этажа.
-        const h=(s.tier===7?2.75:2.52)+bob+.026*Math.sin(time*2.7);
+        const h=actor.height/size+(s.tier===7?.72:.467)+bob+.026*Math.sin(time*2.7);
+        const forward=b.back*Math.sin(pitch);
         for(let i=0;i<8;i++){
           const a=i*Math.PI/4,b=a+Math.PI/4;
-          const point=t=>[.244*Math.sin(t),h,.244*Math.cos(t)];
+          const point=t=>[.244*Math.sin(t),h,.244*Math.cos(t)+forward];
           m.pipe(0xe4aa37,point(a),point(b),.027,.027,6,5);
-          m.diamond(i===0?0xff2954:0xffcb58,.244*Math.sin(a),h+.053,.244*Math.cos(a),.068,i%2?.13:.21,i===0?3:5);
+          m.diamond(i===0?0xff2954:0xffcb58,.244*Math.sin(a),h+.053,.244*Math.cos(a)+forward,.068,i%2?.13:.21,i===0?3:5);
         }
       }
       if(s.lord)Heraldry.magic(m,s,actor,time);
       if(s.race==="naga"||s.race==="drake")Heraldry.tail(m,s,time,gait);
       if(s.race!=="naga")for(const side of [-1,1]){
         const step=gait*side,up=Math.max(0,side*Math.cos(actor.stride))*.103*actor.walking;
-        const stance=s.brute?.217:.143;
-        const hip=[side*stance,.923+bob,0],knee=[side*(stance+.05*bend),.525+up-.064*bend,.078+step*.117+.149*bend],foot=[side*stance,.12+up,step*.266];
+        const stance=b?.stance??(s.brute?.217:.143);
+        const leg=b?.thigh??.128;
+        const stagger=b?(s.armor==="shadow"?.205:s.armor==="bronze"?.102:.037)*side:0;
+        const hip=[side*(b?Math.min(stance,b.waist*.762):stance),(b?.hip??.923)+bob,0];
+        const knee=[side*(stance+.05*bend),b?b.hip*.553+up:.525+up-.064*bend,
+          (b?.knee??.078)+step*.117+.149*bend+stagger*.61];
+        const bootScale=b?Math.min(1.47,.45+leg*4.38):1;
+        const foot=[side*stance,.12*bootScale+up,stagger+step*(b?b.hip*.286:.266)];
         if(s.minion){
           m.pipe(bone,hip,knee,.047,.061,7,8);
           m.pipe(bone,knee,foot,.052,.034,7,8);
           m.pipe(bone,foot,[foot[0],foot[1]-.07,foot[2]+.18],.047,.062,7,8);
           continue;
         }
-        if(s.race==="minotaur"){
+        if(s.race==="minotaur"||b&&s.race==="drake"){
           const heel=[foot[0],.303+up,foot[2]-.16];
-          m.pipe(s.flesh,hip,knee,.17,.126,9,6);
-          m.pipe(s.plate,knee,heel,.134,.082,9,5);
-          m.pipe(s.flesh,heel,foot,.085,.119,8,6);
-          for(const d of [-1,1])m.post(dusk,foot[0]+d*.071,up,foot[2]+.051,.105,.17,.071,7,8);
+          const thick=b?leg:.17;
+          m.pipe(s.flesh,hip,knee,thick,thick*.74,9,6);
+          m.pipe(s.plate,knee,heel,thick*.79,thick*.48,9,5);
+          m.pipe(s.flesh,heel,foot,thick*.5,thick*.7,8,6);
+          if(s.race==="drake"){
+            for(let i=-1;i<=1;i++)m.pipe(bright,[foot[0]+i*.055,foot[1],foot[2]],
+              [foot[0]+i*.097,up+.009,foot[2]+.236-.05*Math.abs(i)],.078,.004,6,5);
+          }else for(const d of [-1,1])m.post(dusk,foot[0]+d*.071,up,foot[2]+.051,.105,.17,.071,7,8);
           continue;
         }
-        m.pipe(s.brute?s.flesh:seam,hip,knee,s.brute?.177:.128,s.brute?.131:.09,9,9);
-        m.pipe(s.plate,knee,foot,.103,.067,10,5);
-        m.group(...foot,side*.082,1,()=>part(m,key+"boot",q=>{
+        const robe=s.armor==="reliquary";
+        if(!robe){
+          m.pipe(s.brute?s.flesh:seam,hip,knee,b?leg:s.brute?.177:.128,b?leg*.744:s.brute?.131:.09,9,9);
+          m.pipe(s.plate,knee,foot,b?leg*.83:.103,b?leg*.567:.067,10,5);
+        }else m.pipe(bone,[foot[0],.25,foot[2]*.74],foot,.032,.025,7,8);
+        m.group(...foot,side*.082,bootScale,()=>part(m,key+"boot",q=>{
           q.profile(leather,0,.069,[[-.12,.105,.191],[-.069,.113,.191],[.03,.095,.123],[.074,.089,.092]],10,6);
           for(let j=0;j<3;j++)q.orb(s.plate,0,-.044+j*.029,.193-.046*j,.099,.042,.063,5,8);
           q.post(s.trim,0,.06,0,.083,.026,.085,10,5);
         }));
-        m.group(...knee,0,1,()=>part(m,key+"knee",q=>{
+        if(!robe)m.group(...knee,0,bootScale,()=>part(m,key+"knee",q=>{
           q.orb(s.plate,0,0,.042,.116,.122,.098);
           q.pipe(s.trim,[0,-.072,.123],[0,.086,.113],.012,.011,5,5);
         }));
       }
-      m.group(0,bob+.94*(1-Math.cos(pitch)),-.94*Math.sin(pitch),.084*gait-.19*swing,1,()=>{
+      const twist=.084*gait-.19*swing+(b&&s.armor==="shadow"?.26:0);
+      m.group(0,bob+pivot*(1-Math.cos(pitch)),-pivot*Math.sin(pitch),twist,1,()=>{
         if(!s.minion&&!s.skin&&!s.mini)for(let j=-5;j<5;j++){
           const x=j*.052,drift=-.19-.069*Math.sin(time*2+j*.54),z=-.132+.3*Math.abs(x);
           m.face(j%2?s.cloth:s.cloth+0x0b0806,[x,1.51,z],[x+.053,1.51,z],
             [(x+.052)*1.63,.32+.029*Math.cos(j),drift-.16],[x*1.63,.26+.076*Math.sin(j),drift-.159],6);
         }
         if(s.wing){wing(m,1,time);wing(m,-1,time)}
-        if(s.lord)part(m,key+"mantle",q=>Heraldry.mantle(q,s));
+        if(b){
+          const scale=.809+b.chest*.57;
+          m.group(0,shoulderY-1.467*scale,-.026,0,scale,()=>part(m,key+"mantle",q=>Heraldry.mantle(q,s)));
+        }else if(s.lord)part(m,key+"mantle",q=>Heraldry.mantle(q,s));
         else if(actor.unit&&!s.skin)part(m,key+"insignia",q=>insignia(q,s));
         if(actor.healing||Retinue.enraged(actor)){
           for(let j=0;j<6;j++){
@@ -5100,14 +5257,20 @@ const Fighters=(()=>{
           }
         }
         part(m,key+"body"+hit,q=>body(q,s,hit));
-        m.group(0,0,.025,-.08*gait,1,()=>part(m,key+"head",q=>head(q,s)));
+        if(b){
+          // Голова поворачивается вокруг шеи, взгляд остаётся направлен на игрока.
+          const nod=s.armor==="equinox"?.107:s.race==="minotaur"?.155:.016;
+          m.group(0,shoulderY+b.neck,.048,-twist*.78,b.head,()=>{
+            m.group(0,-1.55,0,0,1,()=>part(m,key+"head",q=>head(q,s)));
+          },nod-pitch*.86);
+        }else m.group(0,0,.025,-.08*gait,1,()=>part(m,key+"head",q=>head(q,s)));
         const bow=[.25-.15*lift,1.184+.334*lift,.512+.218*lift];
         const nock=[.035,1.235+.339*lift,.357-.142*draw];
         if(s.bow)longbow(m,bow,nock,draw,s);
         for(const dir of [-1,1]){
           const striking=dir<0,guard=dir>0&&!s.king&&!s.wing&&!s.minion&&(!s.lord||s.boss&&s.tier===0);
           const arm=dir*(s.breadth??(s.orc?.391:s.goblin?.29:.338));
-          const shoulder=[arm,1.467,0];
+          const shoulder=[arm,shoulderY,0];
           let elbow=[arm*1.26,1.162+(striking?.208*swing:0),.084+.071*gait*dir];
           let hand=striking?[-.444,1.11+swing*.436,.381+.098*swing]:[.412,guard?1.27:.984,.397];
           if(s.orc&&striking){
@@ -5141,10 +5304,13 @@ const Fighters=(()=>{
             hand=[.412+.21*cast,.984+.79*cast,.397+.09*cast];
             if(cast)m.orb(s.eyes,hand[0],hand[1]+.15,hand[2],.14*cast,.14*cast,.14*cast,3,8);
           }
-          if(s.brute){
+          if(b){
+            ({hand,elbow}=captainArm(s,shoulder,dir,swing,gait,ready));
+            if(!striking&&rite)m.orb(s.eyes,hand[0],hand[1]+.084,hand[2],.176*ready,.17*ready,.173*ready,3,7);
+          }else if(s.brute){
             hand[0]+=dir*.182;elbow[0]+=dir*.1;
           }
-          if(rite){
+          if(rite&&!b){
             const raise=ram?-.31:leap?.93:striking?.62:.75;
             hand[1]+=raise*ready;
             hand[0]+=dir*(ram?.23:.12)*ready;
@@ -5162,15 +5328,22 @@ const Fighters=(()=>{
             if(striking)m.group(...hand,0,1,()=>part(m,key+"weapon",q=>blade(q,s)),.29-swing,.31);
             continue;
           }
-          m.pipe(s.flesh??s.skin??seam,shoulder,elbow,s.brute?.184:s.orc?.15:.103,s.brute?.135:s.orc?.109:.084,10,s.skin||s.flesh?6:9);
-          m.pipe(s.plate,elbow,hand,s.brute?.153:s.orc?.122:.102,s.brute?.098:.074,10,5);
-          m.group(...shoulder,0,s.goblin?.74:s.mage?.84:s.bow?.78:s.heavy?1.24:1,()=>part(m,key+"shoulder",q=>{
+          if(b){
+            const muscle=b.arm,forearm=muscle*(s.brute?1.046:.912);
+            m.pipe(s.skull?bone:s.flesh??seam,shoulder,elbow,muscle,muscle*.72,9,s.skull?8:6);
+            m.pipe(s.plate,elbow,hand,forearm,muscle*.586,9,5);
+            m.orb(s.plate,...elbow,forearm,forearm,forearm,5,7);
+          }else{
+            m.pipe(s.flesh??s.skin??seam,shoulder,elbow,s.brute?.184:s.orc?.15:.103,s.brute?.135:s.orc?.109:.084,10,s.skin||s.flesh?6:9);
+            m.pipe(s.plate,elbow,hand,s.brute?.153:s.orc?.122:.102,s.brute?.098:.074,10,5);
+          }
+          m.group(...shoulder,0,b ? .422+5.23*b.arm : s.goblin?.74:s.mage?.84:s.bow?.78:s.heavy?1.24:1,()=>part(m,key+"shoulder",q=>{
             q.profile(s.plate,0,0,[[-.122,.164,.194],[.015,.181,.199],[.115,.144,.158],[.157,.034,.052]],12);
             q.profile(s.trim,0,0,[[-.123,.17,.204],[-.093,.176,.206]],12);
             for(const i of [-1,0,1])q.orb(gilt,i*.082,-.071,.201-.028*Math.abs(i),.013,.013,.012,5,6);
             if(s.heavy||s.wing||s.king)for(const i of [-1,1])q.pipe(s.king||s.orc?bone:steel,[i*.082,.11,0],[i*.136,.288,-.031],.059,0,7,5);
           }),0,-dir*.16);
-          m.group(...hand,0,1,()=>part(m,key+"hand",q=>{
+          m.group(...hand,0,b ? .584+3.99*b.arm : 1,()=>part(m,key+"hand",q=>{
             q.orb(leather,0,0,0,.081,.099,.093,6);
             for(let j=-1;j<3;j++)q.box(s.plate,0,j*.036-.016,.076,.108,.031,.044,5);
           }));
@@ -6124,7 +6297,7 @@ const Models=(()=>{
     for(const enemy of scene.enemies){
       Fighters.draw(m,enemy,scene,part);
       if(!enemy.burn&&!enemy.chill&&!enemy.venom)continue;
-      const {x,y}=enemy,scale=enemy.boss?1.93:(enemy.size??1);
+      const {x,y}=enemy,scale=enemy.mini?enemy.height/2.13:enemy.boss?1.93:(enemy.size??1);
       m.group(x,enemy.altitude||0,y,0,scale,()=>{
         for(let i=0;i<11;i++){
           const a=Math.PI*2*i/11+time*1.6,f=(i*.382+time*1.24)%1;
@@ -6654,7 +6827,7 @@ function makeRenderer(canvas) {
     for(const obj of r.storage||[])shadows.push(obj.x,obj.y,.84);
     for(const m of zone.enemies||[]){
       if(mapped&&m.altitude>.2)continue;
-      shadows.push(m.x,m.y,m.boss ? .53 : 1.55/(m.size??1)**2);
+      shadows.push(m.x,m.y,m.boss ? .53 : m.mini ? .48/m.radius**2 : 1.55/(m.size??1)**2);
     }
     gl.uniform1i(u.shadowCount,shadows.length/3);
     if(shadows.length)gl.uniform3fv(u.shadows,shadows);
@@ -6719,7 +6892,9 @@ function makeRenderer(canvas) {
     }
     c.globalCompositeOperation="source-over";
     for(const m of enemies){
-      const spot=project(m.x,m.boss?(m.height??4.1)+.72+(m.altitude||0):(m.mini?2.77:2.13)*(m.size??1)+.26+(m.altitude||0),m.y);
+      const height=m.height??2.13*(m.size??1);
+      const above=m.mini?(m.armor==="equinox"?1.5:1.25):m.boss?.72:.26;
+      const spot=project(m.x,height+above+(m.altitude||0),m.y);
       if(!spot||!Room.visible(r,p,m))continue;
       const [x,y]=spot;
       if(m.burn||m.chill||m.venom){
