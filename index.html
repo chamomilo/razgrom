@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="0.15.0">
+<meta name="version" content="0.16.0">
 <title>Разгром • Три жизни</title>
 <style>
 *{box-sizing:border-box}
@@ -547,7 +547,7 @@ dialog{overscroll-behavior:contain}
     </div>
     <p id="start-error" role="alert"></p>
   </section>
-  <div class="edition">Версия 0.15.0</div>
+  <div class="edition">Версия 0.16.0</div>
   <a id="windowsLink" href="https://chamomilo.github.io/razgrom/razgrom.exe" download="razgrom.exe" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Windows EXE
   </a>
@@ -907,13 +907,13 @@ const Dungeon = ((A) => {
   const depths = [
     ["Каменный бастион","Зал каменного стража","Каменный страж","Удар молота",0x998473,0x762420,0xffa041],
     ["Королевские катакомбы","Двор костяного короля","Костяной король","Костяные пики",0x637b75,0x123f41,0x63ffe1],
-    ["Монастырь безмолвия","Собор безмолвия","Владыка безмолвия","Звон безмолвия",0x74648b,0x491a68,0xe68aff],
-    ["Пепельная кузня","Плавильный зал","Кузнец пепла","Огненная тропа",0x734738,0x49170e,0xff5924],
+    ["Монастырь безмолвия","Собор безмолвия","Владыка безмолвия","Шаг сквозь тень",0x74648b,0x491a68,0xe68aff],
+    ["Пепельная кузня","Плавильный зал","Кузнец пепла","Прыжок кузнеца",0x734738,0x49170e,0xff5924],
     ["Ледяные пещеры","Хрустальный трон","Князь инея","Метель",0x628ba9,0x153872,0x86eeff],
     ["Зачумлённые сады","Чумная оранжерея","Чумной жнец","Ядовитая роща",0x58683f,0x24432b,0xb0f54b],
-    ["Затонувший храм","Алтарь прилива","Страж прилива","Двойной прилив",0x426e83,0x163d50,0x2ccfff],
-    ["Обсерватория","Звёздный купол","Звездочёт","Звездопад",0x575485,0x231e67,0xffda73],
-    ["Багровая цитадель","Эшафот","Алый палач","Крест палача",0x794449,0x700c1b,0xff3446],
+    ["Затонувший храм","Алтарь прилива","Страж прилива","Гнев прилива",0x426e83,0x163d50,0x2ccfff],
+    ["Обсерватория","Звёздный купол","Великий архимаг","Звездопад",0x575485,0x231e67,0xffda73],
+    ["Багровая цитадель","Эшафот","Алый палач","Багровый таран",0x794449,0x700c1b,0xff3446],
     ["Сердце бездны","Врата затмения","Владыка бездны","Затмение",0x503959,0x27142f,0xff6acc]
   ].map(([name,arena,boss,attack,stone,cloth,light])=>({name,arena,boss,attack,stone,cloth,light}));
   const bosses = depths.map((_,i)=>37+i);
@@ -1042,10 +1042,48 @@ const Dungeon = ((A) => {
 
   const approach=ids=>ids.map((id,i)=>({x:4+i,y:1,id}));
   const beforeBoss=(game,id=game.current)=>game.floors.some(f=>f.main.at(-1).id===id);
-  function makeFloor(ids, boss, previous, pick) {
-    // Код пути задаёт два поворота и сторону обхода. Убираем старый код из выбора.
-    let path = pick(previous ? 11 : 12);
-    if (previous && path >= previous.path) ++path;
+  // Запоминаем шаблоны, а не случайные попытки построить непересекающийся путь.
+  // В подсчёт прямых включаем вход на арену. Подход к мини-боссу тоже поворачивает.
+  const routes=[[],[]];
+  for(const [turn,back] of turns)for(const bend of [0,2])for(const h of [0,2]){
+    const first=[];
+    for(let x=0,y=1;x<4;x++){
+      first.push({x,y});
+      if(x===turn||x===back){
+        y=x===turn?bend:1;
+        first.push({x,y});
+      }
+    }
+    for(const tail of [[[3,h],[4,h],[4,1]],[[4,1],[4,h],[5,h]]]){
+      const points=first.concat(tail.map(([x,y])=>({x,y})),{x:5,y:1});
+      if(new Set(points.map(c=>c.x+6*c.y)).size!==10)continue;
+      const lines=points.filter((c,i)=>i>1&&(points[i-2].x===c.x||points[i-2].y===c.y)).length;
+      if(lines<=1)routes[lines].push(points.slice(0,9));
+    }
+  }
+  const paths=routes.flat();
+  function arena(f){
+    return {id:f.boss,x:f.path>=12?5:f.main.at(-1).x+1,y:1};
+  }
+  function makeFloor(ids,boss,previous,pick,lastPath){
+    if(ids.length===8)return legacyFloor(ids,boss,pick);
+    const roll=pick(100000),pool=routes[Number(roll%5===0)].filter(a=>paths[previous?.path-12]!==a&&paths[lastPath-12]!==a);
+    const plan=pool[Math.floor(roll/5)%pool.length],path=12+paths.indexOf(plan);
+    const main=plan.map((c,i)=>({...c,id:ids[i<6?i:i+2]})),side=[];
+    for(let i=0;i<2;i++){
+      const options=[];
+      for(const p of main.slice(0,6))for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]){
+        const x=p.x+dx,y=p.y+dy;
+        if(x<0||x>3||y<0||y>2||[...main,...side].some(c=>c.x===x&&c.y===y))continue;
+        options.push({x,y,id:ids[6+i],from:p.id});
+      }
+      side.push(options[pick(options.length)]);
+    }
+    return {path,main,side,boss};
+  }
+  // Достройка старых сохранений, где было шесть залов.
+  function legacyFloor(ids,boss,pick){
+    const path=pick(12);
     const [turn, back] = turns[path % 6], bend = path < 6 ? 0 : 2;
     const main = [], side = [];
     let y = 1;
@@ -1077,8 +1115,15 @@ const Dungeon = ((A) => {
     const pick=random(seed^Math.imul(f.boss,0x62a9d9ed));
     // Петли не могут обойти три последних зала и мини-босса.
     const used=[...f.main.slice(0,6),...f.side],cells=[],links=[];
+    const entry=f.main[6]??paths[f.path-12]?.[6];
+    const reserved=entry?.x===3?entry:null;
     const free=Array.from({length:12},(_,i)=>({x:i%4,y:Math.floor(i/4)}))
       .filter(c=>!used.some(r=>r.x===c.x&&r.y===c.y));
+    if(reserved){
+      // Оставляем независимую ветку вместо петли через обязательные три зала.
+      const index=free.findIndex(c=>c.x===reserved.x&&c.y===reserved.y);
+      free[index]={x:4,y:2-reserved.y};
+    }
     const ids=shuffle([0,1,2,3],pick);
     while(free.length){
       // Продлеваем боковые ходы, пока есть соседние пустые клетки.
@@ -1158,6 +1203,7 @@ const Dungeon = ((A) => {
       const swap=1+pick(order.length-1);
       [order[0],order[swap]]=[order[swap],order[0]];
     }
+    let lastPath=previous?.floors.at(-1)?.path;
     const floors = order.map((boss,i) => {
       let ids;
       if (previous) {
@@ -1168,7 +1214,9 @@ const Dungeon = ((A) => {
       } else {
         ids = unused.splice(0,11);
       }
-      return makeFloor(ids,boss,previous?.floors[i],pick);
+      const floor=makeFloor(ids,boss,previous?.floors[i],pick,lastPath);
+      lastPath=floor.path;
+      return floor;
     });
     const history = {...previous?.history}, before = {};
     for (const id of [...floors.flatMap(rooms),...bosses]) {
@@ -1414,7 +1462,8 @@ const Dungeon = ((A) => {
       const pool=shuffle(library.filter(id=>!used.has(id)),pick);
       const history={...saved.history},cleared=saved.cleared.slice();
       const floors=saved.floors.map(f=>{
-        const tail=approach(pool.splice(0,3));
+        const ids=pool.splice(0,3);
+        const tail=f.path>=12?paths[f.path-12].slice(6).map((c,i)=>({...c,id:ids[i]})):approach(ids);
         for(const {id} of tail){
           history[id]=interior(history[id],pick);
           if(saved.current===f.boss||saved.cleared.includes(f.boss))cleared.push(id);
@@ -1428,8 +1477,13 @@ const Dungeon = ((A) => {
 
   function validPlan(f,i,seed){
     const cells=[...f.main.slice(0,6),...f.side];
-    if(![6,9].includes(f.main.length)||f.main.slice(6).some((c,j)=>c.x!==4+j||c.y!==1)||
-       f.side.length!==2||f.main[0].x!==0||f.main[0].y!==1||
+    if(f.path>=12){
+      const route=paths[f.path-12];
+      if(!route||![6,9].includes(f.main.length)||!route.slice(0,f.main.length).every(({x,y},j)=>x===f.main[j].x&&y===f.main[j].y)||
+         f.side.some(c=>!f.main.slice(0,6).some(p=>p.id===c.from)||
+           route.slice(6).some(p=>p.x===c.x&&p.y===c.y)))return false;
+    }else if(![6,9].includes(f.main.length)||f.main.slice(6).some((c,j)=>c.x!==4+j||c.y!==1))return false;
+    if(f.side.length!==2||f.main[0].x!==0||f.main[0].y!==1||
        f.main[5].x!==3||f.main[5].y!==1||!cells.every(c=>Number.isInteger(c.x)&&c.x>=0&&c.x<4&&
        Number.isInteger(c.y)&&c.y>=0&&c.y<3)||new Set(cells.map(c=>c.x+4*c.y)).size!==8||
        !f.main.every((c,j)=>!c.from&&(!j||adjacent(c,f.main[j-1])))||
@@ -1544,7 +1598,7 @@ const Dungeon = ((A) => {
   return {start,die,clear,enter,travel,exits,take,loot,hasSupplies,canUse,use,restore,valid,template,rooms,all,floorOf,supplies,ornaments,contents,healing,modes,depths,bosses,library,
     prices,wares,packs,remaining,drop,piles,collect,buy,rest,runes,enchant,lifeCost,checkpoint,restoreLives,
     level,theme,endless,maxHealth,rules,upgrades,upgrade,sizes,sizeAt,species,regularSizes,
-    halls,links,beforeBoss,secret,breach,opened,vaultCenter,vaultAmmo};
+    halls,links,arena,beforeBoss,secret,breach,opened,vaultCenter,vaultAmmo};
 })(typeof module!=="undefined"&&module.exports?require("./ammo"):Ammo);
 if (typeof module !== "undefined" && module.exports) module.exports = Dungeon;
 
@@ -1601,14 +1655,45 @@ const Retinue=(()=>{
       mage("void","cycle",1.2,"",{spells:["fire","ice","void"]})
     ]
   ];
+  // Профиль хранится на шаблоне этажа, поэтому в бесконечном режиме
+  // внешность, высота цели и характер атаки не зависят от номера круга.
+  const lords=[
+    ["knight","fortress",1.96,1.08], ["skeleton","ossuary",1.93,1.05],
+    ["drow","moon",1.86,.94], ["ogre","forge",2.57,1.51],
+    ["drake","glacier",2.12,1.18], ["treant","bark",2.18,1.19],
+    ["naga","tide",2.02,1.10], ["archmage","astral",1.95,1.02],
+    ["minotaur","arena",2.29,1.39], ["demon","abyss",2.26,1.27]
+  ].map(([race,armor,scale,radius],i)=>({race,armor,scale,radius,height:scale*2.12,style:i<3?i+3:i+5}));
+  const heights=[1.41,1.53,1.34,1.89,1.51,1.58,1.47,1.31,1.69,1.61];
+  const captains=[
+    ["Роланд Знаменосец","bulwark","halberd","Каменный разлом"],
+    ["Мортис Ключник","reliquary","key","Костяная клетка"],
+    ["Сайра Тихий Шаг","shadow","saber","Теневые клинки"],
+    ["Горн Углежог","furnace","cleaver","Взрыв углей"],
+    ["Скальд Ледяной Клык","prism","spear","Ледяные тиски"],
+    ["Терний Корнеплёт","thorns","staff","Голодные корни"],
+    ["Нерис Буревестник","coral","hook","Водоворот"],
+    ["Элиан Хранитель Звёзд","equinox","wand","Звёздные весы"],
+    ["Тарг Сломанный Рог","bronze","flail","Кровавая жатва"],
+    ["Варрак Пожиратель Душ","obsidian","twin","Печать разлома"]
+  ].map(([name,armor,weapon,attack],tier)=>({name,armor,weapon,attack,race:lords[tier].race,size:heights[tier]}));
+  const races=[
+    ["knight","dwarf","sylph"],["skeleton","skeleton","skeleton"],
+    ["drow","drow","sylph"],["ogre","dwarf","imp"],
+    ["drake","sylph","drake"],["treant","drow","treant"],
+    ["naga","drake","naga"],["sylph","drow","sylph"],
+    ["minotaur","imp","drow"],["demon","demon","imp"]
+  ];
   const all=roster.flat();
   for(const [index,u] of all.entries()){
     u.index=index;u.floor=Math.floor(index/3);
+    u.race=races[u.floor][index%3];
+    u.armor=["plate","leather","robes"][index%3];
   }
   const get=(floor,role)=>roster[floor].find(unit=>unit.role===role);
   const monsters=roster.map(([{floor,index}])=>({
-    goblin:guard("sword","",2,1.55,.38,3.1,{floor,index,hp:1.5}),
-    orc:guard("spear","",14,2.1,.64,1.4,{floor,index,hp:7,heavy:true})
+    goblin:guard("sword","",2,1.55,.38,3.1,{floor,index,hp:1.5,race:"goblin",armor:"hide"}),
+    orc:guard("spear","",14,2.1,.64,1.4,{floor,index,hp:7,heavy:true,race:"orc",armor:"brigandine"})
   }));
   const monster=(floor,species)=>monsters[floor][species];
   const enraged=m=>m.unit?.perk==="rage"&&m.hp<=m.max/2;
@@ -1666,7 +1751,7 @@ const Retinue=(()=>{
       q.time-=t;if(q.time<=0)p.push=null;
     }
   }
-  return {roster,all,get,monster,enraged,reach,pace,windup,swing,contact,effects};
+  return {lords,captains,roster,all,get,monster,enraged,reach,pace,windup,swing,contact,effects};
 })();
 if(typeof module!=="undefined"&&module.exports)module.exports=Retinue;
 
@@ -1765,10 +1850,10 @@ const Room = ((catalogue,retinue) => {
         (i%4===2?"archer":i%4===3?"mage":"guard");
       const unit=retinue.get(tier,role);
       return {x:cx+x,y:cy+y,boss:false,hp:3+Math.min(tier,2)+(tier>=7?1:0)+(unit.hp||0),
-        speed:(1.18+(i%3)*.14+.035*tier)*(unit.speed||1),style:unit.index,role,unit};
+        speed:(1.18+(i%3)*.14+.035*tier)*(unit.speed||1),style:unit.index,role,unit,race:unit.race,armor:unit.armor};
     });
-    if(boss)mobs.unshift({x:cx,y:cy-1,boss:true,hp:14+5*tier,speed:1.6+.045*tier,
-      style:tier<3?3+tier:5+tier,special:2.5,cycle:0,
+    if(boss)mobs.unshift({x:cx,y:cy-1,boss:true,...retinue.lords[tier],hp:14+5*tier,speed:1.6+.045*tier,
+      special:2.5,cycle:0,
       ...(tier===1?{caster:true,role:"mage",hp:36,special:.6,altitude:0,shield:false}:{})});
     return {width,height,cx,cy,blocked,fits,grid,start,supply,relic,lamps,hangings,storage,mobs};
   }
@@ -1791,8 +1876,8 @@ const Room = ((catalogue,retinue) => {
     if(catalogue.beforeBoss(game)){
       // Своя позиция и номер добычи, без замены рядовых бойцов или награды стража.
       const guard=room.mobs[0],hp=scene.rules.hpScale?18*scene.rules.hpScale:10+3*scene.floor;
-      scene.enemies.push({...guard,mini:true,spawn:scene.nextSpawn++,x:room.cx,y:room.cy-1.6,
-        hp,max:hp,size:1.55,species:null,speed:guard.speed*1.14,
+      scene.enemies.push({...guard,...retinue.captains[scene.floor],mini:true,cycle:0,special:1.75,spawn:scene.nextSpawn++,x:room.cx,y:room.cy-1.6,
+        hp,max:hp,species:null,speed:guard.speed*1.14,
         wind:0,cool:0,hit:0,stride:0,walking:0,rise:0});
     }
   }
@@ -1824,7 +1909,7 @@ const Room = ((catalogue,retinue) => {
         }
       }
       const speed=species?unit.speed+(species==="goblin"?(i%3)*.18:0):m.speed;
-      enemies.push({...m,x,y,spawn,size,species,speed,hp,max:hp,role,unit,style:unit?.index??m.style,
+      enemies.push({...m,race:unit?.race??m.race,armor:unit?.armor??m.armor,x,y,spawn,size,species,speed,hp,max:hp,role,unit,style:unit?.index??m.style,
         wind:0,cast:scene.floor+Math.floor(spawn/4),throwWait:species==="orc"?.18+i*.31:0,
         cool:role==="mage"||role==="archer"?i*.24:0,hit:0,stride:0,walking:0,
         rise:spawn>=room.mobs.length?.65:0});
@@ -1875,13 +1960,13 @@ const Room = ((catalogue,retinue) => {
       const a=mobs[i],b=mobs[j];
       if(a.altitude>2.2||b.altitude>2.2)continue;
       const dx=b.x-a.x,dy=b.y-a.y,dist=Math.hypot(dx,dy);
-      const gap=(a.boss?1.105:.535*(a.size??1))+(b.boss?1.105:.535*(b.size??1))-dist;
+      const gap=(a.boss?a.radius??1.105:.535*(a.size??1))+(b.boss?b.radius??1.105:.535*(b.size??1))-dist;
       if(gap<=0)continue;
       const x=dist?dx/dist:1,y=dist?dy/dist:0;
       const push=(m,s)=>{
         if(room.fits(m.x+s*x,m.y+s*y,.2*(m.size??1))){m.x+=s*x;m.y+=s*y}
       };
-      const share=a.slam||a.caster ? 0 : b.slam||b.caster ? 1 : a.boss ? .15 : b.boss ? .85 : .5;
+      const share=a.slam||a.caster||a.rite ? 0 : b.slam||b.caster||b.rite ? 1 : a.boss ? .15 : b.boss ? .85 : .5;
       push(a,-gap*share);
       push(b,gap*(1-share));
     }
@@ -2205,7 +2290,7 @@ const Passages = ((D,R,Camp) => {
   function build(game){
     if(game.camp)return Camp.plan(game,D.floorOf(game,game.current));
     const floor=D.floorOf(game,game.current), f=game.floors[floor];
-    const main=[...f.main,{id:f.boss,x:f.main.at(-1).x+1,y:1}];
+    const main=[...f.main,D.arena(f)];
     const nodes=new Map();
     function node(cell,turn){
       const room=R.build(cell.id,D.theme(game,floor));
@@ -2426,8 +2511,8 @@ const Combat=((R,M)=>{
       enemies.splice(i,1);
     }
   }
-  const bodyHeight=m=>m.boss?4.1:2.13*(m.size??1);
-  const bodyRadius=m=>m.boss?1.05:.56*(m.size??1);
+  const bodyHeight=m=>m.boss?m.height??4.1:2.13*(m.size??1);
+  const bodyRadius=m=>m.boss?m.radius??1.05:.56*(m.size??1);
   function sword(scene,defeated){
     const {player:p,enemies,room}=scene,sin=Math.sin(p.a),cos=Math.cos(p.a);
     const rune=scene.enchant?.[3];
@@ -2601,7 +2686,7 @@ const Ranged=((Room,Combat,Retinue)=>{
 
   function lock(scene,m){
     const {x,y}=scene.player,type=kind(m),spots=[{x,y}];
-    let shape=m.unit?.shape;
+    let shape=m.caster&&m.rituals&&m.cycle===2?"fan":m.unit?.shape;
     if(shape==="alternate")shape=m.cast%2?"line":"fan";
     if(!shape||shape==="cycle")shape=type==="void"?"fan":type==="fire"&&m.unit?"pair":"single";
     const spec=attacks[type],radius=m.unit?.radius??(type==="fire"&&shape==="line"?1.74:spec.radius);
@@ -2812,11 +2897,12 @@ const Guardians=((D,C,R)=>{
         scene.nextSpawn??=scene.room.mobs?.length??4;
         const hp=1.5*(scene.rules?.hpScale??1);
         const spawn=scene.nextSpawn++,size=D.regularSizes[spawn%D.regularSizes.length];
-        scene.enemies.push({x,y,role:"guard",style:15,spawn,size,minion:true,boss:false,hp,max:hp,
+        scene.enemies.push({x,y,role:"guard",style:15,spawn,size,minion:true,race:"skeleton",armor:"none",boss:false,hp,max:hp,
           speed:1.45+.12*(count%3),cool:.8,wind:0,hit:0,stride:0,walking:0,rise:.5+.06*(count%4)});
         count++;
       }
     }
+    boss.rituals=(boss.rituals||0)+1;
     boss.shield=true;
     boss.flightTime=0;
   }
@@ -2871,13 +2957,28 @@ const Guardians=((D,C,R)=>{
       impact?.("spike");
     }
   }
+  // Направление и точки назначения фиксируются при предупреждении.
+  // Для тарана и прыжка ищем непрерывный путь до первой стены или колонны.
+  function path(scene,b,dx,dy,length){
+    let d=0;
+    for(let i=1;i<=Math.ceil(length*10);i++){
+      const t=Math.min(length,i/10);
+      const x=b.x+dx*t,y=b.y+dy*t;
+      // Полуширина больше половины клетки. Проверяем ещё и середины сторон.
+      if(!scene.room.fits(x,y,.52)||!scene.room.fits(x,y,.42))break;
+      d=t;
+    }
+    return {x:b.x+dx*d,y:b.y+dy*d,d};
+  }
   function prepare(scene,boss){
     const {floor,player:p,hazards}=scene;
-    const heading=Math.atan2(p.y-boss.y,p.x-boss.x);
-    const i=boss.cycle++;
-    const pattern=floor===9?[1,6,8,7][i%4]:floor;
-    const spot=(x,y,r,delay,damage,inner=0,linger=.32)=>{
-      hazards.push({x,y,r,inner,damage,delay,remaining:delay,linger,pattern,spent:false});
+    const angle=Math.atan2(p.y-boss.y,p.x-boss.x);
+    const dx=Math.cos(angle),dy=Math.sin(angle),distance=Math.hypot(p.x-boss.x,p.y-boss.y);
+    const i=boss.cycle++,light=D.depths[floor].light;
+    const spot=(x,y,r,delay,damage,inner=0,linger=.32,pattern=floor)=>{
+      const zone={x,y,r,inner,damage,delay,remaining:delay,linger,pattern,spent:false};
+      hazards.push(zone);
+      return zone;
     };
     const circle=(n,d,r,delay,damage,offset=0)=>{
       for(let j=0;j<n;j++){
@@ -2885,53 +2986,232 @@ const Guardians=((D,C,R)=>{
         spot(p.x+Math.cos(a)*d,p.y+Math.sin(a)*d,r,delay,damage);
       }
     };
-    if(pattern===0)beginSlam(scene,boss);
-    if(pattern===1){
-      spot(p.x,p.y,1.8,1.1,18);
-      circle(5,3.9,1.18,1.65,14,i);
-    }
-    if(pattern===2){
-      spot(p.x,p.y,1.9,1,16);
-      spot(p.x,p.y,7.5,1.85,20,4.4);
-    }
-    if(pattern===3)for(let j=-2;j<=3;j++){
-      spot(p.x+j*2.7*Math.cos(heading),p.y+j*2.7*Math.sin(heading),1.68,1.26+.14*j,17,0,1.6);
-    }
-    if(pattern===4){
-      spot(p.x,p.y,2.4,1.12,12);
-      circle(8,5.1,1.65,1.85,12,i*.32);
-    }
-    if(pattern===5){
-      spot(p.x,p.y,2,1.24,14,0,3.1);
-      circle(3,4,1.7,1.58,14,heading);
-    }
-    if(pattern===6){
-      spot(p.x,p.y,2.35,1,16);
-      spot(p.x,p.y,5.2,1.5,16,2.35);
-      spot(p.x,p.y,8.2,2,16,5.2);
-    }
-    if(pattern===7){
-      spot(p.x,p.y,1.9,1,15);
-      for(let j=0;j<7;j++){
-        const a=i+j*tau/7;
-        spot(p.x+4*Math.cos(a),p.y+4*Math.sin(a),1.85,1.26+j*.19,15);
+    // У каждого приёма своя поза, время замаха, движения и восстановления.
+    const cast=(wind,travel=0,rest=.4,end=boss)=>{
+      boss.wind=boss.cool=0;
+      boss.rite={wind,travel,rest,age:0,x:boss.x,y:boss.y,tx:end.x,ty:end.y,
+        angle:Math.PI/2-angle,dx,dy,light};
+    };
+    if(boss.mini){
+      const cross=(along,side,r,t,damage,linger=.34)=>
+        spot(p.x+dx*along-dy*side,p.y+dy*along+dx*side,r,t,damage,0,linger,20+floor);
+      cast(1.05,0,.47);
+      switch(floor){
+        case 0: // Последовательно поднимает ряд каменных плит.
+          for(let j=-2;j<=2;j++)cross(j*2.35,0,1.37,1.17+j*.15,13);
+          break;
+        case 1: // Клетка закрывается снаружи внутрь, отбрасывая вверх.
+          spot(p.x,p.y,4.7,.93,10,2.1,.35,21);
+          cross(0,0,2.1,1.65,13);
+          break;
+        case 2:{ // Перелёт поперёк серии клинков.
+          const step=i%2?-1:1;
+          const flank=path(scene,boss,-dy*step,dx*step,3.8);
+          cast(.5,.67,.53,flank);
+          for(let j=-2;j<=2;j++)cross(0,j*2.6,1.4,1.02,12);
+          for(const d of [-1,1])cross(2.6*d,0,1.4,1.55,12);
+          break;
+        }
+        case 3: // Вторая детонация запаздывает в той же точке.
+          cross(0,0,1.6,1.05,10);cross(0,0,3.35,2.06,15);
+          break;
+        case 4:
+          for(let j=-2;j<=2;j++)cross(0,j*2.2,1.35,1.56-.34*Math.abs(j),11);
+          break;
+        case 5:
+          for(let j=-1;j<=1;j++)cross(j*2.7,j*(i%2?-1:1)*1.6,1.65,1.15+.17*j,9,1.7);
+          break;
+        case 6:
+          cross(0,0,3.4,1.16,9);cross(0,0,1.55,1.95,13);
+          break;
+        case 7:
+          cast(.81,.8,.39);
+          for(let j=-1;j<=1;j++)for(const d of [-1,1])
+            cross(j*3,d*1.35,1.56,1.28+d*.22,10);
+          break;
+        case 8:
+          for(let j=-2;j<=2;j++)cross(-.46*j*j,2.1*j,1.42,1.31+(i%2?-1:1)*j*.17,14);
+          break;
+        case 9:
+          cross(0,0,2.25,1.02,13);
+          for(let j=0;j<6;j++){
+            const a=j*tau/6+i*.6;
+            cross(3.9*Math.cos(a),3.9*Math.sin(a),1.75,1.75,12);
+          }
+          break;
       }
+      boss.special=5.35;
+      return boss.attack;
     }
-    if(pattern===8){
-      spot(p.x,p.y,2.2,1.1,21);
-      for(let j=1;j<=4;j++)circle(4,j*2.5,1.48,1.14+j*.13,18,i%2*Math.PI/4);
+    switch(floor){
+      case 0:
+        beginSlam(scene,boss);
+        // Каждый второй взмах раскалывает пол и после прохождения волны.
+        if(i%2)for(const side of [-1,0,1]){
+          const a=angle+side*.65;
+          for(let j=1;j<=4;j++)spot(boss.x+Math.cos(a)*j*3.1,boss.y+Math.sin(a)*j*3.1,
+            1.32,hammer.delay+.96+j*.32,12,0,.4,10);
+        }
+        break;
+      case 2:{
+        // Прыжок сквозь тень в свободную точку на фланге. Узкое безопасное кольцо.
+        let end=boss;
+        for(const side of [1,-1,0,2]){
+          const a=angle+(i%2?1:-1)*side*Math.PI/2;
+          const x=p.x+3.45*Math.cos(a),y=p.y+3.45*Math.sin(a);
+          if(scene.room.fits(x,y,.72)&&scene.room.fits(x,y,.4)&&scene.enemies.every(m=>m===boss||Math.hypot(m.x-x,m.y-y)>1.2)){
+            end={x,y};break;
+          }
+        }
+        cast(.82,.14,.96,end);
+        spot(p.x,p.y,2.1,1.08,16);
+        spot(p.x,p.y,7.5,1.86,20,4.4);
+        break;
+      }
+      case 3:{
+        const end=path(scene,boss,dx,dy,Math.max(0,distance-1.25));
+        cast(.65,.84,.83,end);
+        spot(end.x,end.y,3.55,1.49,21);
+        for(let j=1;j<=5;j++)for(const d of [-1,1])
+          spot(end.x-dy*d*j*2.52,end.y+dx*d*j*2.52,1.4,1.53+.15*j,13,0,1.55);
+        break;
+      }
+      case 4:
+        cast(1.12,0,.65);
+        spot(p.x,p.y,2.4,1.12,12);
+        // Два венца кристаллов расходятся с полушаговым сдвигом.
+        for(let j=0;j<2;j++)circle(8,4.6+j*3,1.54,1.68+j*.52,12,angle+i*.32+j*tau/16);
+        break;
+      case 5:
+        cast(1.24);
+        spot(p.x,p.y,2,1.24,10,0,3.1);
+        for(let j=0;j<3;j++){
+          const a=angle+j*tau/3+i*.7;
+          spot(p.x+4*Math.cos(a),p.y+4*Math.sin(a),1.69,1.54+j*.21,10,0,2.05);
+        }
+        break;
+      case 6:
+        cast(1,0,.65);
+        spot(p.x,p.y,2.35,1,16);
+        spot(p.x,p.y,5.2,1.5,16,2.35);
+        spot(p.x,p.y,8.2,2,16,5.2);
+        break;
+      case 7:
+        cast(.95,1.62,.42);
+        spot(p.x,p.y,1.9,1,15);
+        for(let j=0;j<7;j++){
+          const a=i+(i%2?-1:1)*j*tau/7;
+          spot(p.x+4*Math.cos(a),p.y+4*Math.sin(a),1.85,1.26+j*.19,15);
+        }
+        break;
+      case 8:{
+        const end=path(scene,boss,dx,dy,Math.min(distance+3.5,30));
+        const travel=Math.max(.16,end.d/15);
+        cast(1.19,travel,.86,end);
+        // Это одна движущаяся зона, одинаковая на любом FPS.
+        const lane=spot(boss.x,boss.y,1.59,1.19,24,0,travel);
+        Object.assign(lane,{lane:true,dx,dy,length:end.d});
+        break;
+      }
+      case 9:
+        cast(1.08,1.49,.62);
+        // Отпечаток когтей в центре, затем схлопывающиеся врата.
+        spot(p.x,p.y,2.35,1.08,18);
+        for(let j=0;j<3;j++)spot(p.x,p.y,10.45-j*3.4,1.37+j*.57,
+          j===2?24:16,j===2?0:7.05-j*3.4,0.36);
+        break;
     }
-    boss.special=5.8-floor*.16;
+    boss.special=5.8-floor*.16+(floor===8?1.12:0);
     return D.depths[floor].attack;
+  }
+  const clamp=t=>Math.max(0,Math.min(1,t));
+  function animate(b,dt,impact){
+    const r=b.rite;
+    if(!r)return;
+    const before=r.age;
+    r.age+=dt;
+    const t=clamp((r.age-r.wind)/(r.travel||.001)),u=clamp(r.age/r.wind);
+    if(b.mini){
+      if(b.armor==="shadow"){
+        b.altitude=4.8*t*(1-t);
+        b.x=r.x+(r.tx-r.x)*t;b.y=r.y+(r.ty-r.y)*t;
+      }else if(b.armor==="equinox")b.altitude=.95*Math.sin(Math.PI*r.age/(r.wind+r.travel+r.rest));
+      if(r.age>=r.wind+r.travel+r.rest){b.rite=null;b.altitude=0;b.cool=.3}
+      return;
+    }
+    if(before<r.wind&&r.age>=r.wind&&b.race==="minotaur")impact?.("quake");
+    if(b.race==="archmage"||b.race==="demon"){
+      const rise=b.race==="archmage"?1.55:2.8;
+      b.altitude=rise*Math.sin(u*Math.PI/2)*(1-t**4);
+    }else if(b.race==="ogre"){
+      b.altitude=4*t*(1-t)*2.65;
+      b.x=r.x+(r.tx-r.x)*t;b.y=r.y+(r.ty-r.y)*t;
+    }else if(b.race==="minotaur"){
+      b.x=r.x+(r.tx-r.x)*t;b.y=r.y+(r.ty-r.y)*t;
+      b.walking=t>0&&t<1?1:0;
+      b.stride=(b.stride||0)+dt*b.walking*18;
+    }else if(b.race==="drow"&&t>=.5){
+      b.x=r.tx;b.y=r.ty;
+    }
+    if(before<r.wind+r.travel&&r.age>=r.wind+r.travel){
+      if(b.race==="ogre"||b.race==="demon")impact?.("quake");
+    }
+    if(r.age>=r.wind+r.travel+r.rest){
+      b.rite=null;b.altitude=0;b.cool=.3;
+    }
+  }
+  function laneHit(z,p,dt){
+    const dx=p.x-z.x,dy=p.y-z.y;
+    const start=clamp((-z.remaining-dt)/z.linger)*z.length,end=clamp(-z.remaining/z.linger)*z.length;
+    const d=Math.min(end,Math.max(start,dx*z.dx+dy*z.dy));
+    return Math.hypot(dx-z.dx*d,dy-z.dy*d)<=z.r;
+  }
+  // Обратный отсчёт под прицелом нужен, когда отметка на полу вне поля зрения.
+  function imminent(scene){
+    let soon=Infinity;
+    for(const z of scene.hazards){
+      if(z.spent||z.type==="spike")continue;
+      const x=scene.player.x-z.x,y=scene.player.y-z.y,d=Math.hypot(x,y);
+      let at=z.remaining;
+      if(z.lane){
+        const along=clamp((x*z.dx+y*z.dy)/(z.length||1))*z.length;
+        const lateral=Math.hypot(x-along*z.dx,y-along*z.dy);
+        if(lateral>z.r)continue;
+        at+=z.linger*Math.max(0,along-Math.sqrt(z.r*z.r-lateral*lateral))/(z.length||1);
+      }else if(z.pattern===0){
+        if(d>hammer.range)continue;
+        at+=d/hammer.speed;
+      }else if(d>z.r||d<z.inner)continue;
+      if(at>0&&at<=1.65)soon=Math.min(soon,at);
+    }
+    return soon;
+  }
+  function applyHit(p,z,boss){
+    if(z.pattern===21){p.slide=0;p.jump=.02;p.vy=5.5}
+    if(z.pattern===24)p.frost=1.25;
+    if(z.pattern===25){boss.hp=Math.min(boss.max,boss.hp+1.5);boss.healing=.45}
+    if(z.pattern===26){
+      const d=Math.hypot(p.x-z.x,p.y-z.y);
+      if(d>.15)p.push={x:(z.x-p.x)/d,y:(z.y-p.y)/d,time:Math.min(.24,.2*Math.sqrt(d/1.44))};
+    }
+    if(z.pattern===4)p.frost=1.65;
+    if(z.pattern===5){p.poison=2;p.poisonTick=1}
+    if(z.pattern===6||z.lane){
+      const d=Math.hypot(p.x-z.x,p.y-z.y);
+      const x=z.lane||d<.01?z.dx??boss.rite?.dx??1:(p.x-z.x)/d;
+      const y=z.lane||d<.01?z.dy??boss.rite?.dy??0:(p.y-z.y)/d;
+      p.push={x,y,time:.24};
+    }
   }
   function advance(scene,dt,impact){
     const {hazards,enemies,player:p}=scene;
-    const boss=enemies.find(m=>m.boss);
+    const boss=enemies.find(m=>m.boss||m.mini);
     if(!boss){hazards.length=0;return}
     if(boss.caster)return advanceKing(scene,boss,dt,impact);
     boss.special-=dt;
     let warning;
-    if(boss.special<=0)warning=prepare(scene,boss);
+    if(boss.special<=0&&!boss.rite)warning=prepare(scene,boss);
+    animate(boss,dt,impact);
     // Соседние области одного залпа не наносят двойной урон в точке пересечения.
     boss.grace=Math.max(0,(boss.grace||0)-dt);
     for(let i=hazards.length-1;i>=0;i--){
@@ -2942,14 +3222,18 @@ const Guardians=((D,C,R)=>{
       }
       zone.remaining-=dt;
       if(zone.remaining>0)continue;
-      if(zone.remaining<=-zone.linger){hazards.splice(i,1);continue}
-      if(zone.spent||zone.remaining<-.14&&zone.linger<1)continue;
+      if(zone.remaining<=-zone.linger){
+        hazards.splice(i,1);
+        if(!zone.lane||zone.remaining+dt<=-zone.linger)continue;
+      }
+      if(zone.spent||!zone.lane&&zone.remaining<-.14&&zone.linger<1)continue;
       const distance=Math.hypot(p.x-zone.x,p.y-zone.y);
-      if(distance>zone.r||distance<zone.inner||p.jump>.6)continue;
+      if(p.jump>.6)continue;
+      if(zone.lane?!laneHit(zone,p,dt):distance>zone.r||distance<zone.inner)continue;
       zone.spent=true;
       if(boss.grace)continue;
       C.hurt(scene,zone.damage);
-      if(zone.pattern===4)p.frost=1.65;
+      applyHit(p,zone,boss);
       boss.grace=.48;
     }
     return warning;
@@ -3045,12 +3329,32 @@ const Guardians=((D,C,R)=>{
       m.diamond(i%2?light:0xc0fff0,...point(a,0),.13,.37,3);
     }
   }
+  function drawLane(m,z){
+    const point=(d,w,h=.048)=>[z.x+z.dx*d-z.dy*w,h,z.y+z.dy*d+z.dx*w];
+    const head=clamp(-z.remaining/z.linger)*z.length;
+    const t=clamp(1-z.remaining/z.delay);
+    for(const s of [-1,1]){
+      const w=z.r*s;
+      m.face(0xff3049,point(head,w),point(z.length,w),point(z.length,w-.1*s),point(head,w-.1*s),3);
+      for(let d=head+.8;d<z.length;d+=2.05){
+        m.face(d<z.length*t?0xffdda2:0xb42337,point(d-.6,w*.6),point(d,0),point(d-.22,0),point(d-.82,w*.6),3);
+      }
+    }
+    for(const end of [0,1])for(let j=0;j<12;j++){
+      const rim=(k,r)=>point((end?z.length:head)+(end?1:-1)*r*Math.sin(k*Math.PI/12),r*Math.cos(k*Math.PI/12));
+      m.face(0xff5366,rim(j,z.r),rim(j+1,z.r),rim(j+1,z.r-.09),rim(j,z.r-.09),3);
+    }
+  }
   function draw(m,scene){
     const light=D.depths[scene.floor].light;
     const king=scene.enemies.find(a=>a.caster);
     if(king?.shield||king?.shatter)drawShield(m,king,scene.time);
     for(const z of scene.hazards){
-      if(z.type==="spike"){drawSpike(m,z);continue}
+      if(z.lane){drawLane(m,z);continue}
+      if(z.type==="spike"){
+        for(const q of z.spots)drawSpike(m,{x:q.x,y:q.y,age:z.age});
+        continue;
+      }
       if(z.pattern===0){drawWave(m,z);continue}
       const live=z.remaining<=0,progress=1-Math.max(0,z.remaining)/z.delay;
       const n=z.r>3?48:20;
@@ -3063,19 +3367,41 @@ const Guardians=((D,C,R)=>{
       if(z.inner)ring(z.inner+.09,.09,.045,light);
       if(!live){
         ring(z.inner+(z.r-z.inner)*progress,.055,.038,0xff5b35);
-        if(z.pattern===7)m.diamond(light,z.x,.4+z.remaining*4,z.y,.57,1.12,3);
+        if((z.pattern===7||z.pattern===27)&&Math.hypot(scene.player.x-z.x,scene.player.y-z.y)>.75){
+          const h=.24+z.remaining*4;
+          m.diamond(light,z.x,h,z.y,.57,1.12,3);
+          m.pipe(0xfff1cc,[z.x,h+.36,z.y],[z.x,h+2,z.y],.134,0,6,3);
+        }
+        if(z.pattern===9)for(let k=0;k<8;k++){
+          const a=k*tau/8+progress*1.3;
+          m.diamond(light,z.x+z.r*Math.cos(a),.28,z.y+z.r*Math.sin(a),.22,.55,3);
+        }
         for(let i=0;i<n;i+=4)m.pipe(light,point(i,z.r,.04),point(i,z.r,.17+progress*.38),.052,0,5,3);
       }else{
         const height=.14+1.6*Math.sin(Math.PI*(-z.remaining/z.linger));
         for(let i=0;i<n;i+=2){
           const d=z.inner+(z.r-z.inner)*(i%4?.44:.86);
-          const color=z.pattern===1?0xffdfad:light;
-          m.pipe(color,point(i,d,.03),point(i,d+.12,height*(z.linger>1?.37:1)),.16,.005,5,3);
+          const kind=z.pattern%20;
+          const base=point(i,d,.03),tip=point(i,d+.12,height*(z.linger>1?.48:1));
+          if(kind===0||kind===10){
+            m.box(0x876651,...point(i,d,height*.25),.42,height*.54,.47,8);
+            m.box(light,...point(i,d,height*.53),.43,.04,.48,3);
+          }else if(kind===5){
+            const elbow=point(i,d+.26,height*.33);
+            m.pipe(0x724629,base,elbow,.19,.1,6,7);
+            m.pipe(light,elbow,point(i,d-.18,height*.75),.101,.006,5,3);
+          }else if(kind===6){
+            m.face(light,base,point(i+2,d,.03),point(i+2,d+.3,height*.46),point(i,d+.3,height*.55),3);
+            m.diamond(0xbdeeff,...point(i,d+.3,height*.56),.23,.22,3);
+          }else{
+            m.pipe(kind===1?0xffdfad:light,base,tip,kind===4?.31:.16,.005,kind===4?4:6,3);
+            if(kind===4||kind===2||kind===8)m.pipe(0xd8fcff,base,point(i,d+.32,height*.83),.105,0,4,3);
+          }
         }
       }
     }
   }
-  return {advance,draw,hammer};
+  return {advance,draw,hammer,imminent};
 })(typeof module!=="undefined"&&module.exports?require("./dungeon"):Dungeon,
    typeof module!=="undefined"&&module.exports?require("./combat"):Combat,
    typeof module!=="undefined"&&module.exports?require("./ranged"):Ranged);
@@ -3762,6 +4088,503 @@ class Mesh {
 
 </script>
 <script>
+// Силуэты, лица и снаряжение. Статические детали собираются один раз на тип бойца.
+const Heraldry=(()=>{
+  const gold=0xe6b65c,bone=0xf5dfb1,dark=0x19141e,hide=0x4c281d,silver=0xd4e5ef;
+  const tau=Math.PI*2;
+  const skins={
+    drow:0x938e9e,ogre:0xac774a,drake:0x3887a2,treant:0x795335,
+    naga:0x239c91,archmage:0xd39872,minotaur:0x783c28,demon:0xa8343b,
+    imp:0xc45436,dwarf:0xd7966a,sylph:0x99a6df};
+  const weps=["hammer","scythe","twin","mace","great","scythe","trident","staff","labrys","great"];
+  const colors=[0xff8e21,0x68ffdc,0xad32ff,0xff790f,0x86efff,0xb6fc43,0x55ffde,0xffdc6d,0xff351f,0xff57ce];
+  function dress(base,actor,tier){
+    const {race,armor,mini,boss}=actor;
+    const brute=["minotaur","ogre"].includes(race);
+    const lord=boss||mini;
+    const s={...base,race,armor,tier,mini,boss,brute,lord,
+      flesh:skins[race],eyes:race==="drow"?0xab32ff:lord?colors[tier]:base.eyes,
+      skull:race==="skeleton",hood:mini&&race==="skeleton",king:boss&&race==="skeleton",wing:race==="demon"&&boss,
+      weapon:boss?weps[tier]:mini?actor.weapon:base.weapon,
+      heavy:brute||race==="knight"||race==="demon"||mini,
+      breadth:brute?.455:race==="treant"?.397:race==="dwarf"?.373:race==="drow"?.299:.338};
+    if(armor==="leather"){s.plate=0x71412b;s.trim=0xd1a060}
+    if(armor==="robes"){s.plate=base.cloth;s.cloth=base.plate}
+    if(mini){
+      s.breadth=[.301,.308,.287,.482,.343,.332,.327,.302,.44,.33][tier];
+      s.heavy=false;
+    }
+    return s;
+  }
+  function branch(m,points,color,width,mat=6){
+    for(let i=1;i<points.length;i++){
+      const r=j=>width*(1-j/(points.length-1));
+      m.pipe(color,points[i-1],points[i],r(i-1),r(i),8,mat);
+    }
+  }
+  function halo(m,x,y,z,r,color,gem,n=20){
+    const dot=a=>[x+r*Math.sin(a),y+r*Math.cos(a),z];
+    for(let i=0;i<n;i++){
+      const a=i*tau/n;
+      m.pipe(color,dot(a),dot(a+tau/n),.016,.016,5,5);
+      if(i%4===0)m.diamond(gem,...dot(a),.059,.108,3);
+    }
+  }
+  function head(m,s){
+    const {race:r,trim,eyes,flesh:skin,lord,brute}=s;
+    const bull=r==="minotaur",ogre=r==="ogre",drake=r==="drake",tree=r==="treant";
+    const fiend=r==="demon"||r==="imp",elf=r==="drow"||r==="sylph";
+    const beard=r==="dwarf"||r==="archmage"&&!s.mini,hair=r==="dwarf"?0x9a3e18:0xe6e1d7;
+    const w=brute?.234:tree||drake?.194:r==="dwarf"?.19:.161;
+    const chin=brute?.158:elf?.059:.106;
+    m.post(skin,0,1.51,0,w*.7,.24,w*.76,9,6);
+    m.profile(skin,0,0,[[1.599,chin,.082,.086],[1.68,w*.88,.149,.046],
+      [1.805,w,.188,.021],[1.944,w*.97,.174],[2.028,w*.73,.139],[2.061,.05,.044]],12,tree?7:6);
+    if(s.mini)headgear(m,s);
+    if(bull||drake||ogre){
+      const muzzle=bull?0xae7350:drake?0x74afbd:0xc58a60;
+      m.orb(muzzle,0,1.687,.201,brute?.199:.155,.114,.181,6,9);
+      m.orb(dark,0,1.663,.295,.178,.028,.102,6,8);
+      m.orb(bull?0x372221:muzzle,0,1.748,.28,bull?.167:.143,.085,.125,6,8);
+      for(const d of [-1,1]){
+        m.orb(dark,d*.069,1.761,.386,.034,.023,.02,6,6);
+        if(ogre||drake)branch(m,[[d*.126,1.609,.32],[d*.158,1.707,.367],[d*.178,1.803,.325]],bone,.047,8);
+      }
+      if(bull)halo(m,0,1.672,.419,.072,gold,gold,12);
+    }else if(!tree){
+      m.pipe(skin,[0,1.847,.195],[0,1.745,.244],.022,.036,7,6);
+      m.pipe(dark,[-.061,1.687,.186],[.061,1.687,.186],.009,.009,6,6);
+    }
+    for(const d of [-1,1]){
+      const x=v=>v*d,eye=x(w*.455);
+      if(elf||fiend||ogre||bull){
+        const tip=[x(elf?.468:.365),elf?1.996:1.886,-.035];
+        m.face(skin,[x(w*.79),1.908,.04],tip,[x(w*1.35),1.746,.046],[x(w*.83),1.716,.095],6);
+        m.pipe(skin,[x(w*.8),1.916,.049],tip,.027,0,6,6);
+        if(elf)m.diamond(trim,x(.242),1.738,.055,.048,.161,5);
+      }
+      // Белок и зрачок рисуются отдельно, в том числе у серокожего эльфа.
+      m.orb(dark,eye,1.843,.188,.067,.041,.035,6,8);
+      if(elf)m.orb(0xdac6ed,eye,1.841,.213,.052,.025,.014,5,7);
+      m.orb(eyes,eye,1.841,elf?.227:.218,elf?.024:.04,.025,.014,3,7);
+      m.pipe(tree?hide:brute?0x553126:dark,[x(.019),1.869,.228],[x(w*.89),1.911,.111],brute?.041:.016,brute?.056:.028,6,6);
+      if(elf||beard){
+        for(let j=0;j<3;j++){
+          const a=x(w*(.91+j*.13)),z=.078-j*.076;
+          branch(m,[[x(.038),2.015,-.03],[a,1.98,z],[a*1.08,1.75,z-.051],[a*1.4,1.36+.09*j,z-.257]],hair,.079,6);
+        }
+        m.pipe(trim,[0,1.942,.178],[x(.163),1.987,.076],.021,.031,7,5);
+      }
+      if(beard){
+        branch(m,[[0,1.725,.217],[x(.11),1.673,.241],[x(.172),1.529,.219]],hair,.051);
+        for(let j=0;j<3;j++)branch(m,[[x(.033+j*.04),1.658,.181],[x(.042+j*.046),1.532,.235],
+          [x(.013+j*.051),(r==="dwarf"?1.318:1.158)+.073*j,.282]],hair,.069);
+      }
+      if((bull||fiend)&&!s.mini){
+        const h=lord?1:.72;
+        const horn=bull?[[x(.133),1.926,.01],[x(.365*h),2.02,.054],[x(.579*h),2.16,.154],[x(.63*h),2.39,.222]]:
+          [[x(.115),1.978,0],[x(.273*h),2.091,-.064],[x(.349*h),2.338,-.159],[x(.195*h),2.537,-.089]];
+        branch(m,horn,bull?bone:0x372234,bull?.119:.101,8);
+        m.pipe(gold,horn[0],horn[1],bull?.124:.104,bull?.088:.073,8,5);
+        if(r==="demon"){
+          branch(m,[[x(.107),1.733,.1],[x(.21),1.619,.141],[x(.128),1.483,.219]],0x481534,.064);
+          for(let k=0;k<3;k++)m.pipe(bone,[x(.025+k*.028),1.712,.198],[x(.023+k*.025),1.667,.208],.013,0,5,8);
+        }
+      }
+      if(tree&&!s.mini){
+        branch(m,[[x(.09),1.862,.027],[x(.225),2.06,0],[x(.469),2.174,-.087],[x(.537),2.461,-.11]],hide,.112,7);
+        branch(m,[[x(.347),2.12,-.043],[x(.291),2.289,.022],[x(.341),2.501,.061]],skin,.048,7);
+        for(let i=0;i<3;i++){
+          const a=x(.091+i*.041);
+          branch(m,[[a,1.796,.143],[a*.85,1.68,.22],[a*1.14,1.368+.094*i,.27]],hide,.046,7);
+          m.diamond(i===1?eyes:0x789036,x(.35+i*.061),2.23+.082*(i%2),-.013,.147,.207,i===1?3:6);
+        }
+      }
+      if((r==="naga"||drake)&&!s.mini){
+        for(let j=0;j<4;j++){
+          const y=1.992-.092*j;
+          const tip=[x(.52-j*.053),y+.21,-.205];
+          m.face(j%2?s.plate:s.cloth,[x(.13),y,.038],tip,[x(.375-j*.026),y-.027,-.116],[x(.106),y-.116,.053],5);
+          m.pipe(drake?silver:trim,[x(.127),y,.045],tip,.034,.003,6,5);
+        }
+      }
+    }
+    if(elf||beard)m.profile(hair,0,-.013,[[1.955,w*1.14,.167],[2.052,w,.151],[2.103,.035,.071]],12,6);
+    if(!s.mini&&(drake||ogre||bull))for(let k=0;k<5;k++)m.pipe(drake?eyes:dark,[0,1.973,.141-.06*k],
+      [0,2.18+.055*Math.sin(.85*k),.052-.085*k],.061,.004,6,drake?3:6);
+    if(lord||s.mage){
+      m.diamond(trim,0,1.966,.191,.134,.167,5);
+      m.diamond(eyes,0,1.966,.209,.081,.114,3);
+    }
+  }
+  function torso(m,s,hit){
+    const {armor:a,trim,eyes,cloth,flesh,brute,breadth:width}=s;
+    const leather=a==="leather"||a==="shadow",robe=a==="robes"||a==="reliquary"||s.race==="archmage"&&!s.mini,tree=s.race==="treant";
+    const plate=hit?0xd55439:s.plate;
+    const w=width*.89,belly=s.race==="ogre",thick=belly?.284:brute?.225:.172;
+    const waist=belly?.33:brute?.242:.196;
+    const exposed=(brute||tree)&&!s.mini&&!robe&&!leather;
+    const surface=hit?plate:exposed?flesh:robe?cloth:plate;
+    const mat=tree?7:exposed||robe||leather?6:5;
+    m.profile(surface,0,0,[[.847,waist+.052,thick],[1.028,waist,thick],
+      [1.207,waist*1.03,thick],[1.403,w,thick*1.2],[1.504,w,thick],[1.589,.143,.124]],14,mat);
+    m.profile(hide,0,0,[[.945,waist+.044,thick+.023],[1.052,waist+.017,thick+.022]],12,6);
+    m.box(trim,0,1.005,thick+.015,.168,.104,.04,5);
+    if(robe){
+      m.profile(cloth,0,0,[[.061,.406,.329],[.632,.287,.241],[1.003,waist,.19]],16,6);
+      for(const y of [.088,.154])m.profile(trim,0,0,[[y,.413,.336],[y+.022,.406,.329]],14,5);
+      m.profile(plate,0,-.077,[[1.355,.316,.165],[1.69,.363,.159],[1.79,.357,.089]],12,6);
+    }else if(!leather&&!exposed){
+      for(let j=0;j<3;j++){
+        const y=1.071+.098*j,v=waist+.024+j*.027;
+        m.profile(plate,0,0,[[y,v,thick+.035],[y+.091,v-.024,thick+.01]],12);
+        m.profile(trim,0,0,[[y,v+.004,thick+.04],[y+.017,v+.001,thick+.038]],12);
+      }
+    }
+    for(const d of [-1,1]){
+      const x=v=>v*d;
+      // Расшитые полы мантии, ремни стрелков, ламели или заклёпанная перевязь.
+      if(robe){
+        m.face(plate,[x(.11),1.006,.183],[0,1.006,.208],[0,.089,.362],[x(.237),.189,.31],6);
+        m.pipe(trim,[x(.045),1,.21],[x(.094),.143,.357],.014,.021,6,5);
+        for(let i=0;i<3;i++)m.diamond(eyes,x(.122),.25+.124*i,.333-i*.022,.043,.083,3);
+      }else if(leather||exposed){
+        m.pipe(hide,[x(w*.79),1.511,thick*.68],[0,1.204,thick*1.19],.071,.058,7,6);
+        m.pipe(plate,[x(.16),1.02,thick*.85],[0,1.204,thick*1.19],.039,.056,6,5);
+        for(let j=1;j<=3;j++)m.diamond(trim,x(j*w*.205),1.2+.081*j,thick*(1.46-j*.126),.046,.058,5);
+      }else{
+        m.face(plate,[0,1.456,.254],[x(w),1.507,.081],[x(.188),1.107,.145],[0,1.19,.224],5);
+        for(let j=0;j<3;j++)m.pipe(trim,[0,1.218+j*.096,.248],[x(.23+j*.025),1.342+j*.071,.099],.014,.022,6,5);
+      }
+      if(!robe)m.face(cloth,[x(.19),.946,thick],[0,.946,thick+.034],[0,.469,thick+.08],[x(.169),.581,thick+.067],6);
+      m.pipe(trim,[0,1.407,thick+.089],[x(w*.817),1.522,.117],.019,.032,7,5);
+      if(s.armor==="ossuary")for(let j=0;j<5;j++){
+        const y=1.129+.08*j;
+        m.pipe(bone,[0,y,.248],[x(.242+j*.017),y+.041,.132],.024,.033,6,8);
+      }
+    }
+    m.diamond(trim,0,1.401,thick+.082,.173,.264,5);
+    m.diamond(eyes,0,1.401,thick+.116,.091,.157,3);
+  }
+  function mantle(m,s){
+    const {tier,armor,trim,plate,eyes,cloth}=s;
+    if(s.mini){
+      // Два вымпела и пряжка капитана видны издалека у всех десяти отрядов.
+      for(const d of [-1,1]){
+        m.pipe(trim,[d*.18,1.21,-.19],[d*.523,2.185,-.252],.023,.014,7,5);
+        m.face(cloth,[d*.522,2.158,-.245],[d*.717,2.051,-.303],[d*.784,1.541,-.335],[d*.357,1.704,-.241],6);
+        m.diamond(eyes,d*.566,1.906,-.229,.088,.211,3);
+      }
+    }
+    if(s.mini&&tier===3)for(let j=0;j<6;j++){
+      const a=j*tau/6;
+      m.pipe(trim,[.295,1.493,.114],[.425+.189*Math.sin(a),1.558+.146*Math.cos(a),.18],.044,.02,6,5);
+    }
+    if(tier===0&&!s.mini){
+      if(s.boss)for(let j=-3;j<=3;j++){
+        branch(m,[[j*.013,1.999,0],[j*.018,2.267,-.051],[j*.024,2.364,-.211],[j*.029,2.084,-.512]],j%2?0xcc2630:0x850d19,.065);
+      }
+      for(const d of [-1,1])for(let j=0;j<3;j++){
+        const x=d*(.326+j*.067);
+        m.box(plate,x,1.553-j*.094,.005,.268,.154,.401,5);
+        m.box(trim,x,1.505-j*.094,.211,.263,.035,.034,5);
+      }
+    }
+    if(s.mini){
+      for(const d of [-1,1]){
+        const x=v=>v*d,root=[x(s.breadth),1.487,0];
+        if(tier===2)for(let j=0;j<5;j++){
+          const tip=[x(1.116-j*.084),2.148-j*.265,-.286];
+          m.face(j%2?dark:plate,root,tip,[x(.681),1.661-.183*j,-.124],[x(.119),1.152,-.116],6);
+          m.pipe(trim,root,tip,.019,0,6,5);
+        }
+        if(tier===4||tier===8)for(let j=0;j<5;j++){
+          const a=j*.75;
+          const p=[x(.41+.14*Math.cos(a)),1.57,.14*Math.sin(a)];
+          m.pipe(tier===4?0xcff4ff:plate,p,[p[0]+x(.136),1.237-.092*Math.sin(j),p[2]+.066],.107,0,7,6);
+        }
+        if(tier===6||tier===9)for(let j=0;j<3;j++){
+          const tip=[x(.563+.139*j),1.918-.17*j,.047];
+          m.pipe(tier===6?plate:dark,root,tip,.132,0,6,6);
+          m.diamond(eyes,...tip,.061,.17,3);
+        }
+        if(tier===5||tier===1)for(let j=0;j<3;j++)
+          branch(m,[root,[x(.451+.12*j),1.547-.111*j,0],[x(.538+.076*j),1.351-.17*j,.125]],tier===1?bone:plate,.102);
+      }
+      return;
+    }
+    if(armor==="astral"||armor==="moon"||armor==="ossuary"){
+      halo(m,0,1.91,-.259,armor==="astral"?.57:.41,trim,eyes);
+      if(armor==="astral")halo(m,0,1.91,-.29,.499,trim,eyes);
+    }
+    for(const d of [-1,1]){
+      const x=v=>v*d;
+      const start=[x(s.breadth),1.483,-.083];
+      switch(tier){
+        case 1:
+          for(let j=0;j<4;j++)branch(m,[[x(.19),1.46,-.106],[x(.431+j*.081),1.505-j*.09,-.169],[x(.439+j*.103),1.995-j*.173,-.11]],bone,.084,8);
+          break;
+        case 2:
+        case 7:
+          for(let j=0;j<5;j++){
+            const tip=[x(.843-.069*j),2.16-.186*j,-.267];
+            m.face(j%2?cloth:plate,start,tip,[x(.578-j*.033),1.624-.192*j,-.294],[x(.179),1.19,-.186],6);
+            m.pipe(trim,start,tip,.023,.004,6,5);
+          }
+          break;
+        case 3:
+          m.box(plate,x(.391),1.407,-.18,.385,.386,.468,5);
+          for(let i=0;i<3;i++)m.box(eyes,x(.439),1.365+.08*i,.061,.215,.034,.025,3);
+          m.post(dark,x(.399),1.5,-.232,.119,.48,.156,9,5);
+          m.post(trim,x(.399),1.966,-.232,.172,.072,.159,9,5);
+          m.post(eyes,x(.399),2.025,-.232,.133,.067,.112,9,3);
+          break;
+        case 4:
+          for(let j=0;j<4;j++){
+            const tip=[x(.426+j*.163),2.305-.209*j,-.264];
+            m.pipe(j%2?0xa9d7ff:0x4cabc9,start,tip,.153,0,5,5);
+            m.pipe(eyes,[x(.342),1.51,.045],tip,.027,0,5,3);
+          }
+          break;
+        case 5:
+          for(let j=0;j<3;j++){
+            branch(m,[start,[x(.551),1.46-j*.071,-.042],[x(.83-j*.086),1.683-j*.139,-.168],[x(.946-j*.092),2.01-j*.346,-.101]],0x68422b,.113,7);
+            m.orb(j%2?eyes:0xabbf33,x(.534+j*.063),1.56-.082*j,.119,.096,.134,.069,j%2?3:6,7);
+          }
+          break;
+        case 6:
+          for(let j=0;j<4;j++){
+            const tip=[x(.611+.106*j),2.194-.237*j,-.204];
+            m.face(j%2?0x129da7:plate,start,tip,[x(.651+j*.084),1.75-.217*j,-.183],[x(.237),1.097,-.177],5);
+            m.pipe(trim,start,tip,.044,0,7,5);
+          }
+          break;
+        case 8:
+          for(let j=0;j<3;j++)m.pipe(bone,[x(.37+.065*j),1.49,.082],[x(.529+.185*j),1.864-.184*j,.031],.106,0,7,8);
+          m.pipe(trim,[x(.335),1.131,-.131],[x(.469),1.681,.062],.054,.031,7,5);
+          break;
+        case 9:
+          for(let j=0;j<3;j++){
+            const tip=[x(.544+j*.164),2.066-j*.215,-.225];
+            m.pipe(dark,start,tip,.138,0,5,5);
+            m.pipe(eyes,[x(.374),1.488,.038],tip,.029,.006,5,3);
+          }
+          break;
+      }
+    }
+  }
+  function tail(m,s,t,gait){
+    const serpent=s.race==="naga";
+    let p=[0,serpent?.925:1.034,-.064];
+    for(let i=1;i<=12;i++){
+      const u=i/12,r=u=>serpent?.304*(1-u*.97):.153*(1-u);
+      const h=serpent?.92*Math.max(0,1-2*u)**2+.04+r(u):.94-.84*u;
+      const q=[Math.sin(u*7-1.6*t+gait*.5)*u*(serpent?.92:.54),h,-u*(serpent?1.73:1.23)];
+      m.pipe(i%4===0?s.trim:s.flesh,p,q,r(u-1/12),r(u),9,i%4===0?5:6);
+      if(serpent&&i<6)m.pipe(0xe4c18c,[p[0],p[1],p[2]+r(u)],[q[0],q[1],q[2]+r(u)],.126,.115,7,8);
+      if(!serpent)m.pipe(s.plate,q,[q[0],h+.316*(1-u),q[2]-.064],.062*(1-u),0,5,5);
+      p=q;
+    }
+  }
+  function magic(m,s,actor,time){
+    if(s.armor==="astral"){
+      for(let j=0;j<5;j++){
+        const a=tau*j/5+time;
+        m.group(Math.sin(a)*.863,1.552+Math.sin(a*2)*.186,Math.cos(a)*.714,a,1,()=>{
+          m.diamond(s.trim,0,0,0,.135,.305,5);
+          m.diamond(s.eyes,0,.183,0,.065,.115,3);
+        },.22,Math.sin(a)*.52);
+      }
+    }
+    const r=actor.rite;
+    if(!r)return;
+    const t=Math.min(1,r.age/r.wind),pulse=Math.min(1,(r.wind+r.travel+r.rest-r.age)/r.rest);
+    for(let i=0;i<10;i++){
+      const a=i*tau/10+time*3,h=(i/10+time*1.1)%1;
+      m.diamond(s.eyes,Math.cos(a)*.69,.2+h*1.83,Math.sin(a)*.69,.096*t*pulse,.266*t*pulse,3);
+    }
+  }
+  function weapon(m,s){
+    const {weapon:w,plate,trim,eyes}=s;
+    if(s.mini&&w!=="staff"&&w!=="twin")return sidearm(m,s);
+    if(w==="labrys"||w==="mace"||w==="staff"){
+      m.post(hide,0,-.581,0,.048,1.561,.041,10,7);
+      for(const h of [-.56,-.11,.152,.671,.922])m.post(trim,0,h,0,.069,.083,.074,8,5);
+      if(w==="labrys"){
+        for(const d of [-1,1]){
+          const x=v=>v*d;
+          for(const z of [-.04,.04]){
+            m.face(plate,[0,.72,z],[x(.382),.483,z],[x(.391),1.206,z],[0,.953,z],5);
+            m.face(silver,[x(.38),.483,z],[x(.5),.418,0],[x(.5),1.271,0],[x(.39),1.206,z],5);
+          }
+          m.diamond(eyes,x(.244),.848,.048,.104,.33,3);
+        }
+      }else if(w==="mace"){
+        m.post(plate,0,.607,0,.217,.51,.276,9,5);
+        for(let i=0;i<9;i++){
+          const a=tau*i/9;
+          m.pipe(eyes,[.216*Math.sin(a),.637,.216*Math.cos(a)],[.275*Math.sin(a),1.1,.275*Math.cos(a)],.021,.021,5,3);
+        }
+        m.post(trim,0,.587,0,.268,.092,.259,9,5);
+        m.post(trim,0,1.098,0,.292,.077,.289,9,5);
+        m.diamond(eyes,0,1.15,0,.249,.366,3);
+      }else{
+        halo(m,0,1.111,0,.24,trim,eyes);
+        m.diamond(eyes,0,1.111,0,.178,.351,3);
+        m.diamond(silver,0,1.4,0,.096,.231,5);
+      }
+    }else if(w==="twin"){
+      m.post(hide,0,-.203,0,.044,.453,.046,8,6);
+      for(const d of [-1,1])m.pipe(trim,[0,.166,0],[d*.181,.233,.021],.041,0,6,5);
+      for(let j=0;j<6;j++){
+        const v=(i,k)=>[.009*i*i+k,.188+i*.149,.028];
+        const w=i=>.092*(1-(i/6)**4);
+        m.face(silver,v(j,-w(j)),v(j+1,-w(j+1)),v(j+1,w(j+1)),v(j,w(j+1)),5);
+        m.pipe(eyes,v(j,0),v(j+1,0),.021,.015,5,3);
+      }
+    }else return false;
+    return true;
+  }
+  function visor(m,s){
+    const {plate,trim,eyes,cloth}=s;
+    m.post(dark,0,1.54,0,.118,.185,.126,10,9);
+    m.profile(plate,0,0,[[1.599,.134,.126,.078],[1.764,.181,.208,.016],
+      [1.839,.189,.214],[1.967,.176,.199],[2.075,.061,.084]],12);
+    m.profile(dark,0,.01,[[1.795,.193,.225],[1.865,.194,.221]],12,6);
+    m.post(trim,0,1.853,0,.289,.069,.203,14,5);
+    for(const d of [-1,1]){
+      m.pipe(eyes,[.032*d,1.833,.232],[.129*d,1.831,.166],.013,.009,5,3);
+      m.pipe(trim,[0,1.756,.236],[d*.116,1.711,.189],.016,.008,5,5);
+      m.face(cloth,[d*.156,1.855,.09],[d*.227,1.871,-.127],[d*.29,1.403,-.168],[d*.185,1.544,.073],6);
+    }
+    m.pipe(trim,[0,1.62,.212],[0,1.908,.245],.015,.026,7,5);
+  }
+  function headgear(m,s){
+    const {race:r,trim,eyes,plate,cloth}=s;
+    if(r==="archmage"){
+      m.post(cloth,0,1.933,0,.483,.064,.276,14,6);
+      m.profile(cloth,0,0,[[1.972,.27,.273],[2.135,.206,.212],[2.437,.121,.136,-.066],[2.523,.045,.069,-.188]],12,6);
+      m.post(trim,0,2.025,0,.276,.046,.258,14,5);
+      m.diamond(eyes,0,2.058,.266,.125,.192,3);
+      branch(m,[[0,2.453,-.12],[.123,2.557,-.214],[.358,2.334,-.296]],cloth,.093);
+      return;
+    }
+    if(r==="drow"){
+      m.profile(cloth,0,-.071,[[1.504,.264,.204],[1.829,.215,.218],[2.056,.187,.246],[2.208,.013,.067,.033]],12,6);
+      m.profile(dark,0,.059,[[1.574,.161,.148],[1.707,.182,.172],[1.783,.157,.162]],12,6);
+      for(const d of [-1,1])m.pipe(trim,[0,1.701,.234],[d*.154,1.786,.131],.012,.013,6,5);
+    }
+    if(r==="ogre"||r==="minotaur"){
+      m.profile(plate,0,0,[[1.922,.252,.197],[2.031,.235,.189],[2.097,.164,.144]],11);
+      m.post(trim,0,1.924,0,.253,.03,.254,11,5);
+      if(r==="ogre")for(let j=-2;j<=2;j++)
+        m.pipe(trim,[j*.068,2.04,0],[j*.117,2.163-.026*Math.abs(j),-.136],.05,0,5,5);
+    }
+    if(r==="drake"){
+      for(let j=0;j<4;j++)m.pipe(j%2?silver:plate,[0,1.984,.102-.06*j],[0,2.315-.025*j,-.076-.153*j],.095,0,4,5);
+    }
+    for(const d of [-1,1]){
+      const x=v=>v*d;
+      if(r==="minotaur"){
+        m.pipe(bone,[x(.141),1.986,0],[x(.382),2.048,.07],.122,.086,8,8);
+        if(d>0)branch(m,[[x(.368),2.045,.067],[x(.519),2.091,.143],[x(.65),2.295,.215]],bone,.088,8);
+        m.pipe(trim,[x(.274),2.013,.038],[x(.324),2.034,.058],.116,.114,8,5);
+      }
+      if(r==="demon"){
+        branch(m,[[x(.104),1.933,0],[x(.279),2.116,0],[x(.434),2.021,.067],
+          [x(.418),1.849,.104],[x(.301),1.767,.182],[x(.287),1.93,.222]],trim,.096,5);
+        m.pipe(plate,[x(.055),1.965,.185],[x(.19),2.269,-.032],.061,.004,6,5);
+      }
+      if(r==="naga"){
+        const rim=[[x(.106),2.018,0],[x(.409),2.116,-.093],[x(.535),1.892,-.103],[x(.421),1.615,-.064],[x(.182),1.495,-.043]];
+        for(let j=1;j<rim.length;j++){
+          m.face(j%2?plate:cloth,[x(.126),1.783,.059],rim[j-1],rim[j],null,6);
+          m.pipe(trim,rim[j-1],rim[j],.023,.024,6,5);
+        }
+        m.diamond(eyes,x(.36),1.921,.027,.123,.216,3);
+      }
+      if(r==="treant")for(let j=0;j<3;j++){
+        const tip=[x(.181+j*.124),2.302-.113*j,-.024];
+        m.pipe(plate,[x(.087),1.955,.006],tip,.104,.007,4,6);
+        m.diamond(j%2?eyes:trim,...tip,.134,.191,j%2?3:6);
+      }
+    }
+  }
+  function relic(m,s){
+    const {tier,plate,trim,eyes,cloth}=s;
+    if(tier===7){
+      for(const d of [-1,1])m.group(d*.127,.108,0,0,1,()=>{
+        m.box(cloth,0,0,0,.268,.071,.32,6);m.box(bone,0,.041,0,.241,.047,.303,8);
+        for(let i=0;i<4;i++)m.box(hide,0,.067,i*.052-.089,.155,.006,.013,6);
+      },.28,d*.36);
+      m.diamond(eyes,0,.384,0,.122,.266,3);
+    }else if(tier===0||tier===2||tier===6){
+      m.pipe(trim,[0,0,.035],[0,0,.104],.267,.258,12,5);
+      m.pipe(plate,[0,0,.107],[0,0,.149],.219,.174,12,5);
+      m.diamond(eyes,0,0,.177,.138,.26,3);
+    }else if(tier===3||tier===8){
+      m.pipe(hide,[0,0,0],[0,-.289,0],.035,.035,6,6);
+      m.orb(plate,0,-.372,0,.16,.17,.16,5,9);
+      for(let j=0;j<6;j++){
+        const a=tau*j/6;
+        m.pipe(trim,[0,-.372,0],[.231*Math.sin(a),-.372,.231*Math.cos(a)],.073,0,5,5);
+      }
+    }else{
+      m.post(trim,0,-.243,0,.026,.228,.027,6,5);
+      m.diamond(eyes,0,-.271,0,.268,.417,3);
+      for(const d of [-1,1])branch(m,[[0,-.034,0],[d*.163,-.266,0],[0,-.538,0]],trim,.028,5);
+    }
+  }
+  function sidearm(m,s){
+    const {weapon:w,plate,trim,eyes,cloth}=s;
+    if(w==="spear")return false;
+    const pole=w==="halberd";
+    m.post(hide,0,pole?-.832:-.243,0,.042,pole?1.992:1.021,.04,9,7);
+    for(const y of [-.155,.115,.604])m.post(trim,0,y,0,.052,.044,.052,8,5);
+    if(w==="key"){
+      halo(m,0,.91,0,.187,trim,eyes,12);
+      m.diamond(eyes,0,.91,0,.106,.167,3);
+      m.post(bone,0,.118,0,.063,.623,.059,7,8);
+      for(const y of [.271,.43,.522])m.box(trim,-.089,y,0,.206,.062,.105,5);
+    }else if(w==="halberd"||w==="cleaver"){
+      const y=pole?.921:.588;
+      for(const z of [-.044,.044]){
+        m.face(plate,[.042,y-.261,z],[-.23,y-.371,z],[-.348,y+.281,z],[.042,y+.237,z],5);
+        m.face(silver,[-.23,y-.371,z],[-.348,y+.281,z],[-.439,y+.315,0],[-.327,y-.453,0],5);
+        m.diamond(eyes,-.113,y,z,.114,.212,3);
+      }
+      if(pole){
+        m.diamond(silver,0,1.205,0,.163,.591,5);
+        m.face(cloth,[0,.883,0],[.384,.737,-.054],[.28,.335,-.037],[0,.598,0],6);
+      }
+    }else if(w==="wand"){
+      for(const d of [-1,1])branch(m,[[0,.608,0],[d*.155,.781,0],[d*.116,.991,.033]],trim,.044,5);
+      m.orb(eyes,0,.954,0,.107,.116,.107,3,7);
+    }else if(w==="saber"){
+      m.pipe(trim,[-.178,.179,0],[.17,.179,0],.033,.033,6,5);
+      for(const d of [-1,1]){
+        m.face(silver,[-.077,.196,0],[.074,.196,0],[.053,1.069,d*.032],[-.054,1.059,0],5);
+        m.face(silver,[-.054,1.059,0],[.053,1.069,d*.032],[-.225,1.346,0],null,5);
+      }
+      m.pipe(eyes,[0,.217,.045],[0,1.022,.052],.017,.009,6,3);
+    }else if(w==="hook"){
+      branch(m,[[0,.732,0],[.033,.983,0],[-.181,1.123,0],[-.383,.947,.045],[-.265,.719,.073]],silver,.105,5);
+      m.diamond(eyes,-.016,.797,.096,.088,.173,3);
+    }else if(w==="flail"){
+      for(let i=0;i<6;i++)m.pipe(trim,[-.083*i,.722-.033*i,0],[-.083*(i+1),.689-.033*i,0],.023,.021,5,5);
+      m.orb(plate,-.498,.519,0,.177,.186,.181,5,9);
+      for(let i=0;i<8;i++){
+        const a=tau*i/8;
+        m.pipe(silver,[-.498,.519,0],[-.498+.297*Math.sin(a),.519+.297*Math.cos(a),.041],.085,0,6,5);
+      }
+    }
+    return true;
+  }
+  return {dress,head,torso,mantle,magic,tail,weapon,visor,relic};
+})();
+
+</script>
+<script>
 // Рыцари подземелья. Движение корпуса, ног, рук и оружия вычисляется независимо.
 const Fighters=(()=>{
   const dusk=0x1b1b20, leather=0x452a22, strap=0x6a4830, steel=0x8c939a,
@@ -3930,6 +4753,8 @@ const Fighters=(()=>{
   }
   function head(m,s){
     if(s.skin)return clanHead(m,s);
+    if(s.armor==='bulwark')return Heraldry.visor(m,s);
+    if(s.flesh)return Heraldry.head(m,s);
     const {plate,trim,eyes}=s;
     m.post(dusk,0,1.52,0,.126,.22,.111,12,9);
     if(s.skull||s.hood){
@@ -3995,7 +4820,10 @@ const Fighters=(()=>{
       }
       return;
     }
-    if(s.skin){
+    const styled=s.flesh||s.mage||s.bow||s.mini;
+    if(styled){
+      Heraldry.torso(m,s,hit);
+    }else if(s.skin){
       const w=s.orc?.384:.238;
       m.profile(hit?0xd35437:s.skin,0,0,[[.89,.205,.15],[1.1,.182,.147],
         [1.38,w,.212],[1.494,w,.185],[1.604,.142,.096]],12,6);
@@ -4036,10 +4864,6 @@ const Fighters=(()=>{
       m.diamond(trim,0,1.435,.222,.103,.155);
       m.diamond(s.eyes,0,1.435,.239,.045,.086,3);
     }
-    if(s.mage){
-      m.profile(cloth,0,0,[[.09,.375,.294],[.5,.3,.22],[.96,.21,.17]],14,6);
-      m.profile(trim,0,0,[[.12,.382,.298],[.15,.377,.293]],14);
-    }
     if(s.bow){
       m.pipe(leather,[-.14,.91,-.22],[.38,1.66,-.24],.1,.145,10,6);
       m.pipe(trim,[.34,1.61,-.24],[.381,1.66,-.24],.15,.15,10,5);
@@ -4049,7 +4873,8 @@ const Fighters=(()=>{
         m.pipe(0xcab585,[x-.04,y-.105,-.24],[x,y,-.24],.025,.031,5,6);
       }
     }
-    const hem=s.king||s.mage?.21:.574;
+    if(styled)return;
+    const hem=s.king?.21:.574;
     for(let i=-3;i<3;i++){
       const x=i*.046,z=.166-Math.abs(x)*.19;
       m.face(i%2?cloth:s.cloth+0x080605,[x,.966,z], [x+.047,.966,z],
@@ -4076,6 +4901,7 @@ const Fighters=(()=>{
   }
   function blade(m,s){
     if(s.orc)return spear(m);
+    if(Heraldry.weapon(m,s))return;
     const {weapon:w,trim}=s;
     const long=w==="scythe"||w==="hammer"||w==="spear"||w==="trident";
     m.post(leather,0,long?-.67:-.31,0,.034,long?1.64:.56,.034,10,6);
@@ -4187,8 +5013,12 @@ const Fighters=(()=>{
   }
   function draw(m,actor,scene,part){
     const {player:p,time}=scene,wardrobe=actor.unit?(clans[actor.species]??outfits):styles;
-    const s=wardrobe[actor.style],hit=actor.hit>0;
-    const target=actor.focus||p,aim=Math.atan2(target.x-actor.x,target.y-actor.y);
+    const base=actor.mini?styles[Retinue.lords[scene.floor].style]:wardrobe[actor.style],hit=actor.hit>0;
+    const s=actor.race&&!actor.species&&!actor.minion?Heraldry.dress(base,actor,scene.floor):base;
+    const rite=actor.rite;
+    const ready=rite?Math.min(1,rite.age/rite.wind)*Math.min(1,(rite.wind+rite.travel+rite.rest-rite.age)/rite.rest):0;
+    const target=actor.focus||p,aim=rite&&s.boss&&["minotaur","ogre"].includes(s.race)?
+      rite.angle:Math.atan2(target.x-actor.x,target.y-actor.y);
     const pose=actor.slam?slamPose(actor.slam):null;
     const delta=pose?aim-actor.slam.angle:0;
     const angle=pose?actor.slam.angle+Math.atan2(Math.sin(delta),Math.cos(delta))*pose.recover:aim;
@@ -4200,10 +5030,12 @@ const Fighters=(()=>{
     const castForward=aiming*Math.max(0,(draw-.77)/.23);
     const thrust=actor.wind>0?Math.max(0,(swing-.74)/.26):swing;
     const gait=Math.sin(actor.stride)*actor.walking,breath=Math.sin(time*2.7+actor.style);
-    const bend=pose?.strike||0,pitch=pose?.pitch||0;
+    const bend=pose?.strike||0;
+    const ram=s.boss&&s.race==="minotaur",leap=s.boss&&s.race==="ogre";
+    const pitch=pose?.pitch??(ram?.65:leap?(rite?.age<.65?.32:-.21):-.13)*ready;
     const bob=pose?-.14*bend:Math.abs(gait)*.034+.009*breath;
-    const key=(actor.species??(actor.unit?"retinue":"knight"))+"/"+actor.style+"/";
-    const size=actor.boss?1.93:(actor.size??1);
+    const key=(s.armor??actor.species??(actor.unit?"retinue":"knight"))+"/"+actor.style+"/";
+    const size=actor.scale??(actor.boss?1.93:(actor.size??1));
     const height=actor.rise ? -1.99*size*Math.min(1,actor.rise*2) : actor.altitude||0;
     if(actor.rise)for(let i=0;i<8;i++){
       const a=i*Math.PI/4+time*2;
@@ -4212,7 +5044,7 @@ const Fighters=(()=>{
     m.group(actor.x,height,actor.y,angle,size,()=>{
       if(actor.mini){
         // Золотой венец с рубином отличает командира при любой расцветке этажа.
-        const h=2.28+bob+.026*Math.sin(time*2.7);
+        const h=(s.tier===7?2.75:2.52)+bob+.026*Math.sin(time*2.7);
         for(let i=0;i<8;i++){
           const a=i*Math.PI/4,b=a+Math.PI/4;
           const point=t=>[.244*Math.sin(t),h,.244*Math.cos(t)];
@@ -4220,16 +5052,27 @@ const Fighters=(()=>{
           m.diamond(i===0?0xff2954:0xffcb58,.244*Math.sin(a),h+.053,.244*Math.cos(a),.068,i%2?.13:.21,i===0?3:5);
         }
       }
-      for(const side of [-1,1]){
+      if(s.lord)Heraldry.magic(m,s,actor,time);
+      if(s.race==="naga"||s.race==="drake")Heraldry.tail(m,s,time,gait);
+      if(s.race!=="naga")for(const side of [-1,1]){
         const step=gait*side,up=Math.max(0,side*Math.cos(actor.stride))*.103*actor.walking;
-        const hip=[side*.132,.923+bob,0],knee=[side*(.146+.05*bend),.525+up-.064*bend,.078+step*.117+.149*bend],foot=[side*.143,.12+up,step*.266];
+        const stance=s.brute?.217:.143;
+        const hip=[side*stance,.923+bob,0],knee=[side*(stance+.05*bend),.525+up-.064*bend,.078+step*.117+.149*bend],foot=[side*stance,.12+up,step*.266];
         if(s.minion){
           m.pipe(bone,hip,knee,.047,.061,7,8);
           m.pipe(bone,knee,foot,.052,.034,7,8);
           m.pipe(bone,foot,[foot[0],foot[1]-.07,foot[2]+.18],.047,.062,7,8);
           continue;
         }
-        m.pipe(seam,hip,knee,.128,.09,9,9);
+        if(s.race==="minotaur"){
+          const heel=[foot[0],.303+up,foot[2]-.16];
+          m.pipe(s.flesh,hip,knee,.17,.126,9,6);
+          m.pipe(s.plate,knee,heel,.134,.082,9,5);
+          m.pipe(s.flesh,heel,foot,.085,.119,8,6);
+          for(const d of [-1,1])m.post(dusk,foot[0]+d*.071,up,foot[2]+.051,.105,.17,.071,7,8);
+          continue;
+        }
+        m.pipe(s.brute?s.flesh:seam,hip,knee,s.brute?.177:.128,s.brute?.131:.09,9,9);
         m.pipe(s.plate,knee,foot,.103,.067,10,5);
         m.group(...foot,side*.082,1,()=>part(m,key+"boot",q=>{
           q.profile(leather,0,.069,[[-.12,.105,.191],[-.069,.113,.191],[.03,.095,.123],[.074,.089,.092]],10,6);
@@ -4242,13 +5085,14 @@ const Fighters=(()=>{
         }));
       }
       m.group(0,bob+.94*(1-Math.cos(pitch)),-.94*Math.sin(pitch),.084*gait-.19*swing,1,()=>{
-        if(!s.minion&&!s.skin)for(let j=-5;j<5;j++){
+        if(!s.minion&&!s.skin&&!s.mini)for(let j=-5;j<5;j++){
           const x=j*.052,drift=-.19-.069*Math.sin(time*2+j*.54),z=-.132+.3*Math.abs(x);
           m.face(j%2?s.cloth:s.cloth+0x0b0806,[x,1.51,z],[x+.053,1.51,z],
             [(x+.052)*1.63,.32+.029*Math.cos(j),drift-.16],[x*1.63,.26+.076*Math.sin(j),drift-.159],6);
         }
         if(s.wing){wing(m,1,time);wing(m,-1,time)}
-        if(actor.unit&&!s.skin)part(m,key+"insignia",q=>insignia(q,s));
+        if(s.lord)part(m,key+"mantle",q=>Heraldry.mantle(q,s));
+        else if(actor.unit&&!s.skin)part(m,key+"insignia",q=>insignia(q,s));
         if(actor.healing||Retinue.enraged(actor)){
           for(let j=0;j<6;j++){
             const a=j*Math.PI/3+time*3,h=(time*1.4+j/6)%1;
@@ -4261,8 +5105,8 @@ const Fighters=(()=>{
         const nock=[.035,1.235+.339*lift,.357-.142*draw];
         if(s.bow)longbow(m,bow,nock,draw,s);
         for(const dir of [-1,1]){
-          const striking=dir<0,guard=dir>0&&!s.king&&!s.wing&&!s.minion;
-          const arm=dir*(s.orc?.391:s.goblin?.29:.338);
+          const striking=dir<0,guard=dir>0&&!s.king&&!s.wing&&!s.minion&&(!s.lord||s.boss&&s.tier===0);
+          const arm=dir*(s.breadth??(s.orc?.391:s.goblin?.29:.338));
           const shoulder=[arm,1.467,0];
           let elbow=[arm*1.26,1.162+(striking?.208*swing:0),.084+.071*gait*dir];
           let hand=striking?[-.444,1.11+swing*.436,.381+.098*swing]:[.412,guard?1.27:.984,.397];
@@ -4297,6 +5141,20 @@ const Fighters=(()=>{
             hand=[.412+.21*cast,.984+.79*cast,.397+.09*cast];
             if(cast)m.orb(s.eyes,hand[0],hand[1]+.15,hand[2],.14*cast,.14*cast,.14*cast,3,8);
           }
+          if(s.brute){
+            hand[0]+=dir*.182;elbow[0]+=dir*.1;
+          }
+          if(rite){
+            const raise=ram?-.31:leap?.93:striking?.62:.75;
+            hand[1]+=raise*ready;
+            hand[0]+=dir*(ram?.23:.12)*ready;
+            hand[2]+=(ram?.38:striking?-.21:.28)*ready;
+            elbow[1]+=raise*.74*ready;
+            elbow[0]+=dir*.134*ready;
+            if(!striking&&!ram){
+              m.orb(s.eyes,hand[0],hand[1]+.084,hand[2],.176*ready,.17*ready,.173*ready,3,7);
+            }
+          }
           if(s.minion){
             m.pipe(bone,shoulder,elbow,.051,.041,7,8);
             m.pipe(bone,elbow,hand,.047,.037,7,8);
@@ -4304,9 +5162,9 @@ const Fighters=(()=>{
             if(striking)m.group(...hand,0,1,()=>part(m,key+"weapon",q=>blade(q,s)),.29-swing,.31);
             continue;
           }
-          m.pipe(s.skin??seam,shoulder,elbow,s.orc?.15:.103,s.orc?.109:.084,10,s.skin?6:9);
-          m.pipe(s.plate,elbow,hand,s.orc?.122:.102,.074,10,5);
-          m.group(...shoulder,0,s.goblin?.74:s.heavy?1.24:1,()=>part(m,key+"shoulder",q=>{
+          m.pipe(s.flesh??s.skin??seam,shoulder,elbow,s.brute?.184:s.orc?.15:.103,s.brute?.135:s.orc?.109:.084,10,s.skin||s.flesh?6:9);
+          m.pipe(s.plate,elbow,hand,s.brute?.153:s.orc?.122:.102,s.brute?.098:.074,10,5);
+          m.group(...shoulder,0,s.goblin?.74:s.mage?.84:s.bow?.78:s.heavy?1.24:1,()=>part(m,key+"shoulder",q=>{
             q.profile(s.plate,0,0,[[-.122,.164,.194],[.015,.181,.199],[.115,.144,.158],[.157,.034,.052]],12);
             q.profile(s.trim,0,0,[[-.123,.17,.204],[-.093,.176,.206]],12);
             for(const i of [-1,0,1])q.orb(gilt,i*.082,-.071,.201-.028*Math.abs(i),.013,.013,.012,5,6);
@@ -4327,7 +5185,7 @@ const Fighters=(()=>{
                 m.diamond(color,hand[0]+Math.sin(a)*r*1.7,hand[1]+.144+Math.cos(a)*r*1.7,.56,.05,.083,3);
               }
             }
-          }else if(striking){
+          }else if(striking||s.weapon==="twin"){
             const strike=actor.cool>0&&swing>0?(1-swing)*1.67:0;
             const tilt=pose?.lift||0;
             const weaponPitch=s.orc?.43+1.08*aiming+1.22*Math.min(1,swing*2.1):
@@ -4341,10 +5199,15 @@ const Fighters=(()=>{
                   m.diamond(0xffe994,0,.86,sign*.148,.175,.245,3);
                 }
               }
-            },weaponPitch,roll);
+            },weaponPitch+ready*(ram?1.05:leap?-1.35:-.49),striking?roll:-roll);
           }else if(guard){
             m.group(hand[0]-.035,hand[1]-.08,hand[2]+.057,-.19,s.heavy?1.17:1,
               ()=>part(m,key+"shield",q=>shield(q,s)));
+          }else if(s.mini){
+            m.group(...hand,0,1,()=>part(m,key+"relic",q=>Heraldry.relic(q,s)),.08,-.08);
+          }else if(s.lord&&s.brute){
+            for(let j=0;j<3;j++)m.pipe(bone,[hand[0]+.046*(j-1),hand[1]-.061,hand[2]+.041],
+              [hand[0]+.067*(j-1),hand[1]-.194,hand[2]+.116],.03,0,6,8);
           }else{
             m.pipe(s.trim,hand,[hand[0],hand[1]-.21,hand[2]+.12],.06,.04,8,5);
             m.diamond(s.eyes,hand[0],hand[1]-.25,hand[2]+.13,.178,.296,3);
@@ -5856,7 +6719,7 @@ function makeRenderer(canvas) {
     }
     c.globalCompositeOperation="source-over";
     for(const m of enemies){
-      const spot=project(m.x,m.boss?4.44+(m.altitude||0):2.13*(m.size??1)+.26,m.y);
+      const spot=project(m.x,m.boss?(m.height??4.1)+.72+(m.altitude||0):(m.mini?2.77:2.13)*(m.size??1)+.26+(m.altitude||0),m.y);
       if(!spot||!Room.visible(r,p,m))continue;
       const [x,y]=spot;
       if(m.burn||m.chill||m.venom){
@@ -5896,7 +6759,7 @@ function makeRenderer(canvas) {
     }else if(scene.goldTime>0)label(scene.goldGain,mobile?W/2:32,mobile?topInset+140:H-94-27*scene.active.length,20,"#ffcf6a",mobile?"center":"left");
     if(boss){
       const dy=topInset+(mobile&&W<930?39:0);
-      label(boss.mini?"Мини-босс":Fighters.names[scene.floor],W/2,36+dy,23,"#ffe0b0","center");
+      label(boss.mini?boss.name:Fighters.names[scene.floor],W/2,36+dy,23,"#ffe0b0","center");
       c.fillStyle="#27141b";c.fillRect(W/2-195,48+dy,390,6);
       c.fillStyle=boss.shield?"#4cffe5":"#cf3a36";c.fillRect(W/2-195,48+dy,390*boss.hp/boss.max,6);
       if(boss.shield)label("ЩИТ   ·   СКЕЛЕТОВ   "+enemies.filter(m=>m.minion).length,W/2,80+dy,19,"#80ffe9","center");
@@ -5905,6 +6768,13 @@ function makeRenderer(canvas) {
     if(p.frost>0)label("ЗАМЕДЛЕНИЕ",W-30,topInset+55,19,"#9ce7ff","right");
     if(p.poison>0)label("ОТРАВЛЕНИЕ",W-30,topInset+(p.frost>0?81:55),19,"#b5ef50","right");
     // Взгляд прямо или через прицел скрывает пол у ног. Дублируем только угрозы под игроком.
+    if(boss){
+      const seconds=Guardians.imminent(scene);
+      if(Number.isFinite(seconds)){
+        const color=seconds<.45?"#ff7357":"#ffde91";
+        label("!   "+(Math.ceil(seconds*10)/10).toFixed(1).replace(".",",")+" с",W/2,H/2+57,21,color,"center");
+      }
+    }
     const danger=enemies.filter(m=>m.focus&&Ranged.inside(m.focus,p)).sort((a,b)=>a.wind-b.wind);
     for(const [i,m] of danger.entries()){
       const spec=Ranged.attacks[m.focus.type],color="#"+spec.color.toString(16).padStart(6,"0");
@@ -6047,7 +6917,7 @@ function openMap(game){
     const ns="http://www.w3.org/2000/svg";
     const svg=document.createElementNS(ns,"svg");
     svg.setAttribute("viewBox","0 0 600 320");svg.setAttribute("aria-hidden","true");chart.append(svg);
-    const x=r=>36+74*r.x, y=r=>160+103*(r.y-1);
+    const boss=D.arena(f),x=r=>44+512*r.x/boss.x,y=r=>160+103*(r.y-1);
     function link(a,b,kind){
       const side=kind!=="main";
       const line=document.createElementNS(ns,"line");
@@ -6057,7 +6927,6 @@ function openMap(game){
       if(side)line.setAttribute("stroke-dasharray","7 6");
       svg.append(line);
     }
-    const boss={x:7,y:1,id:f.boss};
     const cells=[...f.main,boss,...f.side,...(f.maze?.cells??[])];
     const byId=new Map(cells.map(c=>[c.id,c]));
     for(const [a,b,kind] of D.links(f))link(byId.get(a),byId.get(b),kind);
@@ -6442,6 +7311,16 @@ const Locale=(()=>{
     ["Проходы открыты","Gates open"],
     ["Костяной щит","Bone shield"],
     ["Щит разрушен","Shield broken"],
+    ["Каменный разлом","Stone fracture"],
+    ["Костяная клетка","Bone cage"],
+    ["Теневые клинки","Shadow blades"],
+    ["Взрыв углей","Cinder burst"],
+    ["Ледяные тиски","Frost pincers"],
+    ["Голодные корни","Hungry roots"],
+    ["Водоворот","Whirlpool"],
+    ["Звёздные весы","Astral scales"],
+    ["Кровавая жатва","Blood harvest"],
+    ["Печать разлома","Rift seal"],
     ["Уклоняйся!","Dodge!"],
     ["ЩИТ","SHIELD"],
     ["СКЕЛЕТОВ","SKELETONS"],
@@ -6566,7 +7445,16 @@ const Locale=(()=>{
     ["Руна отравления","Poison rune"],
     ["Яд","Poison"],
     ["Руна зачарования","Light rune"],
-    ["Мини-босс","Mini-boss"],
+    ["Роланд Знаменосец","Roland the Standard-Bearer"],
+    ["Мортис Ключник","Mortis the Gaoler"],
+    ["Сайра Тихий Шаг","Saira Softstep"],
+    ["Горн Углежог","Gorn the Charcoal Burner"],
+    ["Скальд Ледяной Клык","Skald Frostfang"],
+    ["Терний Корнеплёт","Thorn Rootweaver"],
+    ["Нерис Буревестник","Neris Stormcaller"],
+    ["Элиан Хранитель Звёзд","Elian the Star Keeper"],
+    ["Тарг Сломанный Рог","Targ Brokenhorn"],
+    ["Варрак Пожиратель Душ","Varrak the Soul Eater"],
     ["Руна урона","Damage rune"],
     ["Урон +5%","Damage +5%"],
     ["Увеличивает урон этого оружия на 5%. Выпадает с мини-боссов.","Increases this weapon’s damage by 5%. Dropped by mini-bosses."],
@@ -6583,10 +7471,10 @@ const Locale=(()=>{
     ["Костяные пики","Bone spikes"],
     ["Собор безмолвия","Cathedral of Silence"],
     ["Владыка безмолвия","Lord of Silence"],
-    ["Звон безмолвия","Silent toll"],
+    ["Шаг сквозь тень","Shadow step"],
     ["Плавильный зал","Smelting Hall"],
     ["Кузнец пепла","Ash Smith"],
-    ["Огненная тропа","Fire trail"],
+    ["Прыжок кузнеца","Forge leap"],
     ["Хрустальный трон","Crystal Throne"],
     ["Князь инея","Prince of Frost"],
     ["Метель","Blizzard"],
@@ -6595,13 +7483,13 @@ const Locale=(()=>{
     ["Ядовитая роща","Poison grove"],
     ["Алтарь прилива","Tidal Altar"],
     ["Страж прилива","Tide Guardian"],
-    ["Двойной прилив","Double tide"],
+    ["Гнев прилива","Tidal fury"],
     ["Звёздный купол","Star Dome"],
-    ["Звездочёт","Stargazer"],
+    ["Великий архимаг","Grand Archmage"],
     ["Звездопад","Starfall"],
     ["Эшафот","Scaffold"],
     ["Алый палач","Scarlet Executioner"],
-    ["Крест палача","Executioner’s cross"],
+    ["Багровый таран","Crimson charge"],
     ["Врата затмения","Eclipse Gate"],
     ["Владыка бездны","Lord of the Abyss"],
     ["Затмение","Eclipse"],
@@ -7501,6 +8389,7 @@ window.SiteUI=(()=>{
     if(targets)scene.hit=.15;
     if(count&&!scene.enemies.length&&Room.wave(scene))announce("Подкрепление",1.3);
     if(count&&!scene.enemies.length){
+      scene.hazards.length=0;
       scene.impacts.length=0;
       scene.spears.length=0;
       scene.player.poison=0;scene.player.push=null;
@@ -7521,7 +8410,7 @@ window.SiteUI=(()=>{
     if(room.fits(obj.x,obj.y+dy,r))obj.y+=dy;
   }
   function bossImpact(event){
-    if(event==="slam"){Sound.slam();return}
+    if(event==="slam"||event==="quake"){Sound.slam();return}
     if(event==="summon"){
       Sound.cast("void");
       announce("Костяной щит",1.3);
@@ -7616,7 +8505,7 @@ window.SiteUI=(()=>{
         m.rise=Math.max(0,m.rise-dt);
         continue;
       }
-      if(m.caster||m.boss&&scene.floor===0&&(m.slam||m.special<=dt)){
+      if(m.caster||(m.boss||m.mini)&&(m.slam||m.rite||m.special<=dt)){
         m.walking*=Math.exp(-dt*12);
         continue;
       }
@@ -7656,11 +8545,11 @@ window.SiteUI=(()=>{
       }
     }
     Room.separate(room,enemies);
-    if(scene.template.boss){
+    if(scene.template.boss||scene.hazards.length||enemies.some(m=>m.mini)){
       const warning=Guardians.advance(scene,dt,bossImpact);
       if(warning){
         Sound.warning();
-        if(scene.floor===0)Sound.raiseHammer();
+        if(scene.floor===0&&scene.template.boss)Sound.raiseHammer();
         else Sound.cast(["fire","void","ice"][scene.floor%3]);
         announce(warning+"  ·  Уклоняйся!",1.05);
       }

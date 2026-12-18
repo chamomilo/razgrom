@@ -34,10 +34,10 @@
   function build(){
     if(!seed.reportValidity())return;
     const floor=Dungeon.start(Number(seed.value)).floors[level];
-    const nodes=[...floor.main,...floor.side,...(floor.maze?.cells??[]),{x:7,y:1,id:floor.boss}];
+    const nodes=[...floor.main,...floor.side,...(floor.maze?.cells??[]),Dungeon.arena(floor)];
     const links=Dungeon.links(floor),start=nodes[0].id;
     const point=id=>nodes.find(n=>n.id===id);
-    const x=id=>31.25+point(id).x*62.5,y=id=>50+point(id).y*100;
+    const x=id=>(point(id).x+.5)*500/(nodes.at(-1).x+1),y=id=>50+point(id).y*100;
     const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
     svg.setAttribute("viewBox","0 0 500 300");svg.setAttribute("aria-hidden","true");
     map.replaceChildren(svg);

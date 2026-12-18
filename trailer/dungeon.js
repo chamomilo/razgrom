@@ -5,13 +5,13 @@ const Dungeon = ((A) => {
   const depths = [
     ["Каменный бастион","Зал каменного стража","Каменный страж","Удар молота",0x998473,0x762420,0xffa041],
     ["Королевские катакомбы","Двор костяного короля","Костяной король","Костяные пики",0x637b75,0x123f41,0x63ffe1],
-    ["Монастырь безмолвия","Собор безмолвия","Владыка безмолвия","Звон безмолвия",0x74648b,0x491a68,0xe68aff],
-    ["Пепельная кузня","Плавильный зал","Кузнец пепла","Огненная тропа",0x734738,0x49170e,0xff5924],
+    ["Монастырь безмолвия","Собор безмолвия","Владыка безмолвия","Шаг сквозь тень",0x74648b,0x491a68,0xe68aff],
+    ["Пепельная кузня","Плавильный зал","Кузнец пепла","Прыжок кузнеца",0x734738,0x49170e,0xff5924],
     ["Ледяные пещеры","Хрустальный трон","Князь инея","Метель",0x628ba9,0x153872,0x86eeff],
     ["Зачумлённые сады","Чумная оранжерея","Чумной жнец","Ядовитая роща",0x58683f,0x24432b,0xb0f54b],
-    ["Затонувший храм","Алтарь прилива","Страж прилива","Двойной прилив",0x426e83,0x163d50,0x2ccfff],
-    ["Обсерватория","Звёздный купол","Звездочёт","Звездопад",0x575485,0x231e67,0xffda73],
-    ["Багровая цитадель","Эшафот","Алый палач","Крест палача",0x794449,0x700c1b,0xff3446],
+    ["Затонувший храм","Алтарь прилива","Страж прилива","Гнев прилива",0x426e83,0x163d50,0x2ccfff],
+    ["Обсерватория","Звёздный купол","Великий архимаг","Звездопад",0x575485,0x231e67,0xffda73],
+    ["Багровая цитадель","Эшафот","Алый палач","Багровый таран",0x794449,0x700c1b,0xff3446],
     ["Сердце бездны","Врата затмения","Владыка бездны","Затмение",0x503959,0x27142f,0xff6acc]
   ].map(([name,arena,boss,attack,stone,cloth,light])=>({name,arena,boss,attack,stone,cloth,light}));
   const bosses = depths.map((_,i)=>37+i);
@@ -140,10 +140,48 @@ const Dungeon = ((A) => {
 
   const approach=ids=>ids.map((id,i)=>({x:4+i,y:1,id}));
   const beforeBoss=(game,id=game.current)=>game.floors.some(f=>f.main.at(-1).id===id);
-  function makeFloor(ids, boss, previous, pick) {
-    // Код пути задаёт два поворота и сторону обхода. Убираем старый код из выбора.
-    let path = pick(previous ? 11 : 12);
-    if (previous && path >= previous.path) ++path;
+  // Запоминаем шаблоны, а не случайные попытки построить непересекающийся путь.
+  // В подсчёт прямых включаем вход на арену. Подход к мини-боссу тоже поворачивает.
+  const routes=[[],[]];
+  for(const [turn,back] of turns)for(const bend of [0,2])for(const h of [0,2]){
+    const first=[];
+    for(let x=0,y=1;x<4;x++){
+      first.push({x,y});
+      if(x===turn||x===back){
+        y=x===turn?bend:1;
+        first.push({x,y});
+      }
+    }
+    for(const tail of [[[3,h],[4,h],[4,1]],[[4,1],[4,h],[5,h]]]){
+      const points=first.concat(tail.map(([x,y])=>({x,y})),{x:5,y:1});
+      if(new Set(points.map(c=>c.x+6*c.y)).size!==10)continue;
+      const lines=points.filter((c,i)=>i>1&&(points[i-2].x===c.x||points[i-2].y===c.y)).length;
+      if(lines<=1)routes[lines].push(points.slice(0,9));
+    }
+  }
+  const paths=routes.flat();
+  function arena(f){
+    return {id:f.boss,x:f.path>=12?5:f.main.at(-1).x+1,y:1};
+  }
+  function makeFloor(ids,boss,previous,pick,lastPath){
+    if(ids.length===8)return legacyFloor(ids,boss,pick);
+    const roll=pick(100000),pool=routes[Number(roll%5===0)].filter(a=>paths[previous?.path-12]!==a&&paths[lastPath-12]!==a);
+    const plan=pool[Math.floor(roll/5)%pool.length],path=12+paths.indexOf(plan);
+    const main=plan.map((c,i)=>({...c,id:ids[i<6?i:i+2]})),side=[];
+    for(let i=0;i<2;i++){
+      const options=[];
+      for(const p of main.slice(0,6))for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]){
+        const x=p.x+dx,y=p.y+dy;
+        if(x<0||x>3||y<0||y>2||[...main,...side].some(c=>c.x===x&&c.y===y))continue;
+        options.push({x,y,id:ids[6+i],from:p.id});
+      }
+      side.push(options[pick(options.length)]);
+    }
+    return {path,main,side,boss};
+  }
+  // Достройка старых сохранений, где было шесть залов.
+  function legacyFloor(ids,boss,pick){
+    const path=pick(12);
     const [turn, back] = turns[path % 6], bend = path < 6 ? 0 : 2;
     const main = [], side = [];
     let y = 1;
@@ -175,8 +213,15 @@ const Dungeon = ((A) => {
     const pick=random(seed^Math.imul(f.boss,0x62a9d9ed));
     // Петли не могут обойти три последних зала и мини-босса.
     const used=[...f.main.slice(0,6),...f.side],cells=[],links=[];
+    const entry=f.main[6]??paths[f.path-12]?.[6];
+    const reserved=entry?.x===3?entry:null;
     const free=Array.from({length:12},(_,i)=>({x:i%4,y:Math.floor(i/4)}))
       .filter(c=>!used.some(r=>r.x===c.x&&r.y===c.y));
+    if(reserved){
+      // Оставляем независимую ветку вместо петли через обязательные три зала.
+      const index=free.findIndex(c=>c.x===reserved.x&&c.y===reserved.y);
+      free[index]={x:4,y:2-reserved.y};
+    }
     const ids=shuffle([0,1,2,3],pick);
     while(free.length){
       // Продлеваем боковые ходы, пока есть соседние пустые клетки.
@@ -256,6 +301,7 @@ const Dungeon = ((A) => {
       const swap=1+pick(order.length-1);
       [order[0],order[swap]]=[order[swap],order[0]];
     }
+    let lastPath=previous?.floors.at(-1)?.path;
     const floors = order.map((boss,i) => {
       let ids;
       if (previous) {
@@ -266,7 +312,9 @@ const Dungeon = ((A) => {
       } else {
         ids = unused.splice(0,11);
       }
-      return makeFloor(ids,boss,previous?.floors[i],pick);
+      const floor=makeFloor(ids,boss,previous?.floors[i],pick,lastPath);
+      lastPath=floor.path;
+      return floor;
     });
     const history = {...previous?.history}, before = {};
     for (const id of [...floors.flatMap(rooms),...bosses]) {
@@ -512,7 +560,8 @@ const Dungeon = ((A) => {
       const pool=shuffle(library.filter(id=>!used.has(id)),pick);
       const history={...saved.history},cleared=saved.cleared.slice();
       const floors=saved.floors.map(f=>{
-        const tail=approach(pool.splice(0,3));
+        const ids=pool.splice(0,3);
+        const tail=f.path>=12?paths[f.path-12].slice(6).map((c,i)=>({...c,id:ids[i]})):approach(ids);
         for(const {id} of tail){
           history[id]=interior(history[id],pick);
           if(saved.current===f.boss||saved.cleared.includes(f.boss))cleared.push(id);
@@ -526,8 +575,13 @@ const Dungeon = ((A) => {
 
   function validPlan(f,i,seed){
     const cells=[...f.main.slice(0,6),...f.side];
-    if(![6,9].includes(f.main.length)||f.main.slice(6).some((c,j)=>c.x!==4+j||c.y!==1)||
-       f.side.length!==2||f.main[0].x!==0||f.main[0].y!==1||
+    if(f.path>=12){
+      const route=paths[f.path-12];
+      if(!route||![6,9].includes(f.main.length)||!route.slice(0,f.main.length).every(({x,y},j)=>x===f.main[j].x&&y===f.main[j].y)||
+         f.side.some(c=>!f.main.slice(0,6).some(p=>p.id===c.from)||
+           route.slice(6).some(p=>p.x===c.x&&p.y===c.y)))return false;
+    }else if(![6,9].includes(f.main.length)||f.main.slice(6).some((c,j)=>c.x!==4+j||c.y!==1))return false;
+    if(f.side.length!==2||f.main[0].x!==0||f.main[0].y!==1||
        f.main[5].x!==3||f.main[5].y!==1||!cells.every(c=>Number.isInteger(c.x)&&c.x>=0&&c.x<4&&
        Number.isInteger(c.y)&&c.y>=0&&c.y<3)||new Set(cells.map(c=>c.x+4*c.y)).size!==8||
        !f.main.every((c,j)=>!c.from&&(!j||adjacent(c,f.main[j-1])))||
@@ -642,6 +696,6 @@ const Dungeon = ((A) => {
   return {start,die,clear,enter,travel,exits,take,loot,hasSupplies,canUse,use,restore,valid,template,rooms,all,floorOf,supplies,ornaments,contents,healing,modes,depths,bosses,library,
     prices,wares,packs,remaining,drop,piles,collect,buy,rest,runes,enchant,lifeCost,checkpoint,restoreLives,
     level,theme,endless,maxHealth,rules,upgrades,upgrade,sizes,sizeAt,species,regularSizes,
-    halls,links,beforeBoss,secret,breach,opened,vaultCenter,vaultAmmo};
+    halls,links,arena,beforeBoss,secret,breach,opened,vaultCenter,vaultAmmo};
 })(typeof module!=="undefined"&&module.exports?require("./ammo"):Ammo);
 if (typeof module !== "undefined" && module.exports) module.exports = Dungeon;
