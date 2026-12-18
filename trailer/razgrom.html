@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="0.16.4">
+<meta name="version" content="0.16.5">
 <title>Разгром • Три жизни</title>
 <style>
 *{box-sizing:border-box}
@@ -547,7 +547,7 @@ dialog{overscroll-behavior:contain}
     </div>
     <p id="start-error" role="alert"></p>
   </section>
-  <div class="edition">Версия 0.16.4</div>
+  <div class="edition">Версия 0.16.5</div>
   <a id="windowsLink" href="https://chamomilo.github.io/razgrom/razgrom.exe" download="razgrom.exe" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Windows EXE
   </a>
@@ -1615,7 +1615,7 @@ const Retinue=(()=>{
   const roster=[
     [
       guard("hammer","stone",24,1.92,.94,.83,{heavy:true,hp:1}),
-      archer("single",.76,"",{radius:1.24,damage:10}),
+      archer("single",.76,"",{damage:10}),
       mage("stone","single",1.58,"",{radius:2.65,hp:-1})
     ],[
       guard("sword","double",12,1.57,.54,1.12,{skull:true}),
@@ -1627,7 +1627,7 @@ const Retinue=(()=>{
       mage("bell","ring",1.31)
     ],[
       guard("hammer","slam",22,2.1,1.05,.86,{heavy:true}),
-      archer("single",1.24,"",{damage:16,radius:2.16}),
+      archer("single",1.24,"",{damage:16}),
       mage("fire","line",1.34)
     ],[
       guard("spear","frost",16,2.38,.83,.97),
@@ -1663,7 +1663,11 @@ const Retinue=(()=>{
     ["drake","glacier",2.12,1.18], ["treant","bark",2.18,1.19],
     ["naga","tide",2.02,1.10], ["archmage","astral",1.95,1.02],
     ["minotaur","arena",2.29,1.39], ["demon","abyss",2.26,1.27]
-  ].map(([race,armor,scale,radius],i)=>({race,armor,scale,radius,height:scale*2.12,style:i<3?i+3:i+5}));
+  ].map(([race,armor,scale,radius],i)=>{
+    const winged=["drow","archmage","demon"].includes(race);
+    return {race,armor,scale,radius,height:scale*2.12,style:i<3?i+3:i+5,
+      winged,wingPhase:winged?.55:0,altitude:winged?.86:0};
+  });
   // Величины в локальных координатах модели. size задаёт прежний темп шага
   // и дальность удара, а scale и пропорции определяют видимый рост и цель.
   const physiques={
@@ -1791,7 +1795,41 @@ const Retinue=(()=>{
       q.time-=t;if(q.time<=0)p.push=null;
     }
   }
-  return {lords,captains,roster,all,get,monster,enraged,reach,pace,windup,swing,contact,effects};
+  // Половина размаха шага, высота стопы, перенос веса и наклон корпуса.
+  const steps={
+    march:[.304,.119,.052,.061],heavy:[.331,.135,.089,.117],
+    light:[.273,.156,.036,.145],rattle:[.231,.123,.052,.089],
+    stalk:[.313,.113,.048,.172],glide:[.31,.064,.021,.036],
+    roots:[.245,.19,.072,.062],coil:[.38,0,.098,.048]
+  };
+  const gaits={knight:"march",skeleton:"rattle",drow:"stalk",ogre:"heavy",
+    drake:"stalk",treant:"roots",naga:"coil",archmage:"glide",minotaur:"heavy",
+    demon:"march",imp:"light",sylph:"glide",dwarf:"heavy",goblin:"light",orc:"heavy"};
+  const stepStyle=m=>steps[gaits[m.race]||"march"];
+  const strideLength=m=>stepStyle(m)[0]*(m.build?.hip??.94)/.94;
+  // Фаза зависит от пройденного расстояния. Стена, заморозка и отход лучника
+  // влияют на ноги так же, как и на фактическое движение по залу.
+  function motion(m,p,dx,dy,dt){
+    if(dt<=0)return;
+    const d=Math.hypot(dx,dy),weight=1-Math.exp(-dt*15);
+    const moving=d>.0001&&d<dt*22&&!m.rise;
+    const speed=moving?Math.min(1,d/(dt*Math.max(.2,m.speed*.72))):0;
+    if(m.winged){
+      m.flight=(m.flight||0)+(speed-(m.flight||0))*weight;
+      m.walking=0;return;
+    }
+    const onGround=!(m.altitude>.025||m.shield||m.caster);
+    m.walking+=(speed*Number(onGround)-m.walking)*weight;
+    if(!moving||!onGround)return;
+    const scale=m.scale??m.size??1;
+    m.stride=(m.stride+Math.PI*d/(2*strideLength(m)*scale))%(2*Math.PI);
+    const a=Math.atan2(p.x-m.x,p.y-m.y),f=(dx*Math.sin(a)+dy*Math.cos(a))/d;
+    const side=(dx*Math.cos(a)-dy*Math.sin(a))/d;
+    m.forward=(m.forward??f)+(f-(m.forward??f))*weight;
+    m.strafe=(m.strafe??side)+(side-(m.strafe??side))*weight;
+  }
+  return {lords,captains,roster,all,get,monster,enraged,reach,pace,windup,swing,contact,effects,
+    motion,stepStyle,strideLength};
 })();
 if(typeof module!=="undefined"&&module.exports)module.exports=Retinue;
 
@@ -2719,10 +2757,10 @@ if(typeof module!=="undefined"&&module.exports)module.exports=Combat;
 
 </script>
 <script>
-// Лучник и маг отмечают пол в начале замаха. Точка удара остаётся на месте.
+// Стрелы и копья летят по дуге. У заклинаний остаются метки на полу.
 const Ranged=((Room,Combat,Retinue)=>{
   const attacks={
-    arrow:{damage:12,radius:1.65,color:0xffcb45,label:"Стрела"},
+    arrow:{damage:12,color:0xffcb45,label:"Стрела"},
     spear:{damage:10,radius:.52,color:0xff984a,label:"Копьё",sound:"arrow"},
     fire:{damage:20,radius:2.25,color:0xff5726,label:"Огонь"},
     ice:{damage:8,radius:1.95,color:0x50dcff,label:"Лёд"},
@@ -2754,6 +2792,11 @@ const Ranged=((Room,Combat,Retinue)=>{
 
   function lock(scene,m){
     const {x,y}=scene.player,type=kind(m),spots=[{x,y}];
+    if(type==="arrow"){
+      m.focus={type,x,y,spots:[]};
+      m.wind=duration(m);
+      return;
+    }
     let shape=m.caster&&m.rituals&&m.cycle===2?"fan":m.unit?.shape;
     if(shape==="alternate")shape=m.cast%2?"line":"fan";
     if(!shape||shape==="cycle")shape=type==="void"?"fan":type==="fire"&&m.unit?"pair":"single";
@@ -2772,7 +2815,31 @@ const Ranged=((Room,Combat,Retinue)=>{
     m.focus={x,y,type,spots,radius,inner};
     m.wind=duration(m);
   }
-  const spearSpeed=13;
+  const spearSpeed=13,arrowSpeed=16,fall=9.81/(2*arrowSpeed**2);
+  // Натяжение тетивы и траектория используют одну высоту и угол выстрела.
+  function aimSlope(distance,size){
+    const d=Math.max(1,distance);
+    return fall*d+(1.15-1.55*size)/d;
+  }
+  function shoot(scene,m){
+    const {x,y}=m.focus,size=m.size??1;
+    const direction=Math.atan2(x-m.x,y-m.y),offset=.063*size;
+    const sx=m.x+offset*Math.cos(direction),sy=m.y-offset*Math.sin(direction);
+    if(!scene.room.fits(sx,sy,.04))return;
+    const dx=x-sx,dy=y-sy,d=Math.hypot(dx,dy),angle=Math.atan2(dx,dy);
+    const shape=m.unit?.shape,other=m.cast%2?-1:1;
+    const spread=shape==="pair"?[0,other*.166]:
+      shape==="fan"||shape==="alternate"&&other===1?[0,-.224,.224]:
+      shape==="diagonal"||shape==="alternate"?[0,-.129,.129]:[0];
+    // Как и у веера заклинаний, в упор урон залпа не суммируется.
+    const volley={source:m,hit:false};
+    for(const delta of spread){
+      const slope=aimSlope(d,size)+(shape==="diagonal"?delta*.32:0);
+      const arrow={x:sx,y:sy,h:1.55*size,size,vx:Math.sin(angle+delta),vy:Math.cos(angle+delta),slope,volley};
+      // Проверяем и участок от лучника до наконечника, в том числе в упор.
+      if(fly(scene,arrow,1.15*size/arrowSpeed))(scene.arrows??=[]).push(arrow);
+    }
+  }
   function launch(scene,m){
     const target=m.focus,angle=Math.atan2(target.x-m.x,target.y-m.y);
     // Учитываем смещение руки относительно центра орка и длину оружия.
@@ -2785,6 +2852,7 @@ const Ranged=((Room,Combat,Retinue)=>{
   }
   function act(scene,m,dt,dist){
     const p=scene.player,bow=m.role==="archer";
+    if(bow)m.release=Math.max(0,(m.release||0)-dt);
     // null передаёт управление ближнему бою. Начатый выпад доводим до конца.
     if(m.species==="orc"){
       m.throwWait=Math.max(0,(m.throwWait||0)-dt);
@@ -2801,9 +2869,16 @@ const Ranged=((Room,Combat,Retinue)=>{
       if(m.cool>0)return {retreat:dist<4.2};
       lock(scene,m);
     }
+    // В последнюю четверть секунды лучник уже не доворачивает лук за игроком.
+    if(bow&&m.wind>.25){m.focus.x=p.x;m.focus.y=p.y}
     m.wind=Math.max(0,m.wind-dt);
     if(m.wind>0)return {};
     const {type,spots,radius,inner}=m.focus;
+    if(type==="arrow"){
+      shoot(scene,m);
+      m.release=.32;m.cast++;m.focus=null;m.cool=1.72;
+      return {fired:type};
+    }
     if(type==="spear"){
       launch(scene,m);
       m.focus=null;m.throwWait=2.4;m.throwTime=.35;m.cool=.48;
@@ -2816,20 +2891,26 @@ const Ranged=((Room,Combat,Retinue)=>{
       Retinue.contact(scene,m);
     }
     scene.impacts.push({type,spots,radius,inner,age:0});
-    m.cast++;m.focus=null;m.cool=bow?1.72:2.16;
+    m.cast++;m.focus=null;m.cool=2.16;
     return {fired:type};
   }
   function fly(scene,s,dt){
-    const p=scene.player;
+    const p=scene.player,volley=s.volley;
+    const speed=volley?arrowSpeed:spearSpeed,gravity=volley?fall:.014;
     // Короткие шаги не дают пролететь сквозь колонну или игрока при низком FPS.
-    for(let left=spearSpeed*dt;left>0;){
+    for(let left=speed*dt;left>0;){
       const step=Math.min(left,.08);
       left-=step;
       s.x+=s.vx*step;s.y+=s.vy*step;
-      s.h+=step*(s.slope-.014*step);s.slope-=.028*step;
+      s.h+=step*(s.slope-gravity*step);s.slope-=2*gravity*step;
       if(s.h<=0||!scene.room.fits(s.x,s.y,.06))return false;
       if(Math.hypot(p.x-s.x,p.y-s.y)<.43&&s.h>=p.jump&&s.h<=p.jump+1.85-.95*p.low){
-        Combat.hurt(scene,attacks.spear.damage);
+        if(!volley)Combat.hurt(scene,attacks.spear.damage);
+        else if(!volley.hit){
+          volley.hit=true;
+          Combat.hurt(scene,volley.source.unit?.damage??attacks.arrow.damage);
+          Retinue.contact(scene,volley.source);
+        }
         return false;
       }
     }
@@ -2837,6 +2918,8 @@ const Ranged=((Room,Combat,Retinue)=>{
   }
   const lifetime=.43;
   function advance(scene,dt){
+    const arrows=scene.arrows;
+    if(arrows)for(let i=arrows.length-1;i>=0;i--)if(!fly(scene,arrows[i],dt))arrows.splice(i,1);
     const spears=scene.spears;
     if(spears)for(let i=spears.length-1;i>=0;i--)if(!fly(scene,spears[i],dt))spears.splice(i,1);
     const list=scene.impacts;
@@ -2844,6 +2927,11 @@ const Ranged=((Room,Combat,Retinue)=>{
   }
   const tau=Math.PI*2;
   function draw(m,scene){
+    for(const s of scene.arrows){
+      m.along([s.x,s.h,s.y],[s.x+s.vx,s.h+s.slope,s.y+s.vy],()=>{
+        m.group(0,0,0,0,s.size,()=>Fighters.arrow(m,true));
+      });
+    }
     for(const s of scene.spears){
       m.along([s.x,s.h,s.y],[s.x+s.vx,s.h+s.slope,s.y+s.vy],()=>{
         m.group(0,-1.45*s.size,0,0,s.size,()=>Fighters.spear(m,true));
@@ -2863,7 +2951,7 @@ const Ranged=((Room,Combat,Retinue)=>{
         if(inner)continue;
         // Разные знаки на полу помогают отличать атаки и без цвета.
         const line=(a,b,c,d)=>m.pipe(color,[q.x+a,.055,q.y+b],[q.x+c,.055,q.y+d],.034,.034,5,3);
-        if(type==="arrow"||type==="spear"){
+        if(type==="spear"){
           line(0,-.52,0,.53);
           for(const s of [-1,1]){line(0,-.52,s*.26,-.22);line(0,.27,s*.17,.46)}
         }else if(type==="ice"||type==="star"){
@@ -2889,14 +2977,7 @@ const Ranged=((Room,Combat,Retinue)=>{
         for(let i=0;i<40;i+=4){
           const dist=inner+(r-inner)*(i%8?.34:.66),base=point(i,dist,.04);
           const h=(i%8?1.35:.94)*Math.min(1,.37+t*5)*fade;
-          if(type==="arrow"){
-            const end=point(i,dist+.13*h,h);
-            m.pipe(0xb47036,base,end,.023,.016,6,7);
-            for(const sign of [-1,1]){
-              const vane=point(i+sign*.72,dist+.13*h,h*.94);
-              m.face(color,point(i,dist+.085*h,h*.66),vane,end,null,3);
-            }
-          }else if(["ice","bone","stone","tide"].includes(type)){
+          if(["ice","bone","stone","tide"].includes(type)){
             m.pipe(color,base,point(i,dist+.23*h,h),.19*fade,0,5,3);
           }else if(type==="fire"){
             m.pipe(color,base,point(i,dist+.15*fade,h),.24*fade,0,7,3);
@@ -2906,7 +2987,7 @@ const Ranged=((Room,Combat,Retinue)=>{
       }
     }
   }
-  return {isShooter,kind,charge,inside,attacks,lock,act,advance,draw};
+  return {isShooter,kind,charge,inside,attacks,lock,act,advance,draw,aimSlope};
 })(typeof module!=="undefined"&&module.exports?require("./room"):Room,
    typeof module!=="undefined"&&module.exports?require("./combat"):Combat,
    typeof module!=="undefined"&&module.exports?require("./retinue"):Retinue);
@@ -3131,7 +3212,7 @@ const Guardians=((D,C,R)=>{
             end={x,y};break;
           }
         }
-        cast(.82,.14,.96,end);
+        cast(.82,.14,1.48,end);
         spot(p.x,p.y,2.1,1.08,16);
         spot(p.x,p.y,7.5,1.86,20,4.4);
         break;
@@ -3189,6 +3270,11 @@ const Guardians=((D,C,R)=>{
           j===2?24:16,j===2?0:7.05-j*3.4,0.36);
         break;
     }
+    if(boss.winged){
+      // Тот же таймер, что у отмеченных областей, задаёт конец зависания.
+      boss.rite.lastStrike=Math.max(...hazards.map(z=>z.remaining));
+      boss.rite.focusX=p.x;boss.rite.focusY=p.y;
+    }
     boss.special=5.8-floor*.16+(floor===8?1.12:0);
     return D.depths[floor].attack;
   }
@@ -3208,18 +3294,14 @@ const Guardians=((D,C,R)=>{
       return;
     }
     if(before<r.wind&&r.age>=r.wind&&b.race==="minotaur")impact?.("quake");
-    if(b.race==="archmage"||b.race==="demon"){
-      const rise=b.race==="archmage"?1.55:2.8;
-      b.altitude=rise*Math.sin(u*Math.PI/2)*(1-t**4);
-    }else if(b.race==="ogre"){
+    if(b.race==="ogre"){
       b.altitude=4*t*(1-t)*2.65;
       b.x=r.x+(r.tx-r.x)*t;b.y=r.y+(r.ty-r.y)*t;
     }else if(b.race==="minotaur"){
       b.x=r.x+(r.tx-r.x)*t;b.y=r.y+(r.ty-r.y)*t;
-      b.walking=t>0&&t<1?1:0;
-      b.stride=(b.stride||0)+dt*b.walking*18;
     }else if(b.race==="drow"&&t>=.5){
       b.x=r.tx;b.y=r.ty;
+      r.angle=Math.atan2(r.focusX-b.x,r.focusY-b.y);
     }
     if(before<r.wind+r.travel&&r.age>=r.wind+r.travel){
       if(b.race==="ogre"||b.race==="demon")impact?.("quake");
@@ -3227,6 +3309,21 @@ const Guardians=((D,C,R)=>{
     if(r.age>=r.wind+r.travel+r.rest){
       b.rite=null;b.altitude=0;b.cool=.3;
     }
+  }
+  function fly(b,dt){
+    const r=b.rite;
+    const beat=b.race==="drow"?6.7:b.race==="archmage"?4.4:5.1;
+    const rate=beat+(b.flight||0)*1.5+(r&&r.age<r.wind?1.9:0);
+    b.wingPhase=((b.wingPhase||0)+dt*rate)%(2*Math.PI);
+    const hover=.86-.129*Math.sin(b.wingPhase-.55);
+    // В конце заклинания возвращаемся на высоту полёта, а не на пол.
+    const peak=b.race==="demon"?2.8:b.race==="archmage"?2.5:2.24;
+    const ease=t=>t*t*(3-2*t);
+    // Вверх до первой вспышки, зависание на всю серию, затем мягкий спуск.
+    const lift=r?ease(clamp(r.age/(r.wind*.82)))*
+      (1-ease(clamp((r.age-r.lastStrike)/Math.max(.001,r.wind+r.travel+r.rest-r.lastStrike)))):0;
+    b.altitude=hover+(peak-hover)*lift;
+    b.walking=0;
   }
   function laneHit(z,p,dt){
     const dx=p.x-z.x,dy=p.y-z.y;
@@ -3280,6 +3377,7 @@ const Guardians=((D,C,R)=>{
     let warning;
     if(boss.special<=0&&!boss.rite)warning=prepare(scene,boss);
     animate(boss,dt,impact);
+    if(boss.winged)fly(boss,dt);
     // Соседние области одного залпа не наносят двойной урон в точке пересечения.
     boss.grace=Math.max(0,(boss.grace||0)-dt);
     for(let i=hazards.length-1;i>=0;i--){
@@ -3413,8 +3511,32 @@ const Guardians=((D,C,R)=>{
       m.face(0xff5366,rim(j,z.r),rim(j+1,z.r),rim(j+1,z.r-.09),rim(j,z.r-.09),3);
     }
   }
+  function drawCast(m,b,scene,light){
+    const r=b.rite;
+    const power=clamp(r.age/(r.wind*.82))*clamp((r.wind+r.travel+r.rest-r.age)/.42);
+    const h=b.altitude+1.51*b.scale;
+    const x=b.x+Math.sin(r.angle)*b.scale*.72,y=b.y+Math.cos(r.angle)*b.scale*.72;
+    const point=(a,radius)=>[x+Math.cos(a)*radius,h+.12*Math.sin(a*3),y+Math.sin(a)*radius];
+    for(let i=0;i<12;i++){
+      const a=i*tau/12+scene.time*2.7;
+      m.pipe(light,point(a,.87*power),point(a+tau/12,.87*power),.022,.022,5,3);
+      if(!(i%2))m.diamond(light,...point(a,.87*power),.127*power,.35*power,3);
+    }
+    m.diamond(light,x,h,y,.44*power,.87*power,3);
+    // Импульс связывает поднявшегося стража с отмеченной точкой.
+    // Момент урона по-прежнему задаёт таймер самой области.
+    for(const z of scene.hazards){
+      if(z.remaining<=0||z.remaining>.21||z.inner||z.pattern!==scene.floor)continue;
+      const t=1-z.remaining/.21;
+      const pos=k=>[x+(z.x-x)*k,h*(1-k)+.085,y+(z.y-y)*k];
+      m.pipe(light,pos(Math.max(0,t-.34)),pos(t),.012,.084,6,3);
+      m.diamond(light,...pos(t),.234,.43,3);
+    }
+  }
   function draw(m,scene){
     const light=D.depths[scene.floor].light;
+    const caster=scene.enemies.find(a=>a.winged&&a.rite);
+    if(caster)drawCast(m,caster,scene,light);
     const king=scene.enemies.find(a=>a.caster);
     if(king?.shield||king?.shatter)drawShield(m,king,scene.time);
     for(const z of scene.hazards){
@@ -4172,7 +4294,7 @@ const Heraldry=(()=>{
     const lord=boss||mini;
     const s={...base,race,armor,tier,mini,boss,brute,lord,
       flesh:skins[race],eyes:race==="drow"?0xab32ff:lord?colors[tier]:base.eyes,
-      skull:race==="skeleton",hood:mini&&race==="skeleton",king:boss&&race==="skeleton",wing:race==="demon"&&boss,
+      skull:race==="skeleton",hood:mini&&race==="skeleton",king:boss&&race==="skeleton",wing:actor.winged,
       weapon:boss?weps[tier]:mini?actor.weapon:base.weapon,
       heavy:brute||race==="knight"||race==="demon"||mini,
       breadth:brute?.455:race==="treant"?.397:race==="dwarf"?.373:race==="drow"?.299:.338};
@@ -4518,14 +4640,15 @@ const Heraldry=(()=>{
       }
     }
   }
-  function tail(m,s,t,gait){
+  function tail(m,s,t,phase,walk,sway){
     const serpent=s.race==="naga";
-    let p=[0,s.build?.hip??(serpent?.925:1.034),-.064];
+    let p=[sway,s.build?.hip??(serpent?.925:1.034),-.064];
     for(let i=1;i<=12;i++){
       const u=i/12,r=u=>serpent?.304*(1-u*.97):.153*(1-u);
       const base=s.build?.hip??(serpent?.92:.94);
       const h=serpent?(base-(s.mini?.33:0))*Math.max(0,1-2*u)**2+.04+r(u):base*(1-u)+.1*u;
-      const q=[Math.sin(u*7-1.6*t+gait*.5)*u*(serpent?.92:.54),h,-u*(serpent?1.73:1.23)];
+      const wave=(1-walk)*Math.sin(u*7-1.6*t)+walk*Math.sin(u*9-phase);
+      const q=[sway*(1-u)+wave*u*(serpent?.92:.54),h,-u*(serpent?1.73:1.23)];
       m.pipe(i%4===0?s.trim:s.flesh,p,q,r(u-1/12),r(u),9,i%4===0?5:6);
       if(serpent&&i<6&&(!s.mini||i>2))m.pipe(0xe4c18c,[p[0],p[1],p[2]+r(u)],[q[0],q[1],q[2]+r(u)],.126,.115,7,8);
       if(!serpent)m.pipe(s.plate,q,[q[0],h+.316*(1-u),q[2]-.064],.062*(1-u),0,5,5);
@@ -5142,20 +5265,53 @@ const Fighters=(()=>{
     m.diamond(trim,0,0,.137,.151,.305);
     m.diamond(s.eyes,0,0,.177,.07,.124,3);
   }
-  function wing(m,sign,time){
-    const flex=Math.sin(time*1.9)*.18;
-    const bones=[[.19,1.42,0],[.683,1.98,-.28],[.98,2.21,-.37],[1.42,1.93,-.61],[1.64,1.42,-.57],[1.73,.84,-.45]];
-    const roots=[[.27,1.05,-.27],[.43,.95,-.31],[.74,.79,-.56],[1.12,.71,-.68],[1.38,.6,-.64],[1.73,.84,-.45]];
-    for(const row of [bones,roots])for(const v of row){v[2]+=v[0]*flex;v[0]*=sign}
+  function wing(m,sign,s,phase,flight){
+    // Взмах идёт от плеча через локоть к концу крыла. На обратном ходе
+    // запястье сгибается, перепонка уходит за спину с небольшим запаздыванием.
+    const shadow=s.race==="drow",star=s.race==="archmage";
+    const membrane=star?[0x3c418c,0x6463bc]:shadow?[0x362653,0x522d78]:[0x581635,0x381229];
+    const beat=Math.sin(phase),fold=(1+Math.cos(phase))*.5;
+    const span=(star?.94:shadow?.98:1.05)*(1-.17*fold);
+    const bones=[[.19,1.45,-.08],[.65,1.85,-.22],[1.05,2.03,-.33],[1.43,1.98,-.42],[1.89,1.75,-.53],[2.16,1.35,-.65]];
+    const roots=[[.24,1.07,-.24],[.44,.95,-.37],[.76,.81,-.49],[1.13,.77,-.59],[1.49,.65,-.69],[2.16,1.35,-.65]];
+    for(const row of [bones,roots])for(const v of row){
+      const t=(v[0]-.19)/1.97,lag=row===roots?.3*(1-t):0;
+      const fan=Math.sin(phase-.91*t-lag);
+      v[1]+=t*(.86*fan+.15*beat);
+      v[2]-=t*(.78*fold+.39*flight)+lag*beat;
+      v[0]=sign*(.19+1.97*t*span*(1-.12*fan*fan));
+    }
     for(let i=1;i<bones.length;i++){
-      const a=bones[i-1],b=bones[i],d=roots[i];
-      m.face(i%2?0x431936:0x33172d,a,b,d,roots[i-1],6);
-      m.pipe(0x3a3447,a,b,.066,.048,8,5);
-      m.pipe(steel,a,d,.02,.004,6,5);
-      m.pipe(brass,a,[a[0]+.085*sign,a[1]+.161,a[2]],.05,0,6,5);
+      const a=bones[i-1],b=bones[i],d=roots[i],c=roots[i-1];
+      m.face(membrane[i%2],a,b,d,c,6);
+      m.pipe(s.plate,a,b,.079-.009*i,.07-.009*i,8,5);
+      m.pipe(s.trim,a,d,.031,.004,6,5);
+      if(star){
+        for(let j=0;j<3;j++){
+          const t=j/3,edge=c.map((v,k)=>v+(d[k]-v)*t);
+          const tip=[edge[0]+sign*.224,edge[1]-.54+.054*i,edge[2]-.126];
+          m.face(j%2?s.trim:0xb1bdff,a,edge,tip,[edge[0]+sign*.16,edge[1],edge[2]],5);
+        }
+      }else m.pipe(s.trim,a,[a[0]+.092*sign,a[1]+.156,a[2]],.05,0,6,5);
+      m.diamond(s.eyes,...a,.058,.094,3);
     }
   }
-  function longbow(m,bow,nock,draw,s){
+  // Наконечник в начале координат, оперение в метре позади него.
+  function arrow(m,flying=false){
+    m.post(0xba864b,0,-1,0,.017,.899,.014,7,7);
+    m.post(steel,0,-.157,0,.022,.046,.026,7,5);
+    m.post(0xffda73,0,-.128,0,.052,.128,0,5,3);
+    for(let i=0;i<3;i++){
+      const a=i*Math.PI*2/3,x=Math.cos(a),z=Math.sin(a);
+      m.face(i?0xf9dc94:0x9e3b15,[0,-.968,0],[.062*x,-.992,.062*z],
+        [.047*x,-.853,.047*z],[0,-.762,0],flying?3:6);
+    }
+    if(flying){
+      m.post(0xffb546,0,-1.62,0,0,.73,.021,5,3);
+      m.diamond(0xffeaaa,0,-.08,0,.081,.235,3);
+    }
+  }
+  function longbow(m,bow,nock,draw,s,released){
     for(const dir of [-1,1]){
       const [x,y,z]=bow;
       const curve=[[x,y,z],[x+.07*dir,y+.27*dir,z+.046],
@@ -5165,9 +5321,9 @@ const Fighters=(()=>{
       m.diamond(s.eyes,...curve[3],.063,.105,3);
       m.pipe(0xf6e6c6,curve[4],nock,.006,.006,5,6);
     }
-    const tip=[bow[0]+.02,bow[1]+.045,nock[2]+.89];
-    m.pipe(0xc79462,nock,tip,.015,.013,6,7);
-    m.pipe(0xffcc64,tip,[tip[0],tip[1],tip[2]+.11],.042,0,5,3);
+    if(!released)m.along(nock,[bow[0]+.018,bow[1]+.034,bow[2]],()=>{
+      m.group(0,1,0,0,1,()=>arrow(m));
+    });
   }
   function staff(m,s){
     m.post(strap,0,-1.03,0,.033,1.81,.045,10,7);
@@ -5194,7 +5350,7 @@ const Fighters=(()=>{
     const reach=book?.77:s.armor==="shadow"?.69:s.brute?.58:.51;
     const low=book?.144:s.race==="treant"?.78:striking?.5:.605;
     const dx=dir*(spread+.14*ready),dy=-low+.54*raised+ready*(striking?.866:1.04);
-    const dz=reach+.095*gait*dir+.147*raised+ready*(striking?-.25:.28);
+    const dz=reach-.144*gait*dir+.147*raised+ready*(striking?-.25:.28);
     const d=Math.hypot(dx,dy,dz);
     const axis=[dx/d,dy/d,dz/d];
     const distance=b.length*Math.min(.992,d),r=.5*Math.sqrt(b.length*b.length-distance*distance);
@@ -5211,7 +5367,7 @@ const Fighters=(()=>{
     const s=actor.race&&!actor.species&&!actor.minion?Heraldry.dress(base,actor,scene.floor):base;
     const rite=actor.rite;
     const ready=rite?Math.min(1,rite.age/rite.wind)*Math.min(1,(rite.wind+rite.travel+rite.rest-rite.age)/rite.rest):0;
-    const target=actor.focus||p,aim=rite&&s.boss&&["minotaur","ogre"].includes(s.race)?
+    const target=actor.focus||p,aim=rite&&s.boss&&(s.wing||["minotaur","ogre"].includes(s.race))?
       rite.angle:Math.atan2(target.x-actor.x,target.y-actor.y);
     const pose=actor.slam?slamPose(actor.slam):null;
     const delta=pose?aim-actor.slam.angle:0;
@@ -5219,16 +5375,23 @@ const Fighters=(()=>{
     const recover=actor.recovery||1.1;
     const swing=s.bow||s.mage||actor.caster||actor.focus?0:actor.wind>0?1-actor.wind/(actor.windLength||.6):
       Math.max(0,1-(recover-actor.cool)/Math.min(.32,recover));
-    const draw=Ranged.charge(actor),lift=Math.min(1,draw*2.7);
+    const release=s.bow?(actor.release||0)/.32:0;
+    const draw=Ranged.charge(actor),lift=Math.min(1,draw*2.7+release*1.6);
     const aiming=s.orc&&actor.focus?Math.min(1,draw*1.6):0;
     const castForward=aiming*Math.max(0,(draw-.77)/.23);
     const thrust=actor.wind>0?Math.max(0,(swing-.74)/.26):swing;
-    const gait=Math.sin(actor.stride)*actor.walking,breath=Math.sin(time*2.7+actor.style);
+    const phase=actor.stride||0,beat=actor.wingPhase||0,flight=actor.flight||0;
+    const walk=s.wing?0:actor.walking||0,forward=actor.forward??1,strafe=actor.strafe||0;
+    const [,clearance,shift,lean]=Retinue.stepStyle(actor);
+    const gait=Math.cos(phase)*walk*forward,breath=Math.sin(time*2.7+actor.style);
+    const sway=shift*walk*Math.sin(phase),roll=-sway*.56-.065*strafe*walk;
+    const airborne=Math.min(1,(actor.altitude||0)*1.8);
     const bend=pose?.strike||0;
     const ram=s.boss&&s.race==="minotaur",leap=s.boss&&s.race==="ogre";
     const b=s.build,pivot=b?.hip??.94,shoulderY=b?b.hip+b.back:1.467;
-    const pitch=pose?.pitch??((b?.lean??0)+(ram?.65:leap?(rite?.age<.65?.32:-.21):-.13)*ready);
-    const bob=pose?-.14*bend:Math.abs(gait)*.034+.009*breath;
+    const pitch=pose?.pitch??((b?.lean??0)+(ram?.65:leap?(rite?.age<.65?.32:-.21):-.13)*ready+
+      (s.wing?.085+.19*flight+.041*Math.cos(beat):lean*walk*forward));
+    const bob=pose?-.14*bend:shift*walk*(.29-.54*Math.cos(2*phase))+.009*breath;
     const key=(s.armor??actor.species??(actor.unit?"retinue":"knight"))+"/"+actor.style+"/";
     const size=actor.scale??(actor.boss?1.93:(actor.size??1));
     const height=actor.rise ? -1.99*size*Math.min(1,actor.rise*2) : actor.altitude||0;
@@ -5243,23 +5406,30 @@ const Fighters=(()=>{
         const forward=b.back*Math.sin(pitch);
         for(let i=0;i<8;i++){
           const a=i*Math.PI/4,b=a+Math.PI/4;
-          const point=t=>[.244*Math.sin(t),h,.244*Math.cos(t)+forward];
+          const point=t=>[sway+.244*Math.sin(t),h,.244*Math.cos(t)+forward];
           m.pipe(0xe4aa37,point(a),point(b),.027,.027,6,5);
-          m.diamond(i===0?0xff2954:0xffcb58,.244*Math.sin(a),h+.053,.244*Math.cos(a)+forward,.068,i%2?.13:.21,i===0?3:5);
+          m.diamond(i===0?0xff2954:0xffcb58,sway+.244*Math.sin(a),h+.053,.244*Math.cos(a)+forward,.068,i%2?.13:.21,i===0?3:5);
         }
       }
       if(s.lord)Heraldry.magic(m,s,actor,time);
-      if(s.race==="naga"||s.race==="drake")Heraldry.tail(m,s,time,gait);
+      if(s.race==="naga"||s.race==="drake")Heraldry.tail(m,s,time,phase,walk,sway);
       if(s.race!=="naga")for(const side of [-1,1]){
-        const step=gait*side,up=Math.max(0,side*Math.cos(actor.stride))*.103*actor.walking;
+        // Первая половина цикла удерживает опорную стопу на камне. На второй
+        // колено поднимается, а стопа по дуге выносится вперёд.
+        const cycle=(phase/Math.PI+(side<0?1:0))%2;
+        const swingLeg=cycle>1?Math.sin((cycle-1)*Math.PI)*walk:0;
+        const step=(cycle<=1?1-2*cycle:Math.cos(cycle*Math.PI))*walk*Retinue.strideLength(actor);
+        const tuck=airborne*(.18+.072*side+.041*Math.sin(beat+side));
+        const up=swingLeg*clearance+tuck;
         const stance=b?.stance??(s.brute?.217:.143);
         const leg=b?.thigh??.128;
         const stagger=b?(s.armor==="shadow"?.205:s.armor==="bronze"?.102:.037)*side:0;
-        const hip=[side*(b?Math.min(stance,b.waist*.762):stance),(b?.hip??.923)+bob,0];
-        const knee=[side*(stance+.05*bend),b?b.hip*.553+up:.525+up-.064*bend,
-          (b?.knee??.078)+step*.117+.149*bend+stagger*.61];
+        const hip=[sway+side*(b?Math.min(stance,b.waist*.762):stance),(b?.hip??.923)+bob,0];
+        const lateral=step*strafe*.73;
+        const knee=[side*(stance+.05*bend)+.56*(sway+lateral),(b?b.hip*.553:.525-.064*bend)+up*.76,
+          (b?.knee??.078)+step*.49*forward+.138*swingLeg+.149*bend+stagger*.61+.38*tuck];
         const bootScale=b?Math.min(1.47,.45+leg*4.38):1;
-        const foot=[side*stance,.12*bootScale+up,stagger+step*(b?b.hip*.286:.266)];
+        const foot=[side*stance+lateral,.12*bootScale+up,stagger+step*forward-airborne*(.27+.11*flight)];
         if(s.minion){
           m.pipe(bone,hip,knee,.047,.061,7,8);
           m.pipe(s.plate,knee,foot,.09,.049,8,5);
@@ -5288,20 +5458,20 @@ const Fighters=(()=>{
           q.profile(leather,0,.069,[[-.12,.105,.191],[-.069,.113,.191],[.03,.095,.123],[.074,.089,.092]],10,6);
           for(let j=0;j<3;j++)q.orb(s.plate,0,-.044+j*.029,.193-.046*j,.099,.042,.063,5,8);
           q.post(s.trim,0,.06,0,.083,.026,.085,10,5);
-        }));
+        }),.44*airborne+.286*swingLeg*Math.sin(cycle*Math.PI)*forward);
         if(!robe)m.group(...knee,0,bootScale,()=>part(m,key+"knee",q=>{
           q.orb(s.plate,0,0,.042,.116,.122,.098);
           q.pipe(s.trim,[0,-.072,.123],[0,.086,.113],.012,.011,5,5);
         }));
       }
-      const twist=.084*gait-.19*swing+(b&&s.armor==="shadow"?.26:0);
-      m.group(0,bob+pivot*(1-Math.cos(pitch)),-pivot*Math.sin(pitch),twist,1,()=>{
+      const twist=.154*gait-.19*swing+(b&&s.armor==="shadow"?.26:0);
+      m.group(sway+pivot*Math.sin(roll),bob+pivot*(1-Math.cos(pitch)),-pivot*Math.sin(pitch),twist,1,()=>{
         if(!s.minion&&!s.skin&&!s.mini)for(let j=-5;j<5;j++){
-          const x=j*.052,drift=-.19-.069*Math.sin(time*2+j*.54),z=-.132+.3*Math.abs(x);
+          const x=j*.052,drift=-.19-.069*Math.sin(time*2+j*.54)-.171*walk-.24*flight-.093*gait,z=-.132+.3*Math.abs(x);
           m.face(j%2?s.cloth:s.cloth+0x0b0806,[x,1.51,z],[x+.053,1.51,z],
             [(x+.052)*1.63,.32+.029*Math.cos(j),drift-.16],[x*1.63,.26+.076*Math.sin(j),drift-.159],6);
         }
-        if(s.wing){wing(m,1,time);wing(m,-1,time)}
+        if(s.wing){wing(m,1,s,beat,flight);wing(m,-1,s,beat,flight)}
         if(b){
           const scale=.809+b.chest*.57;
           m.group(0,shoulderY-1.467*scale,-.026,0,scale,()=>part(m,key+"mantle",q=>Heraldry.mantle(q,s)));
@@ -5320,10 +5490,13 @@ const Fighters=(()=>{
           m.group(0,shoulderY+b.neck,.048,-twist*.78,b.head,()=>{
             m.group(0,-1.55,0,0,1,()=>part(m,key+"head",q=>head(q,s)));
           },nod-pitch*.86);
-        }else m.group(0,0,.025,-.08*gait,1,()=>part(m,key+"head",q=>head(q,s)));
-        const bow=[.25-.15*lift,1.184+.334*lift,.512+.218*lift];
-        const nock=[.035,1.235+.339*lift,.357-.142*draw];
-        if(s.bow)longbow(m,bow,nock,draw,s);
+        }else m.group(0,1.55,.025,-.12*gait,1,()=>{
+          m.group(0,-1.55,0,0,1,()=>part(m,key+"head",q=>head(q,s)));
+        },-.65*(lean*walk*forward+.19*flight),-roll*.68);
+        const slope=s.bow?Ranged.aimSlope(Math.hypot(target.x-actor.x,target.y-actor.y),size)*lift:0;
+        const bow=[.25-.205*lift,1.184+.332*lift+.73*slope,.512+.218*lift];
+        const nock=[.063,1.235+.315*lift+.15*slope,bow[2]-.19-.39*draw+.024*Math.sin(28*release)*release];
+        if(s.bow)longbow(m,bow,nock,draw,s,release>0);
         for(const dir of [-1,1]){
           const striking=dir<0,guard=dir>0&&!s.king&&!s.wing&&!s.minion&&(!s.lord||s.boss&&s.tier===0);
           const arm=dir*(s.breadth??(s.orc?.391:s.goblin?.29:.338));
@@ -5348,8 +5521,8 @@ const Fighters=(()=>{
             }
           }
           if(s.bow){
-            hand=striking?nock:bow;
-            elbow=striking?[-.475,1.26+.26*lift,.231-.39*draw]:[.32,1.194+.23*lift,.353];
+            hand=striking&&release?[-.19*release,nock[1],nock[2]-.48*release]:striking?nock:bow;
+            elbow=striking?[-.475,1.26+.26*lift,.231-.39*(draw+release)]:[.32,1.194+.23*lift+.32*slope,.353];
           }
           if(s.mage){
             hand=striking?[-.53,1.14+.09*lift,.265]:[.395,1.026+.39*lift,.48];
@@ -5367,11 +5540,16 @@ const Fighters=(()=>{
           }else if(s.brute){
             hand[0]+=dir*.182;elbow[0]+=dir*.1;
           }
+          if(!b&&!s.bow&&!pose&&!actor.focus){
+            const counter=-dir*gait*(guard?.081:s.mage?.113:.199)*(1-swing)*(1-ready);
+            elbow[2]+=counter*.71;hand[2]+=counter;
+            hand[1]+=.22*Math.abs(counter)+.046*airborne*Math.cos(beat+dir);
+          }
           if(rite&&!b){
-            const raise=ram?-.31:leap?.93:striking?.62:.75;
+            const raise=ram?-.31:leap?.93:s.wing?.59:striking?.62:.75;
             hand[1]+=raise*ready;
-            hand[0]+=dir*(ram?.23:.12)*ready;
-            hand[2]+=(ram?.38:striking?-.21:.28)*ready;
+            hand[0]+=dir*(ram?.23:s.wing?-.16:.12)*ready;
+            hand[2]+=(ram?.38:s.wing?.29:striking?-.21:.28)*ready;
             elbow[1]+=raise*.74*ready;
             elbow[0]+=dir*.134*ready;
             if(!striking&&!ram){
@@ -5444,10 +5622,10 @@ const Fighters=(()=>{
             m.diamond(s.eyes,hand[0],hand[1]-.25,hand[2]+.13,.178,.296,3);
           }
         }
-      },pitch);
+      },pitch,roll);
     });
   }
-  return {draw,names,spear};
+  return {draw,names,spear,arrow};
 })();
 
 </script>
@@ -8424,7 +8602,7 @@ window.SiteUI=(()=>{
     scene={room,look,template:game.camp?{name:"Пещера у костра"}:template,enemies,taken:game.camp||!D.hasSupplies(game),active:game.active,
       camp:game.camp,lit:game.checkpoint===game.current,drops:D.piles(game),nextSpawn:enemies.length,enchant:game.enchant,blades:[],swing:0,
       gear,slot:gear.slot,cooldown:timers[gear.slot],throttle:0,chain:0,ammo:game.ammo,
-      rules:D.rules(game),maxHp:D.maxHealth(game),impacts:[],spears:[],hazards:[],player,damage:0,hit:0,flash:0,time:0,notice:"",floor:D.theme(game,plan.floor)};
+      rules:D.rules(game),maxHp:D.maxHealth(game),impacts:[],spears:[],arrows:[],hazards:[],player,damage:0,hit:0,flash:0,time:0,notice:"",floor:D.theme(game,plan.floor)};
     Room.populate(scene,game);
     if(playing)Sound.score(scene);
     surroundings();
@@ -8625,6 +8803,7 @@ window.SiteUI=(()=>{
       scene.hazards.length=0;
       scene.impacts.length=0;
       scene.spears.length=0;
+      scene.arrows.length=0;
       scene.player.poison=0;scene.player.push=null;
       game=D.clear(game);
       if(scene.template.boss)Sound.score(scene);
@@ -8731,6 +8910,7 @@ window.SiteUI=(()=>{
     if(!p.hp){death();return}
     const costs=enemies.length?Room.field(room,p):null;
     for(const m of enemies){
+      m.fromX=m.x;m.fromY=m.y;
       const moveTime=m.chill>0?dt*.5:dt;
       m.cool-=dt;
       m.hit=Math.max(0,m.hit-dt);
@@ -8739,20 +8919,17 @@ window.SiteUI=(()=>{
         continue;
       }
       if(m.caster||(m.boss||m.mini)&&(m.slam||m.rite||m.special<=dt)){
-        m.walking*=Math.exp(-dt*12);
         continue;
       }
       if(m.healing)m.healing=Math.max(0,m.healing-dt);
       const range=Retinue.reach(m),dist=Math.hypot(m.x-p.x,m.y-p.y);
       const action=Ranged.act(scene,m,dt,dist);
       const shooter=!!action;
-      const walking=shooter?(action.pursue||action.retreat):!m.wind&&dist>range;
-      m.walking+=((walking?1:0)-m.walking)*(1-Math.exp(-dt*9));
       if(shooter&&!action.pursue){
         if(action.fired)Sound.cast(Ranged.attacks[action.fired].sound||action.fired);
         if(action.retreat){
           const step=moveTime*m.speed/Math.max(.1,dist);
-          move(m,(m.x-p.x)*step,(m.y-p.y)*step,.24);m.stride-=moveTime*m.speed*6/m.size;
+          move(m,(m.x-p.x)*step,(m.y-p.y)*step,.24);
         }
       }else if(!shooter&&m.wind>0){
         m.wind-=dt;
@@ -8774,7 +8951,6 @@ window.SiteUI=(()=>{
         const x=m.x,y=m.y;
         move(m,s*(vx-arc*vy),s*(vy+arc*vx),.20);
         if(arc&&m.x===x&&m.y===y)move(m,s*vx,s*vy,.20);
-        m.stride+=Math.hypot(m.x-x,m.y-y)*6/m.size;
       }
     }
     Room.separate(room,enemies);
@@ -8786,6 +8962,9 @@ window.SiteUI=(()=>{
         else Sound.cast(["fire","void","ice"][scene.floor%3]);
         announce(warning+"  ·  Уклоняйся!",1.05);
       }
+    }
+    for(const m of enemies){
+      Retinue.motion(m,p,m.x-(m.fromX??m.x),m.y-(m.fromY??m.y),dt);
     }
     if(!p.hp){death();return}
     render(scene);
