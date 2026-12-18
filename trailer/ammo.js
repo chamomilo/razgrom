@@ -32,6 +32,25 @@ const Ammo=(()=>{
     }
     return n;
   }
+  // Пока новый короб не защёлкнулся, патроны остаются в старом магазине.
+  function startBox(gear,ammo){
+    if(gear.box||!amount(ammo,0))return false;
+    gear.box={t:0,seated:false};
+    return true;
+  }
+  function advanceBox(gear,ammo,dt){
+    const box=gear.box;
+    if(!box)return 0;
+    if(gear.wanted!==0){gear.box=null;return 0}
+    box.t=Math.min(1,box.t+dt/1.82);
+    let count=0;
+    if(!box.seated&&box.t>=.74){
+      count=reload(ammo,0);
+      box.seated=true;
+    }
+    if(box.t===1)gear.box=null;
+    return count;
+  }
   // pose — наклон ружья, t — движение руки с одним патроном.
   function startShell(gear,ammo){
     if(gear.shell||!amount(ammo,1))return false;
@@ -69,6 +88,6 @@ const Ammo=(()=>{
     const n=ammo.loaded[slot];
     return slot===2?String(Math.ceil(n*10)/10).replace(".",",")+" с":String(n);
   }
-  return {capacity,limit,fresh,valid,spend,amount,reload,display,startShell,advanceShell};
+  return {capacity,limit,fresh,valid,spend,amount,reload,display,startShell,advanceShell,startBox,advanceBox};
 })();
 if(typeof module!=="undefined"&&module.exports)module.exports=Ammo;

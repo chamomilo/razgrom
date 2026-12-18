@@ -15,7 +15,7 @@ const Dungeon = ((A) => {
     ["Сердце бездны","Врата затмения","Владыка бездны","Затмение",0x503959,0x27142f,0xff6acc]
   ].map(([name,arena,boss,attack,stone,cloth,light])=>({name,arena,boss,attack,stone,cloth,light}));
   const bosses = depths.map((_,i)=>37+i);
-  const library = Array.from({length:depths.length*12},(_,i)=>i<36?i+1:i+1+bosses.length);
+  const library = Array.from({length:depths.length*15},(_,i)=>i<36?i+1:i+1+bosses.length);
   const turns = [[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]];
   const supplies = ["Сундук", "Бочки", "Ящики", "Амфоры"];
   const ornaments = ["Знамёна", "Щиты", "Цепи", "Подвесные чаши"];
@@ -62,7 +62,8 @@ const Dungeon = ((A) => {
     {name:"Пламенная руна",label:"Пламя",color:0xff6a23,description:"Поджигает цель на 2 секунды, сохраняя урон удара."},
     {name:"Руна заморозки",label:"Заморозка",color:0x5ad9ff,description:"Вдвое замедляет движение врага на 2 секунды."},
     {name:"Руна отравления",label:"Яд",color:0xa8ed42,description:"Отравляет цель на 4 секунды и постепенно наносит урон."},
-    {name:"Руна зачарования",label:"Световой клинок",color:0xffef98,description:"Только для меча. Каждый взмах выпускает световой клинок."}
+    {name:"Руна зачарования",label:"Световой клинок",color:0xffef98,description:"Только для меча. Каждый взмах выпускает световой клинок."},
+    {name:"Руна урона",label:"Урон +5%",color:0xff375e,description:"Увеличивает урон этого оружия на 5%. Выпадает с мини-боссов."}
   ];
   const lifeCost=35;
   const travelState=()=>({camp:false,checkpoint:null,revivals:0,health:100,gold:0,drops:[],purchases:[0,0,0],sales:{},
@@ -137,6 +138,8 @@ const Dungeon = ((A) => {
     };
   }
 
+  const approach=ids=>ids.map((id,i)=>({x:4+i,y:1,id}));
+  const beforeBoss=(game,id=game.current)=>game.floors.some(f=>f.main.at(-1).id===id);
   function makeFloor(ids, boss, previous, pick) {
     // Код пути задаёт два поворота и сторону обхода. Убираем старый код из выбора.
     let path = pick(previous ? 11 : 12);
@@ -155,10 +158,10 @@ const Dungeon = ((A) => {
       const from = main.find(room => room.x === x && room.y === 1).id;
       side.push({x,y:2-bend,id:ids[6+side.length],from});
     }
-    return {path,main,side,boss};
+    return {path,main:main.concat(approach(ids.slice(8))),side,boss};
   }
 
-  // Базовые восемь залов участвуют в ротации знакомых интерьеров.
+  // Девять залов основного пути и два боковых участвуют в ротации.
   const rooms = f => [...f.main,...f.side].map(r=>r.id);
   const all = game => game.floors.flatMap(rooms);
   const halls = f => [...rooms(f),...(f.maze?.cells.map(c=>c.id)??[]),f.boss];
@@ -170,7 +173,8 @@ const Dungeon = ((A) => {
   const adjacent=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y)===1;
   function maze(f,seed){
     const pick=random(seed^Math.imul(f.boss,0x62a9d9ed));
-    const used=[...f.main,...f.side],cells=[],links=[];
+    // Петли не могут обойти три последних зала и мини-босса.
+    const used=[...f.main.slice(0,6),...f.side],cells=[],links=[];
     const free=Array.from({length:12},(_,i)=>({x:i%4,y:Math.floor(i/4)}))
       .filter(c=>!used.some(r=>r.x===c.x&&r.y===c.y));
     const ids=shuffle([0,1,2,3],pick);
@@ -228,7 +232,7 @@ const Dungeon = ((A) => {
     const candidates=f.main.filter(c=>c.y!==1);
     const host=candidates[pick(candidates.length)];
     return {id:-f.boss,from:host.id,x:host.x,y:host.y===0?-1:3,
-      rune:pick(runes.length),amount:100+pick(31)};
+      rune:pick(4),amount:100+pick(31)};
   }
   function breach(game){
     if(game.camp||game.finished||game.reward)return game;
@@ -256,11 +260,11 @@ const Dungeon = ((A) => {
       let ids;
       if (previous) {
         const [first, ...rest] = rooms(previous.floors[(i+shift)%bosses.length]);
-        const familiar = [first, ...shuffle(rest,pick).slice(0,3)];
+        const familiar = [first, ...shuffle(rest,pick).slice(0,6)];
         const next = unused.splice(0,4);
         ids = [next[0],...shuffle([...next.slice(1),...familiar],pick)];
       } else {
-        ids = unused.splice(0,8);
+        ids = unused.splice(0,11);
       }
       return makeFloor(ids,boss,previous?.floors[i],pick);
     });
@@ -338,15 +342,16 @@ const Dungeon = ((A) => {
     const pick=random(seed^Math.imul(room,0x19660d)^Math.imul(spawn+1,0x85ebca6b));
     return pick(100)<8 ? 10+pick(37) : 0;
   }
-  function runeRoll(seed,room,spawn){
+  function runeRoll(seed,room,spawn,mini=false){
     const pick=random(seed^Math.imul(room,0x632be5ab)^Math.imul(spawn+1,0x27d4eb2d));
-    return pick(100)<2?pick(runes.length):null;
+    if(pick(100)>=5)return null;
+    return mini?4:pick(4);
   }
   function bossGold(seed,room){
     const pick=random(seed^Math.imul(room,0x126ad39));
     return 20+(pick(2)?10+pick(31):0);
   }
-  function drop(game,{spawn,x,y,role,boss}){
+  function drop(game,{spawn,x,y,role,boss,mini}){
     const room=game.current;
     if(room<0||game.camp||game.finished||game.drops.some(c=>c.room===room&&c.spawn===spawn))return game;
     if(boss){
@@ -354,7 +359,8 @@ const Dungeon = ((A) => {
       game={...game,defeated:[...game.defeated,room],reward:endless(game)};
     }
     const amount=boss?bossGold(game.seed,room):coinRoll(game.seed,room,spawn);
-    const rune=role==="mage"?runeRoll(game.seed,room,spawn):null;
+    const rune=mini&&beforeBoss(game)?runeRoll(game.seed,room,spawn,true):
+      role==="mage"?runeRoll(game.seed,room,spawn):null;
     if(!amount&&rune===null)return game;
     return {...game,drops:[...game.drops,{room,spawn,x,y,amount,rune,taken:false}]};
   }
@@ -422,7 +428,7 @@ const Dungeon = ((A) => {
     if(game.current<0)return [secret(game,f).from];
     if (!game.cleared.includes(game.current)) return [];
     if(game.camp)return [game.floors[n+1]?.main[0].id??0,f.boss];
-    if (game.current === f.boss) return [game.floors[n+1]?.main[0].id ?? 0,f.main[5].id];
+    if (game.current === f.boss) return [game.floors[n+1]?.main[0].id ?? 0,f.main.at(-1).id];
     const route=links(f);
     const to=route.filter(([a])=>a===game.current).map(([,b])=>b);
     const back=route.filter(([,b])=>b===game.current).map(([a])=>a);
@@ -480,6 +486,9 @@ const Dungeon = ((A) => {
   // В старых сохранениях все взятые припасы уже применены.
   function restore(saved) {
     if(saved)saved={...travelState(),...saved};
+    if(Array.isArray(saved?.runes)&&saved.runes.length===4)saved.runes=[...saved.runes,0];
+    if(Array.isArray(saved?.carry?.runes)&&saved.carry.runes.length===4)
+      saved.carry={...saved.carry,runes:[...saved.carry.runes,0]};
     if (saved && saved.mode===undefined) saved={...saved,mode:"normal"};
     if (saved && saved.inventory===undefined && saved.active===undefined) saved={...saved,...emptyBag()};
     if (saved && saved.ammo===undefined) saved={...saved,ammo:A.fresh()};
@@ -490,19 +499,35 @@ const Dungeon = ((A) => {
       const pool=shuffle(library.filter(id=>!seen.has(id)),pick);
       const floors=saved.floors.slice(),history={...saved.history};
       for(const boss of bosses.slice(3)){
-        const f=makeFloor(pool.splice(0,8),boss,null,pick);
+        const f=makeFloor(pool.splice(0,floors[0].main.length+2),boss,null,pick);
         floors.push(f);
         for(const id of [...rooms(f),boss])history[id]=interior(history[id],pick);
       }
       saved={...saved,version:2,floors,history,finished:false};
     }
     if(!valid(saved))return null;
+    if(saved.floors[0].main.length===6){
+      // Достраиваем старый маршрут с тем же зерном, не сбрасывая открытые арки.
+      const pick=random(saved.seed^0x735910ab),used=new Set(all(saved));
+      const pool=shuffle(library.filter(id=>!used.has(id)),pick);
+      const history={...saved.history},cleared=saved.cleared.slice();
+      const floors=saved.floors.map(f=>{
+        const tail=approach(pool.splice(0,3));
+        for(const {id} of tail){
+          history[id]=interior(history[id],pick);
+          if(saved.current===f.boss||saved.cleared.includes(f.boss))cleared.push(id);
+        }
+        return {...f,main:f.main.concat(tail)};
+      });
+      saved={...saved,floors,history,cleared};
+    }
     return addMazes(saved);
   }
 
   function validPlan(f,i,seed){
-    const cells=[...f.main,...f.side];
-    if(f.main.length!==6||f.side.length!==2||f.main[0].x!==0||f.main[0].y!==1||
+    const cells=[...f.main.slice(0,6),...f.side];
+    if(![6,9].includes(f.main.length)||f.main.slice(6).some((c,j)=>c.x!==4+j||c.y!==1)||
+       f.side.length!==2||f.main[0].x!==0||f.main[0].y!==1||
        f.main[5].x!==3||f.main[5].y!==1||!cells.every(c=>Number.isInteger(c.x)&&c.x>=0&&c.x<4&&
        Number.isInteger(c.y)&&c.y>=0&&c.y<3)||new Set(cells.map(c=>c.x+4*c.y)).size!==8||
        !f.main.every((c,j)=>!c.from&&(!j||adjacent(c,f.main[j-1])))||
@@ -534,7 +559,7 @@ const Dungeon = ((A) => {
       }else if(game.base||spent||game.reward)return false;
       if(game.base){
         if(!arenas.includes(carry.boss)||carry.boss===game.floors[0].boss||!natural(carry.gold)||
-           !counts(carry.inventory,3)||!counts(carry.reserve,3)||!counts(carry.runes,4)||
+           !counts(carry.inventory,3)||!counts(carry.reserve,3)||!counts(carry.runes,runes.length)||
            !counts(carry.remaining,prices.length)||carry.remaining.some(n=>n>10))return false;
       }else if(carry!==null)return false;
       if (game?.version !== (legacy?1:2) || typeof game.mode!=="string" || !Object.hasOwn(modes,game.mode) ||
@@ -546,7 +571,7 @@ const Dungeon = ((A) => {
           !Array.isArray(game.active) || new Set(game.active).size!==game.active.length ||
           !game.active.every(i=>i===1 || i===2)) return false;
       const ids = all(game);
-      if (ids.length!==arenas.length*8 || new Set(ids).size!==ids.length ||
+      if (!game.floors.every(f=>f.main.length===game.floors[0].main.length)||new Set(ids).size!==ids.length ||
           !ids.every(id=>library.includes(id)&&(!legacy||id<=36))) return false;
       if(new Set(game.floors.map(f=>f.boss)).size!==arenas.length)return false;
       if (!game.floors.every((f,i)=>(loop?arenas.includes(f.boss):f.boss===bosses[i])&&validPlan(f,i,game.seed)))return false;
@@ -585,12 +610,13 @@ const Dungeon = ((A) => {
           if(c.taken)vaultAmmo.forEach((n,i)=>extra[i]+=n);
         }else if(!present.includes(c.room)||!c.amount&&c.rune===null||
           (boss?bossGold(game.seed,c.room):coinRoll(game.seed,c.room,c.spawn))!==c.amount||
-          c.rune!==null&&runeRoll(game.seed,c.room,c.spawn)!==c.rune)return false;
+          c.rune===4&&!beforeBoss(game,c.room)||
+          c.rune!==null&&runeRoll(game.seed,c.room,c.spawn,c.rune===4)!==c.rune)return false;
         drops.add(key);
         if(c.taken){total+=c.amount;if(c.rune!==null)stock[c.rune]++}
       }
       if(!A.valid(game.ammo,game.taken.length,game.boosts[2],extra))return false;
-      if(!Array.isArray(game.enchant)||game.enchant.length!==4||!Array.isArray(game.runes)||game.runes.length!==4)return false;
+      if(!Array.isArray(game.enchant)||game.enchant.length!==4||!counts(game.runes,runes.length))return false;
       for(const [slot,rune] of game.enchant.entries()){
         if(rune===null)continue;
         if(!Number.isInteger(rune)||!stock[rune]||rune===3&&slot!==3)return false;
@@ -616,6 +642,6 @@ const Dungeon = ((A) => {
   return {start,die,clear,enter,travel,exits,take,loot,hasSupplies,canUse,use,restore,valid,template,rooms,all,floorOf,supplies,ornaments,contents,healing,modes,depths,bosses,library,
     prices,wares,packs,remaining,drop,piles,collect,buy,rest,runes,enchant,lifeCost,checkpoint,restoreLives,
     level,theme,endless,maxHealth,rules,upgrades,upgrade,sizes,sizeAt,species,regularSizes,
-    halls,links,secret,breach,opened,vaultCenter,vaultAmmo};
+    halls,links,beforeBoss,secret,breach,opened,vaultCenter,vaultAmmo};
 })(typeof module!=="undefined"&&module.exports?require("./ammo"):Ammo);
 if (typeof module !== "undefined" && module.exports) module.exports = Dungeon;

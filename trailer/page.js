@@ -34,10 +34,10 @@
   function build(){
     if(!seed.reportValidity())return;
     const floor=Dungeon.start(Number(seed.value)).floors[level];
-    const nodes=[...floor.main,...floor.side,...(floor.maze?.cells??[]),{x:4,y:1,id:floor.boss}];
+    const nodes=[...floor.main,...floor.side,...(floor.maze?.cells??[]),{x:7,y:1,id:floor.boss}];
     const links=Dungeon.links(floor),start=nodes[0].id;
     const point=id=>nodes.find(n=>n.id===id);
-    const x=id=>50+point(id).x*100,y=id=>50+point(id).y*100;
+    const x=id=>31.25+point(id).x*62.5,y=id=>50+point(id).y*100;
     const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
     svg.setAttribute("viewBox","0 0 500 300");svg.setAttribute("aria-hidden","true");
     map.replaceChildren(svg);
@@ -55,7 +55,7 @@
       }
     }
     const buttons=new Map();
-    const label=id=>id===start?"Вход":id===floor.boss?"Страж":"Зал № "+id;
+    const label=id=>id===start?"Вход":id===floor.boss?"Страж":id===floor.main.at(-1).id?"Мини-босс":"Зал № "+id;
     function trace(id){
       const path=[];
       for(let current=id;current!=null;current=parent.get(current))path.unshift(current);

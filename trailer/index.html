@@ -24,7 +24,7 @@
 <header id="top"><div class="wrap bar">
   <a class="brand" href="#top"><img src="sigil.svg" width="38" height="38" alt="">Разгром</a>
   <nav aria-label="Основное меню"><button type="button" class="watch">Трейлер</button><a href="#about">Об игре</a><a href="#lab">Генератор</a><a href="#download">Скачать</a></nav>
-  <a class="browser" href="https://chamomilo.github.io/razgrom/"><svg aria-hidden="true"><use href="#monitor"/></svg>Играть в браузере</a>
+  <a class="browser" href="https://chamomilo.github.io/razgrom/"><svg aria-hidden="true"><use href="#play"/></svg>Играть в браузере</a>
 </div></header>
 <main>
 <section class="hero" aria-label="Разгром. Три жизни">
@@ -33,7 +33,8 @@
   <p>Спустись на десять этажей подземелья.<br>После третьей смерти оно изменится.</p>
   <div class="cta">
     <button class="btn red watch" type="button"><svg aria-hidden="true"><use href="#play"/></svg>Смотреть трейлер</button>
-    <a class="btn frame" href="https://chamomilo.github.io/razgrom/razgrom.apk" download="razgrom.apk"><svg aria-hidden="true"><use href="#android"/></svg>Скачать APK</a>
+    <a class="btn frame desktop" href="https://chamomilo.github.io/razgrom/razgrom.exe" download="razgrom.exe"><svg aria-hidden="true"><use href="#monitor"/></svg>Скачать EXE</a>
+    <a class="btn frame android" href="https://chamomilo.github.io/razgrom/razgrom.apk" download="razgrom.apk"><svg aria-hidden="true"><use href="#android"/></svg>Скачать APK</a>
   </div>
  </div></div>
  <div class="rule" aria-hidden="true"><svg><use href="#heart"/></svg><svg><use href="#heart"/></svg><svg><use href="#heart"/></svg></div>
@@ -53,7 +54,7 @@
   <div>
    <div class="eyebrow">Как устроена игра</div>
    <h2>Собери свой этаж</h2>
-   <p>Игра выбирает залы из 120 готовых вариантов и соединяет их в этажи. Здесь работает тот же генератор. Введи одно и то же число дважды, и он построит одинаковые карты.</p>
+   <p>Генератор выбирает из 150 залов и соединяет их в этажи. На основном пути девять комнат. Последнюю охраняет мини-босс. Введи одно и то же число дважды, и генератор повторит карту.</p>
    <p>Каждый зал — вершина графа, каждый проход — ребро. Выбери зал на карте. Поиск в ширину покажет кратчайший путь от входа.</p>
    <form id="generator">
     <label for="seed">Начальное число (seed)</label>
@@ -69,20 +70,22 @@
   </div>
 </div>
 <div class="wrap tech">
-  <div><h3>Графика на WebGL 2</h3><p>Код на JavaScript строит стены, арки и модели из треугольников. Шейдеры рассчитывают свет факелов и лучи луны, которые проходят сквозь дым костра.</p></div>
+  <div><h3>Графика на WebGL 2</h3><p>В улучшенном режиме игра строит карту глубины со стороны источника света. Шейдер сравнивает с ней каждый фрагмент и сглаживает края теней. На слабом ПК можно снизить разрешение сцены, сохранив чёткость интерфейса.</p></div>
   <div><h3>Поиск пути</h3><p>Внутри зала игра разбивает пол на клетки и считает расстояния от игрока. Противники используют общую карту расстояний, чтобы обойти колонны и добраться до цели.</p></div>
-  <div><h3>Музыка в реальном времени</h3><p>У каждого этажа есть своя партитура. Web Audio API собирает музыку из записей отдельных нот. На арене меняются темп и аранжировка.</p></div>
+  <div><h3>Музыка в реальном времени</h3><p>Для каждого этажа написаны две мелодии в одном ладу. Web Audio API собирает их из отдельных нот и меняет тему на границе такта. В бою со стражем ускоряется темп, а у костра звучат три спокойные пьесы.</p></div>
 </div></section>
 <section id="download"><div class="wrap">
   <h2>Начать забег</h2>
   <p>Играй на ПК в браузере или скачай игру для запуска без интернета.</p>
-  <div class="cta"><a class="btn red" href="https://chamomilo.github.io/razgrom/razgrom.apk" download="razgrom.apk"><svg aria-hidden="true"><use href="#android"/></svg>Скачать APK</a>
-  <a class="btn frame" download="razgrom.html" href="razgrom.html"><svg aria-hidden="true"><use href="#monitor"/></svg>Скачать для ПК</a></div>
+  <div class="cta"><a class="btn red" href="https://chamomilo.github.io/razgrom/razgrom.exe" download="razgrom.exe"><svg aria-hidden="true"><use href="#monitor"/></svg>Скачать EXE</a>
+  <a class="btn frame" href="https://chamomilo.github.io/razgrom/razgrom.apk" download="razgrom.apk"><svg aria-hidden="true"><use href="#android"/></svg>Скачать APK</a></div>
+  <p class="note">Windows 10/11 x64 · Нужны WebView2 и WebGL 2. После скачивания игра работает без интернета.</p>
   <p class="note">Android 8+ · Горизонтальный экран · <a href="https://chamomilo.github.io/razgrom/android/">Как установить APK</a></p>
-  <p class="note">На ПК открой скачанный HTML-файл в браузере с поддержкой WebGL 2.</p>
+  <p class="note"><a download="razgrom.html" href="razgrom.html">Скачать офлайн-версию HTML</a> · Открой файл в браузере с WebGL 2.</p>
+  <p class="note">Каждая версия хранит сохранения отдельно на устройстве.</p>
 </div></section>
 </main>
-<footer class="wrap"><a class="brand" href="#top"><img src="sigil.svg" alt="" width="32" height="32">Разгром</a><span id="version">Версия 0.14.3</span><a href="trailer.mp4" download="razgrom.mp4">Скачать трейлер</a></footer>
+<footer class="wrap"><a class="brand" href="#top"><img src="sigil.svg" alt="" width="32" height="32">Разгром</a><span id="version">Версия 0.15.0</span><a href="trailer.mp4" download="razgrom.mp4">Скачать трейлер</a></footer>
 <dialog id="viewer" aria-labelledby="modalHeading">
  <div class="modalTop"><strong id="modalHeading"></strong><button type="button" aria-label="Закрыть" id="close">×</button></div>
  <video id="film" playsinline controls preload="none" poster="gate.jpg" src="trailer.mp4" hidden></video>
