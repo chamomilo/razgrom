@@ -34,12 +34,14 @@
   function build(){
     if(!seed.reportValidity())return;
     const floor=Dungeon.start(Number(seed.value)).floors[level];
-    const nodes=[...floor.main,...floor.side,...(floor.maze?.cells??[]),Dungeon.arena(floor)];
+    const nodes=Dungeon.mapCells(floor),bounds=Dungeon.mapBounds(nodes);
     const links=Dungeon.links(floor),start=nodes[0].id;
     const point=id=>nodes.find(n=>n.id===id);
-    const x=id=>(point(id).x+.5)*500/(nodes.at(-1).x+1),y=id=>50+point(id).y*100;
+    const x=id=>(point(id).x-bounds.left+.5)*500/bounds.width;
+    const y=id=>(point(id).y-bounds.top+.5)*300/bounds.height;
+    map.style.aspectRatio="5 / "+Math.max(3,Math.min(4,bounds.height));
     const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
-    svg.setAttribute("viewBox","0 0 500 300");svg.setAttribute("aria-hidden","true");
+    svg.setAttribute("viewBox","0 0 500 300");svg.setAttribute("preserveAspectRatio","none");svg.setAttribute("aria-hidden","true");
     map.replaceChildren(svg);
     const lines=links.map(([a,b])=>{
       const line=document.createElementNS(svg.namespaceURI,"line");

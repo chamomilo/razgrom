@@ -15,7 +15,7 @@ const Dungeon = ((A) => {
     ["Сердце бездны","Врата затмения","Владыка бездны","Затмение",0x503959,0x27142f,0xff6acc]
   ].map(([name,arena,boss,attack,stone,cloth,light])=>({name,arena,boss,attack,stone,cloth,light}));
   const bosses = depths.map((_,i)=>37+i);
-  const library = Array.from({length:depths.length*15},(_,i)=>i<36?i+1:i+1+bosses.length);
+  const library = Array.from({length:depths.length*17},(_,i)=>i<36?i+1:i+1+bosses.length);
   const turns = [[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]];
   const supplies = ["Сундук", "Бочки", "Ящики", "Амфоры"];
   const ornaments = ["Знамёна", "Щиты", "Цепи", "Подвесные чаши"];
@@ -160,8 +160,108 @@ const Dungeon = ((A) => {
     }
   }
   const paths=routes.flat();
+  // Шаг сетки равен расстоянию между центрами соседних залов. С запада
+  // оставляем место для входа с привала, с востока арены — для лестницы.
+  const windingBase=1000,layouts=[],groups=[[],[]];
+  const dirs=[[1,0],[0,1],[0,-1],[-1,0]];
+  const adjacent=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y)===1;
+  function branchPlan(main,pick){
+    const used=main.map((c,i)=>({...c,depth:i})),side=[],extra=[],loops=[];
+    const low=Math.min(...main.map(c=>c.y)),high=Math.max(...main.map(c=>c.y));
+    const top=low-pick(5-(high-low));
+    const free=[];
+    for(let x=0;x<=5;x++)for(let y=top;y<top+5;y++){
+      if(x===main[9].x+1&&y===main[9].y||used.some(c=>c.x===x&&c.y===y))continue;
+      free.push({x,y});
+    }
+    const parents=new Set();
+    function add(q,from,to){
+      const index=used.length;
+      const c={...q,from,depth:used[from].depth+1};
+      (index<14?side:extra).push(c);
+      if(to!==undefined)loops.push([index,to]);
+      used.push(c);parents.add(from);if(to!==undefined)parents.add(to);
+      free.splice(free.indexOf(q),1);
+    }
+    // Замыкаем поворот с другой стороны. Оба пути ведут через бой,
+    // поэтому на пути к арене остаётся девять залов.
+    const corners=[];
+    for(let i=1;i<=5;i++)for(const q of free)if(adjacent(main[i],q)&&adjacent(main[i+2],q))corners.push([q,i]);
+    if(!corners.length)return;
+    const [cell,start]=corners[pick(corners.length)];
+    add(cell,start,start+2);
+    // Раскладываем три боковых зала по разным развилкам.
+    for(let i=0;i<3;i++){
+      const options=[];
+      for(let j=1;j<=7;j++)if(!parents.has(j))for(const q of free)if(adjacent(q,main[j]))options.push([q,j]);
+      if(!options.length)return;
+      add(...options[pick(options.length)]);
+    }
+    // На этажах-лабиринтах продлеваем боковые ветки. Переход между
+    // соседями с близкой глубиной не сокращает путь до арены.
+    for(let i=0;i<4;i++){
+      const spans=[],ends=[];
+      for(const q of free){
+        const adj=[];
+        for(let j=1;j<used.length;j++)if(j!==8&&j!==9&&adjacent(used[j],q))adj.push(j);
+        for(const a of adj){
+          if(a>=10)ends.push([q,a]);
+          if(loops.length>=3)continue;
+          for(const b of adj)if(a!==b&&(a>=10||b>=10)&&Math.abs(used[a].depth+1-used[b].depth)===1)
+            spans.push([q,a,b]);
+        }
+      }
+      const pool=spans.length?spans:ends;
+      if(!pool.length)return;
+      add(...pool[pick(pool.length)]);
+    }
+    if(loops.length!==3)return;
+    return {main,side,extra,loops};
+  }
+  function traceRoute(cells,straight=0){
+    const last=cells.at(-1),prev=cells.at(-2);
+    if(cells.length===10){
+      if(last.x<3||cells.some(p=>p.x>last.x))return;
+      const pick=random(cells.reduce((h,c)=>Math.imul(h,31)+c.x*11+c.y,719));
+      const variants=[];
+      for(let i=0;i<4;i++){
+        const layout=branchPlan(cells,pick);
+        if(!layout)continue;
+        variants.push(windingBase+layouts.length);layouts.push(layout);
+      }
+      if(variants.length)groups[straight].push(variants);
+      return;
+    }
+    for(const [dx,dy] of dirs){
+      const x=last.x+dx,y=last.y+dy;
+      if(x<0||x>5||cells.some(p=>p.x===x&&p.y===y||Math.abs(p.y-y)>4))continue;
+      const lines=straight+Number(!!prev&&(x===prev.x||y===prev.y));
+      if(lines<=1)traceRoute([...cells,{x,y}],lines);
+    }
+  }
+  traceRoute([{x:0,y:1}]);
+  const design=f=>layouts[f?.path-windingBase];
+  function windingFloor(ids,boss,previous,pick,lastPath){
+    const choices=groups[Number(pick(100)<6)];
+    const prior=design(previous)?.main,last=layouts[lastPath-windingBase]?.main;
+    let index=pick(choices.length);
+    while([prior,last].includes(layouts[choices[index][0]-windingBase].main))index=(index+1)%choices.length;
+    const pool=choices[index],path=pool[pick(pool.length)],plan=layouts[path-windingBase];
+    const main=plan.main.slice(0,9).map((c,i)=>({...c,id:ids[i]}));
+    const side=plan.side.map(({x,y,from},i)=>({x,y,id:ids[i+9],from:main[from].id}));
+    return {path,main,side,boss};
+  }
   function arena(f){
+    if(design(f))return {...design(f).main[9],id:f.boss};
     return {id:f.boss,x:f.path>=12?5:f.main.at(-1).x+1,y:1};
+  }
+  function mapBounds(cells){
+    const xs=cells.map(c=>c.x),ys=cells.map(c=>c.y);
+    return {left:Math.min(...xs),top:Math.min(...ys),
+      width:Math.max(...xs)-Math.min(...xs)+1,height:Math.max(...ys)-Math.min(...ys)+1};
+  }
+  function mapCells(f){
+    return [...f.main,arena(f),...f.side,...(f.maze?.cells??[])];
   }
   function makeFloor(ids,boss,previous,pick,lastPath){
     if(ids.length===8)return legacyFloor(ids,boss,pick);
@@ -199,18 +299,24 @@ const Dungeon = ((A) => {
     return {path,main:main.concat(approach(ids.slice(8))),side,boss};
   }
 
-  // Девять залов основного пути и два боковых участвуют в ротации.
+  // Девять основных и четыре боковых зала. В старых забегах два боковых.
   const rooms = f => [...f.main,...f.side].map(r=>r.id);
   const all = game => game.floors.flatMap(rooms);
   const halls = f => [...rooms(f),...(f.maze?.cells.map(c=>c.id)??[]),f.boss];
   const floorOf = (game,id) => game.floors.findIndex(f => f.boss===-id || halls(f).includes(id));
   const freshSeed = () => Math.floor(Math.random()*4294967296);
 
-  // Достраиваем свободные клетки сетки 4×3, затем замыкаем два обходных пути.
-  // Отдельное зерно позволяет достроить лабиринты и в уже начатом забеге.
-  const adjacent=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y)===1;
   function maze(f,seed){
     const pick=random(seed^Math.imul(f.boss,0x62a9d9ed));
+    const plan=design(f);
+    if(plan){
+      const ids=mapCells({...f,maze:null}).map(c=>c.id);
+      const base=201+4*bosses.indexOf(f.boss);
+      ids.push(...shuffle([base,base+1,base+2,base+3],pick));
+      const cells=plan.extra.map(({x,y,from},j)=>({x,y,from:ids[from],id:ids[14+j]}));
+      return {cells,links:plan.loops.slice(1).map(([a,b])=>[ids[a],ids[b]])};
+    }
+    // Старые лабиринты занимали прямоугольник 4×3.
     // Петли не могут обойти три последних зала и мини-босса.
     const used=[...f.main.slice(0,6),...f.side],cells=[],links=[];
     const entry=f.main[6]??paths[f.path-12]?.[6];
@@ -264,6 +370,8 @@ const Dungeon = ((A) => {
   function links(f){
     const main=f.main.map((r,i)=>[r.id,f.main[i+1]?.id??f.boss,"main"]);
     const side=[...f.side,...(f.maze?.cells??[])].map(r=>[r.from,r.id,"side"]);
+    const corner=design(f)?.loops[0];
+    if(corner)side.push([f.side[0].id,f.main[corner[1]].id,"loop"]);
     return [...main,...side,...(f.maze?.links??[]).map(([a,b])=>[a,b,"loop"])];
   }
   // На внешней стороне поворота всегда есть стена без обычного прохода.
@@ -274,6 +382,17 @@ const Dungeon = ((A) => {
   function secret(game,f){
     const pick=random(game.seed^Math.imul(f.boss,0x69f2cba1));
     if(pick(100)>=30)return null;
+    if(design(f)){
+      // Резервируем глухую наружную стену, даже если на этаже добавится лабиринт.
+      const cells=design(f).main.concat(design(f).side,design(f).extra);
+      const candidates=[];
+      for(const c of f.main.slice(1,-1))for(const [dx,dy] of dirs){
+        const x=c.x+dx,y=c.y+dy;
+        if(!cells.some(p=>p.x===x&&p.y===y))candidates.push({from:c.id,x,y});
+      }
+      const host=candidates[pick(candidates.length)];
+      return {id:-f.boss,...host,rune:pick(4),amount:100+pick(31)};
+    }
     const candidates=f.main.filter(c=>c.y!==1);
     const host=candidates[pick(candidates.length)];
     return {id:-f.boss,from:host.id,x:host.x,y:host.y===0?-1:3,
@@ -306,13 +425,13 @@ const Dungeon = ((A) => {
       let ids;
       if (previous) {
         const [first, ...rest] = rooms(previous.floors[(i+shift)%bosses.length]);
-        const familiar = [first, ...shuffle(rest,pick).slice(0,6)];
+        const familiar = [first, ...shuffle(rest,pick).slice(0,8)];
         const next = unused.splice(0,4);
         ids = [next[0],...shuffle([...next.slice(1),...familiar],pick)];
       } else {
-        ids = unused.splice(0,11);
+        ids = unused.splice(0,13);
       }
-      const floor=makeFloor(ids,boss,previous?.floors[i],pick,lastPath);
+      const floor=windingFloor(ids,boss,previous?.floors[i],pick,lastPath);
       lastPath=floor.path;
       return floor;
     });
@@ -574,6 +693,19 @@ const Dungeon = ((A) => {
   }
 
   function validPlan(f,i,seed){
+    if(f.path>=windingBase){
+      const plan=design(f);
+      if(!Number.isInteger(f.path)||!plan||f.main.length!==9||f.side.length!==4||
+        !f.main.every((c,i)=>!c.from&&c.x===plan.main[i].x&&c.y===plan.main[i].y)||
+        !f.side.every((c,i)=>c.x===plan.side[i].x&&c.y===plan.side[i].y&&c.from===f.main[plan.side[i].from].id))return false;
+      if(f.maze===undefined)return true;
+      if(i%2!==1)return false;
+      const expected=maze(f,seed);
+      return f.maze.cells.length===4&&expected.cells.every(({id,x,y,from},j)=>{
+        const c=f.maze.cells[j];
+        return id===c.id&&x===c.x&&y===c.y&&from===c.from;
+      })&&JSON.stringify(f.maze.links)===JSON.stringify(expected.links);
+    }
     const cells=[...f.main.slice(0,6),...f.side];
     if(f.path>=12){
       const route=paths[f.path-12];
@@ -696,6 +828,6 @@ const Dungeon = ((A) => {
   return {start,die,clear,enter,travel,exits,take,loot,hasSupplies,canUse,use,restore,valid,template,rooms,all,floorOf,supplies,ornaments,contents,healing,modes,depths,bosses,library,
     prices,wares,packs,remaining,drop,piles,collect,buy,rest,runes,enchant,lifeCost,checkpoint,restoreLives,
     level,theme,endless,maxHealth,rules,upgrades,upgrade,sizes,sizeAt,species,regularSizes,
-    halls,links,arena,beforeBoss,secret,breach,opened,vaultCenter,vaultAmmo};
+    halls,links,arena,mapBounds,mapCells,beforeBoss,secret,breach,opened,vaultCenter,vaultAmmo};
 })(typeof module!=="undefined"&&module.exports?require("./ammo"):Ammo);
 if (typeof module !== "undefined" && module.exports) module.exports = Dungeon;
