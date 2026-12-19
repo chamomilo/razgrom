@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="0.18.0">
+<meta name="version" content="0.18.1">
 <title>Разгром • Три жизни</title>
 <style>
 *{box-sizing:border-box}
@@ -550,11 +550,11 @@ dialog{overscroll-behavior:contain}
     </div>
     <p id="start-error" role="alert"></p>
   </section>
-  <div class="edition">Версия 0.18.0</div>
-  <a id="windowsLink" href="https://chamomilo.github.io/razgrom/razgrom.exe?v=0.18.0" download="razgrom.exe" hidden>
+  <div class="edition">Версия 0.18.1</div>
+  <a id="windowsLink" href="https://chamomilo.github.io/razgrom/razgrom.exe?v=0.18.1" download="razgrom.exe" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Windows EXE
   </a>
-  <a id="androidLink" href="https://chamomilo.github.io/razgrom/android/?v=0.18.0" target="_blank" rel="noopener" hidden>
+  <a id="androidLink" href="https://chamomilo.github.io/razgrom/android/?v=0.18.1" target="_blank" rel="noopener" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Android APK
   </a>
 </div>
@@ -6439,38 +6439,18 @@ const Weapon=(()=>{
     m.diamond(brass,0,.167,0,.124,.135,5);
     for(const s of [-1,1])m.diamond(inlay,s*.046,.164,0,.056,.076,rune?3:5);
   }
-  // Кисть отстаёт при резком повороте. Прицел и направление атаки не меняются.
-  function gripMotion(scene,dt){
-    const p=scene.player;
-    const hand=scene.hand??={a:p.a,pitch:p.pitch,x:0,y:0};
-    const decay=Math.exp(-14*dt),limit=v=>Math.max(-.093,Math.min(.093,v));
-    hand.x=limit(hand.x*decay+(hand.a-p.a)*.23);
-    hand.y=limit(hand.y*decay+(hand.pitch-p.pitch)*.2);
-    hand.a=p.a;hand.pitch=p.pitch;
-  }
   function sword(m,scene,part){
     const {gear,player:p}=scene,down=1-smooth(gear.lift);
     const t=scene.swing?Combat.weapons[3].interval-scene.swing:0;
-    // Плечо опережает кисть. Лезвие пересекает прицел на 0,22 с, в момент удара.
-    const wind=smooth(t/.133),cut=smooth((t-.112)/.189),back=smooth((t-.354)/.326);
-    const armCut=smooth((t-.108)/.18);
-    const raise=wind-armCut,reach=Math.sin(Math.PI*armCut),follow=armCut-back;
-    const coil=wind-cut,carry=cut-back;
-    const settle=Math.sin(Math.PI*back),step=Math.sin(p.phase)*p.run;
-    const breath=Math.sin(scene.time*1.95)*(1-p.run)*(1-wind+back);
+    // Стойка и дуга удара из 0.17.0. Кисть и след привязаны к одноручной модели.
+    const wind=smooth(t/.137),cut=smooth((t-.137)/.195),back=smooth((t-.332)/.348);
+    const raise=wind-cut,reach=Math.sin(Math.PI*cut),follow=cut-back;
     const rune=Dungeon.runes[scene.enchant[3]],inlay=rune?.color||0x66b2b1;
-    const free=1-wind+back,lagX=(scene.hand?.x||0)*free,lagY=(scene.hand?.y||0)*free;
-    const stride=(.008*Math.sin(p.phase)*Math.min(1,Math.abs(p.bob)*3)+.016*step)*free;
-    const drop=Math.max(-.024,Math.min(.024,p.vy*.005))*free;
-    const x=.342-.156*raise-.361*follow+stride+.102*settle+.19*lagX;
-    const y=-.205+.536*raise-.132*follow+.018*reach-1.42*down+.006*breath+.009*p.bob-.041*p.run*free-.049*settle+.19*lagY-drop;
-    const z=-.635-.144*reach+.106*raise+.048*follow+.028*settle+.006*breath;
-    const yaw=.163-.165*coil-.088*carry+.015*step-lagX;
-    const pitch=-.249+.422*coil-2.011*carry-.071*Math.sin(Math.PI*cut)-.68*down-.16*p.run*free+.013*breath+lagY-drop;
-    const roll=.068-.066*coil-.07*carry-.13*settle-.96*down+1.6*stride-.57*lagX;
+    const x=.36+.099*raise-.59*follow-.25*reach+.013*p.run*Math.sin(p.phase);
+    const y=-.315+.137*raise-.089*follow+.075*reach-1.47*down+.008*p.bob;
     const bladeScale=.82;
     let right;
-    m.group(x,y,z,yaw,1,()=>{
+    m.group(x,y,-.645-.212*reach+.074*raise,.22-.61*raise+.49*follow,1,()=>{
       // Рукоять на ширину кулака между гардой и дисковым навершием.
       m.post(hide,0,-.093,0,.027,.194,.03,12,6);
       for(let j=0;j<9;j++)m.post(leather,0,-.086+j*.02,0,.031,.009,.032,12,6);
@@ -6482,16 +6462,15 @@ const Weapon=(()=>{
         m.diamond(inlay,.027*side,-.115,0,.023,.032,rune?3:5);
       }
       part(m,"sword-grip",swordGrip);
-      right=m.point(.068,-.04,.068);
+      right=m.point(.082,-.007,.077);
       m.post(gold,0,.082,0,.033,.019,.036,12,5);
-      // Режущая кромка направлена вперёд при вертикальном ударе.
-      m.group(0,0,0,Math.PI/2,bladeScale,()=>blade(m,inlay,rune));
-      if(t>=.112&&t<=.306){
+      m.group(0,0,0,0,bladeScale,()=>blade(m,inlay,rune));
+      if(t>=.134&&t<=.34){
         const track=scene.slash??=[];
         if(track.at(-1)?.time!==scene.time)
           track.push({time:scene.time,tip:m.point(0,1.121*bladeScale,0),mid:m.point(0,.78*bladeScale,0)});
       }
-    },pitch,roll);
+    },-.81+.61*raise-.73*reach-.27*follow-.42*down,-.213-.59*raise+1.36*follow-1.21*down);
     const track=scene.slash;
     if(track){
       while(track.length&&scene.time-track[0].time>.096)track.shift();
@@ -6512,7 +6491,7 @@ const Weapon=(()=>{
         }
       }
     }
-    m.along(right,[.47+.117*raise-.153*follow+.32*stride,-.48+.339*raise-.87*down+.08*lagY,-.167-.18*reach],()=>part(m,"sleeve",arm));
+    m.along(right,[.49-.19*follow,-.55-.68*down,-.158],()=>part(m,"sleeve",arm));
   }
   function draw(m,scene,part){
     if(scene.slot===3){sword(m,scene,part);return}
@@ -6574,7 +6553,7 @@ const Weapon=(()=>{
     m.along(left,[-.235-.05*arc-.115*load,-.515-.084*load,-.212],sleeve);
     m.along(right,[.516+.04*arc,-.488,-.16],sleeve);
   }
-  return {draw,gripMotion};
+  return {draw};
 })();
 
 </script>
@@ -9668,8 +9647,6 @@ window.SiteUI=(()=>{
     },room,scene.open.size>0);
     slideQueued=jumpQueued=false;
     if(door){cross(door);return}
-    if(scene.slot===3)Weapon.gripMotion(scene,dt);
-    else scene.hand=null;
     if(room.network)Passages.guide(scene);
     if(scene.camp){
       const target=Camp.near(p);
