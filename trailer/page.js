@@ -54,13 +54,12 @@
   let level=1;
   function build(){
     if(!seed.reportValidity())return;
-    const floor=Dungeon.start(Number(seed.value)).floors[level];
-    const nodes=Dungeon.mapCells(floor),bounds=Dungeon.mapBounds(nodes);
-    const links=Dungeon.links(floor),start=nodes[0].id;
-    const point=id=>nodes.find(n=>n.id===id);
-    const x=id=>(point(id).x-bounds.left+.5)*500/bounds.width;
-    const y=id=>(point(id).y-bounds.top+.5)*300/bounds.height;
-    map.style.aspectRatio="5 / "+Math.max(3,Math.min(4,bounds.height));
+    const game=Dungeon.start(Number(seed.value)),floor=game.floors[level];
+    const layout=Dungeon.network(game,floor),nodes=layout.rooms;
+    const links=layout.edges,start=nodes[0].id;
+    const x=id=>12+(layout.byId.get(id).x+1)*476/(layout.width+1);
+    const y=id=>9+(layout.byId.get(id).y+1)*282/(layout.height+1);
+    map.style.aspectRatio="4 / 3";
     const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
     svg.setAttribute("viewBox","0 0 500 300");svg.setAttribute("preserveAspectRatio","none");svg.setAttribute("aria-hidden","true");
     map.replaceChildren(svg);
@@ -69,19 +68,10 @@
       for(const [k,v] of Object.entries({x1:x(a),y1:y(a),x2:x(b),y2:y(b)}))line.setAttribute(k,v);
       svg.append(line);return line;
     });
-    const parent=new Map([[start,null]]),queue=[start];
-    for(const node of queue){
-      for(const [a,b] of links){
-        const next=a===node?b:b===node?a:null;
-        if(next===null||parent.has(next))continue;
-        parent.set(next,node);queue.push(next);
-      }
-    }
     const buttons=new Map();
     const label=id=>id===start?"Вход":id===floor.boss?"Страж":id===floor.main.at(-1).id?"Мини-босс":"Зал № "+id;
     function trace(id){
-      const path=[];
-      for(let current=id;current!=null;current=parent.get(current))path.unshift(current);
+      const path=Dungeon.trail(layout,start,id);
       for(const [room,button] of buttons){
         button.classList.toggle("on",path.includes(room));
         button.setAttribute("aria-pressed",String(id===room));
@@ -96,7 +86,7 @@
         if(on&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
           line.animate([{strokeDasharray:"100 100",strokeDashoffset:from<to?100:-100},
             {strokeDasharray:"100 100",strokeDashoffset:0}],
-            {duration:105,delay:Math.min(from,to)*100,fill:"backwards"});
+            {duration:55,delay:Math.min(from,to)*26,fill:"backwards"});
         }
       });
       $("result").textContent=label(id)+"  ·  Переходов от входа — "+(path.length-1);
@@ -111,7 +101,7 @@
       }else if(id===floor.boss){
         b.className="boss";
         b.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 7l5 4 4-8 4 8 5-4-2 10H5zM5 19h14v2H5z"/></svg>';
-      }else b.textContent=id;
+      }else if(id===floor.main.at(-1).id){b.className="mini";b.textContent="⚔"}else b.textContent=id;
       b.onclick=()=>trace(id);buttons.set(id,b);map.append(b);
     }
     for(const b of floors)b.setAttribute("aria-pressed",String(+b.dataset.floor===level));

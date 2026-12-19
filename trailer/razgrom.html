@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="0.17.0">
+<meta name="version" content="0.18.0">
 <title>Разгром • Три жизни</title>
 <style>
 *{box-sizing:border-box}
@@ -59,7 +59,9 @@ kbd{font:600 13px ui-monospace,monospace;color:#f5d6a6}
 #chart button[data-cleared=true]{background:#183538;color:#81e7cd}
 #chart button[data-current=true]{border-color:#ffbf69;background:#613321;outline:2px solid #ffdfa3;outline-offset:3px}
 #atlas #chart button[aria-pressed=true]:not([data-current=true]){border-color:#f6eeff;background:#493958;color:#fff4db}
-#chart button[data-boss=true]{border-radius:50%;font-family:inherit;font-size:16px;font-size:clamp(14px,5.6cqw,34px);color:#ffc769}
+#chart button[data-boss=true]{border-radius:50%;font-family:inherit;font-size:clamp(15px,4.7cqw,30px);color:#ffdc81;background:#6c1719;border-color:#ff6043}
+#chart button[data-mini=true]{color:#ffdefe;background:#522860;border-color:#d48ffe;font-size:clamp(13px,4cqw,24px)}
+#chart button{font-size:clamp(9px,2.7cqw,15px)}
 #chart button[data-old=true]::after{content:"◆";color:#ec936e;font-size:11px;position:absolute;top:-3px;right:2px}
 #legend{font-size:13px;color:#c9b9b1;margin:7px 0 16px}
 #compare{border-top:1px solid #514550;padding-top:12px;min-height:84px;font-size:14px}
@@ -548,11 +550,11 @@ dialog{overscroll-behavior:contain}
     </div>
     <p id="start-error" role="alert"></p>
   </section>
-  <div class="edition">Версия 0.17.0</div>
-  <a id="windowsLink" href="https://chamomilo.github.io/razgrom/razgrom.exe?v=0.17.0" download="razgrom.exe" hidden>
+  <div class="edition">Версия 0.18.0</div>
+  <a id="windowsLink" href="https://chamomilo.github.io/razgrom/razgrom.exe?v=0.18.0" download="razgrom.exe" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Windows EXE
   </a>
-  <a id="androidLink" href="https://chamomilo.github.io/razgrom/android/?v=0.17.0" target="_blank" rel="noopener" hidden>
+  <a id="androidLink" href="https://chamomilo.github.io/razgrom/android/?v=0.18.0" target="_blank" rel="noopener" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Android APK
   </a>
 </div>
@@ -802,7 +804,7 @@ dialog{overscroll-behavior:contain}
   <div class="row" id="levels"></div>
   <div id="domain"></div>
   <div id="chart"></div>
-  <div id="legend">Золотой контур — ваш зал　 ·　 Зелёный — зачищен　 ·　 ◆ Знакомый зал　 ·　 ♛ Босс</div>
+  <div id="legend">Выбери зал для маршрута　 ·　 Зелёный — зачищен　 ·　 ⚔ Мини-босс　 ·　 ♛ Босс</div>
   <div id="compare" aria-live="polite"><strong id="hallName"></strong><div id="now"></div><div id="then"></div></div>
 </dialog>
 <script>
@@ -921,16 +923,17 @@ const Dungeon = ((A) => {
   const bosses = depths.map((_,i)=>37+i);
   const library = Array.from({length:depths.length*17},(_,i)=>i<36?i+1:i+1+bosses.length);
   const turns = [[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]];
-  const supplies = ["Сундук", "Бочки", "Ящики", "Амфоры"];
+  const supplies = ["Сундук","Бочки","Ящики","Амфоры","Мешки","Дорожный ранец",
+    "Плетёная корзина","Ларец лекаря","Железный сейф","Котёл"];
   const ornaments = ["Знамёна", "Щиты", "Цепи", "Подвесные чаши"];
   const contents = ["Лечебное зелье", "Руна огня", "Руна защиты"];
   // Доля залов с припасами. В каждом тайнике только один вид патронов.
   const modes = {
-    casual:    {name:"Казуальная",chance:90,player:1,enemy:.5},
-    normal:    {name:"Обычная",chance:60,player:1,enemy:1},
-    hard:      {name:"Сложная",chance:35,player:.5,enemy:1},
-    nightmare: {name:"Кошмарная",chance:30,player:.5,enemy:2},
-    endless:   {name:"Бесконечный",chance:60,player:1,enemy:1}
+    casual:    {name:"Казуальная",chance:95,player:1,enemy:.5},
+    normal:    {name:"Обычная",chance:65,player:1,enemy:1},
+    hard:      {name:"Сложная",chance:40,player:.5,enemy:1},
+    nightmare: {name:"Кошмарная",chance:35,player:.5,enemy:2},
+    endless:   {name:"Бесконечный",chance:65,player:1,enemy:1}
   };
   const healing = 55;
   const prices = [15,45,35,12,12];
@@ -977,6 +980,7 @@ const Dungeon = ((A) => {
   const names = ["Склеп", "Бастион", "Часовня", "Ротонда", "Галерея", "Арсенал"];
 
   function template(id) {
+    if(id>=337&&id<=346)return {id,tunnel:true,boss:false,name:"Лабиринт"};
     if(id<0)return {id,secret:true,boss:false,name:"Тайная комната"};
     if(id>=201)return {id,maze:true,boss:false,name:"Перекрёсток "+id};
     const tier=bosses.indexOf(id), boss=tier!==-1;
@@ -1207,9 +1211,187 @@ const Dungeon = ((A) => {
   const rooms = f => [...f.main,...f.side].map(r=>r.id);
   const all = game => game.floors.flatMap(rooms);
   const halls = f => [...rooms(f),...(f.maze?.cells.map(c=>c.id)??[]),f.boss];
-  const floorOf = (game,id) => game.floors.findIndex(f => f.boss===-id || halls(f).includes(id));
+  const floorOf = (game,id) => game.floors.findIndex(f => f.boss===-id || tunnel(f)===id || halls(f).includes(id));
   const freshSeed = () => Math.floor(Math.random()*4294967296);
 
+  // Вершины с номерами от 1000 принадлежат дорожкам, а не боевым залам.
+  // Между центрами соседних залов 60 м. Даже крупнейшая арена помещается
+  // внутри зарезервированного квадрата и не перекрывает внешние ходы.
+  const tunnel=f=>300+f.boss;
+  const networks=new WeakMap();
+  function network(game,f){
+    const seed=(game.seed^Math.imul(f.boss,0x21f0aaad)^Math.imul(f.path,0x735a2d97)^(endless(game)?0x762d8ad1:0))>>>0;
+    const cached=networks.get(f);
+    if(cached?.seed===seed)return cached;
+    const pick=random(seed),width=29,height=21;
+    const mini={id:f.main.at(-1).id,x:width-7,y:height-3},boss={id:f.boss,x:width-3,y:height-3};
+    // Восемь залов по ходу движения с северо-запада на юго-восток.
+    // Одна пара шагов образует поворот без промежуточного зала.
+    const turns=[],skip=pick(4),east=[1,0],south=[0,1];
+    let x=2,y=2;
+    for(let i=0;i<4;i++){
+      if(i===skip)turns.push([east,south]);
+      else if(i===0||pick(2))turns.push([east],[south]);
+      else turns.push([south],[east]);
+    }
+    turns.push([east]);
+    const rooms=[],spine=[],preferred=new Map();
+    function line(dx,dy,n){
+      for(let j=0;j<n;j++){
+        spine.push([(y-2)*width+x-2,(y-2+dy)*width+x-2+dx]);
+        x+=dx;y+=dy;
+      }
+    }
+    for(const [i,steps] of turns.entries()){
+      const id=f.main[i].id;
+      rooms.push({id,x,y});
+      preferred.set(id,steps[0]===east?[0,-1]:[-1,0]);
+      for(const [dx,dy] of steps)line(dx,dy,4);
+    }
+    line(1,0,2);x-=2;line(0,1,2);
+    rooms.push(mini,boss);
+    // Распределяем необязательные залы по обе стороны от основного хода.
+    const free=[];
+    for(let x=2;x<width;x+=4)for(let y=2;y<height;y+=4)
+      if(!rooms.some(c=>c.x===x&&c.y===y))free.push({x,y});
+    for(const {id} of [...f.side,...(f.maze?.cells??[])]){
+      let best=-1,place;
+      for(const q of free){
+        let score=Infinity;
+        for(const c of rooms)score=Math.min(score,(q.x-c.x)**2+(q.y-c.y)**2);
+        score+=pick(31);
+        if(score>best){best=score;place=q}
+      }
+      rooms.push({...place,id});free.splice(free.indexOf(place),1);
+    }
+    // Единственный коридор за спиной командира. В нём нет перекрёстков.
+    const passage={id:2001,x:(mini.x+boss.x)/2,y:(mini.y+boss.y)/2};
+    const grid=new Map(),candidates=[];
+    let edges=[],points=[];
+    for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+      if(x===passage.x&&y===passage.y)continue;
+      if(rooms.some(c=>Math.abs(x-c.x)<2&&Math.abs(y-c.y)<2))continue;
+      const key=y*width+x;
+      const q={x,y,id:1000+key,near:[]};
+      for(const other of [x&&grid.get(key-1),grid.get(key-width)])if(other)candidates.push([other,q]);
+      grid.set(key,q);points.push(q);
+    }
+    const parent=new Map(points.map(q=>[q,q]));
+    function root(v){
+      while(parent.get(v)!==v){
+        parent.set(v,parent.get(parent.get(v)));
+        v=parent.get(v);
+      }
+      return v;
+    }
+    function join(a,b){
+      edges.push([a.id,b.id]);a.near.push(b);b.near.push(a);
+    }
+    // Сначала связное дерево по всей площади, затем отдельные перемычки.
+    // Комнаты в этом обходе не участвуют. Ни один зал не разрывает лабиринт.
+    for(const [from,to] of spine){
+      const a=grid.get(from),b=grid.get(to);
+      parent.set(root(a),root(b));join(a,b);
+    }
+    const extra=[];
+    for(const [a,b] of shuffle(candidates,pick)){
+      if(a.near.includes(b))continue;
+      const u=root(a),v=root(b);
+      if(u===v){extra.push([a,b]);continue}
+      parent.set(u,v);join(a,b);
+    }
+    const shortcuts=Math.max(5,Math.round(extra.length*(.16+pick(10)/100)));
+    for(const [a,b] of shuffle(extra,pick).slice(0,shortcuts))join(a,b);
+    const mouths=[],assigned=new Map();
+    function connect(choices,seen){
+      for(const m of choices){
+        if(seen.has(m.point))continue;
+        seen.add(m.point);
+        const other=assigned.get(m.point);
+        if(!other||connect(other,seen)){
+          assigned.set(m.point,choices);
+          return true;
+        }
+      }
+      return false;
+    }
+    for(const cell of rooms){
+      if(cell===boss)continue;
+      const possible=cell===mini?[[-1,0],[0,-1]]:preferred.has(cell.id)?[preferred.get(cell.id)]:dirs;
+      const options=possible
+        .map(([dx,dy])=>({dx,dy,cell,point:grid.get((cell.y+dy*2)*width+cell.x+dx*2)})).filter(m=>m.point);
+      if(!connect(shuffle(options,pick),new Set()))throw Error("Нет места для входа в зал");
+      if(cell.id===f.main.at(-1).id&&!connect(shuffle(options,pick),new Set()))throw Error("Нет второго входа");
+    }
+    for(const [point,choices] of assigned){
+      const m=choices.find(o=>o.point===point);
+      mouths.push(m);edges.push([m.cell.id,point.id]);
+    }
+    // Внешний тупик оставляет за треснувшей стеной место для целого тайника.
+    const rim=points.filter(p=>p.x===0||p.y===0||p.x===width-1||p.y===height-1);
+    const port=rim[pick(rim.length)];
+    const vault={x:port.x+(port.x===0?-1:port.x===width-1?1:0),y:port.y,id:2000,near:[]};
+    if(port.x===vault.x)vault.y+=port.y===0?-1:1;
+    join(port,vault);points.push(vault);
+    const protectedPoints=new Set([vault,...mouths.map(m=>m.point)]);
+    const tips=shuffle(points.filter(p=>p.near.length===1&&!protectedPoints.has(p)),pick);
+    const ends=tips.slice(0,3);
+    for(const tip of ends)protectedPoints.add(tip);
+    // Срезаем пустые ветки до ближайшей развилки, не затрагивая кольца и тайники.
+    const removed=new Set();
+    for(let tip of tips){
+      while(tip.near.length===1&&!protectedPoints.has(tip)){
+        const next=tip.near[0];
+        removed.add(tip.id);
+        next.near.splice(next.near.indexOf(tip),1);
+        tip=next;
+      }
+    }
+    points=points.filter(p=>!removed.has(p.id));
+    edges=edges.filter(([a,b])=>!removed.has(a)&&!removed.has(b));
+    edges.push([mini.id,passage.id],[passage.id,boss.id]);
+    const byId=new Map([...points,...rooms,passage].map(p=>[p.id,p]));
+    // Учитываем реальную длину обхода по коридорам от основного маршрута.
+    const distance=new Map();
+    for(const [a,b] of spine)for(const key of [a,b])distance.set(grid.get(key),0);
+    for(const [point,n] of distance)for(const q of point.near)if(!distance.has(q))distance.set(q,n+1);
+    const detours=mouths.filter(m=>!preferred.has(m.cell.id)&&m.cell!==mini)
+      .sort((a,b)=>distance.get(b.point)-distance.get(a.point));
+    const stores=new Set(detours.slice(0,2).map(m=>m.cell.id));
+    const result={seed,width,height,step:15,points,rooms,mouths,edges,byId,ends,vault,passage,mini,boss,stores};
+    networks.set(f,result);
+    return result;
+  }
+  // Маршрут идёт по ходам, даже если у зала мини-босса открыты обе двери.
+  function trail(layout,start,goal){
+    const graph=new Map();
+    for(const [a,b] of layout.edges){
+      if(!graph.has(a))graph.set(a,[]);
+      if(!graph.has(b))graph.set(b,[]);
+      graph.get(a).push(b);graph.get(b).push(a);
+    }
+    const parent=new Map([[start,null]]);
+    for(const id of parent.keys()){
+      if(id===goal)break;
+      if(id!==start&&id<1000&&!(id===layout.mini.id&&(goal===layout.boss.id||start===layout.boss.id)))continue;
+      for(const to of graph.get(id)??[])if(!parent.has(to))parent.set(to,id);
+    }
+    const path=[];
+    if(parent.has(goal))for(let id=goal;id!==null;id=parent.get(id))path.push(id);
+    return path.reverse();
+  }
+  function progress(game,f){
+    const mini=f.main.at(-1).id;
+    const done=halls(f).filter(id=>id!==mini&&id!==f.boss&&game.cleared.includes(id)).length;
+    const target=f.main.find(c=>!game.cleared.includes(c.id))?.id??mini;
+    return {mini,done,need:f.main.length-1,target,won:game.cleared.includes(mini)};
+  }
+  function accessible(game,f){
+    const {mini,done,need,won}=progress(game,f);
+    const list=halls(f).filter(id=>id!==f.boss&&(id!==mini||done>=need||won));
+    if(opened(game,-f.boss))list.push(-f.boss);
+    return list;
+  }
   function maze(f,seed){
     const pick=random(seed^Math.imul(f.boss,0x62a9d9ed));
     const plan=design(f);
@@ -1253,12 +1435,13 @@ const Dungeon = ((A) => {
   }
   function addMazes(game){
     const floors=game.floors.slice(),history={...game.history};
+    for(const f of floors)history[tunnel(f)]??=interior(undefined,random(game.seed^Math.imul(f.boss,0x263342CD)));
     for(let i=1;i<floors.length;i+=2){
       const f=floors[i];
       if(!endless(game)&&i!==1&&i!==7){
         // Сохраняем старые лабиринты, если в них уже побывали или оставили добычу.
         if(f.maze&&!f.maze.cells.some(({id})=>game.current===id||game.cleared.includes(id)||
-            game.taken.includes(id)||game.drops.some(d=>d.room===id))){
+            game.taken.some(key=>key%1000===id)||game.drops.some(d=>d.room===id))){
           const {maze:old,...base}=f;
           floors[i]=base;
         }
@@ -1271,14 +1454,7 @@ const Dungeon = ((A) => {
     }
     return {...game,floors,history};
   }
-  function links(f){
-    const main=f.main.map((r,i)=>[r.id,f.main[i+1]?.id??f.boss,"main"]);
-    const side=[...f.side,...(f.maze?.cells??[])].map(r=>[r.from,r.id,"side"]);
-    const corner=design(f)?.loops[0];
-    if(corner)side.push([f.side[0].id,f.main[corner[1]].id,"loop"]);
-    return [...main,...side,...(f.maze?.links??[]).map(([a,b])=>[a,b,"loop"])];
-  }
-  // На внешней стороне поворота всегда есть стена без обычного прохода.
+  // Треснувшую стену ищем в тупике общей сети. Содержимое прежних тайников сохраняется.
   // Единственная кучка в этой комнате хранит и факт открытия, и факт подбора.
   const vaultCenter=6.5;
   const vaultAmmo=[20,5,0];
@@ -1286,21 +1462,8 @@ const Dungeon = ((A) => {
   function secret(game,f){
     const pick=random(game.seed^Math.imul(f.boss,0x69f2cba1));
     if(pick(100)>=30)return null;
-    if(design(f)){
-      // Резервируем глухую наружную стену, даже если на этаже добавится лабиринт.
-      const cells=design(f).main.concat(design(f).side,design(f).extra);
-      const candidates=[];
-      for(const c of f.main.slice(1,-1))for(const [dx,dy] of dirs){
-        const x=c.x+dx,y=c.y+dy;
-        if(!cells.some(p=>p.x===x&&p.y===y))candidates.push({from:c.id,x,y});
-      }
-      const host=candidates[pick(candidates.length)];
-      return {id:-f.boss,...host,rune:pick(4),amount:100+pick(31)};
-    }
-    const candidates=f.main.filter(c=>c.y!==1);
-    const host=candidates[pick(candidates.length)];
-    return {id:-f.boss,from:host.id,x:host.x,y:host.y===0?-1:3,
-      rune:pick(4),amount:100+pick(31)};
+    pick(1); // Бросок позиции в старых сохранениях.
+    return {id:-f.boss,from:tunnel(f),rune:pick(4),amount:100+pick(31)};
   }
   function breach(game){
     if(game.camp||game.finished||game.reward)return game;
@@ -1340,6 +1503,7 @@ const Dungeon = ((A) => {
       return floor;
     });
     const history = {...previous?.history}, before = {};
+    for(const f of floors)history[tunnel(f)]=interior(history[tunnel(f)],random(seed^Math.imul(f.boss,0x263342CD)));
     for (const id of [...floors.flatMap(rooms),...bosses]) {
       if (previous && (seen.includes(id) || bosses.includes(id))) before[id] = history[id];
       history[id] = interior(history[id],pick);
@@ -1358,20 +1522,40 @@ const Dungeon = ((A) => {
   }
 
   function clear(game) {
-    if (game.finished || game.current<0 || game.cleared.includes(game.current)) return game;
+    if (game.finished || game.current<0 || game.current>=337 || game.cleared.includes(game.current)) return game;
     return {...game, cleared:[...game.cleared,game.current]};
   }
 
+  // Индекс 0 — обычный запас, 1 и 2 — независимые места у двух боковых стен.
+  // У каждого собственный ключ, чтобы автосохранение помнило частичный сбор.
+  function bonus(game,id){
+    const floor=game.floors[floorOf(game,id)];
+    return !!floor&&network(game,floor).stores.has(id);
+  }
+  function stockAt(game,key){
+    const id=key%1000,slot=Math.floor(key/1000),look=game.history[id];
+    if(slot===0)return look;
+    const pick=random(game.seed^Math.imul(id,0x4692231));
+    const stock=(look.stock+1+pick(supplies.length-2)+slot-1)%supplies.length;
+    const item=(look.item+slot)%contents.length;
+    return {...look,stock,item};
+  }
+  function suppliesIn(game,id=game.current){
+    if(id<=0)return [];
+    const keys=bonus(game,id)?[id,id+1000,id+2000]:[id];
+    return keys.filter(key=>hasSupplies(game,key)).map(key=>({key,slot:Math.floor(key/1000),...stockAt(game,key)}));
+  }
   // Результат закреплён за залом. Заходить повторно ради нового броска бесполезно.
   function hasSupplies(game,id=game.current) {
-    if(id<0)return false;
+    if(id<=0)return false;
+    if(id>=1000)return id<3000&&!game.taken.includes(id)&&bonus(game,id%1000);
     const roll=random(game.seed^Math.imul(id,0x71b4ad87));
-    return !game.taken.includes(id)&&roll(100)<modes[game.mode].chance;
+    return !game.taken.includes(id)&&(id>=337||roll(100)<modes[game.mode].chance);
   }
   // Отдельная последовательность для добычи не влияет на план этажей.
   // Не повторяем количество патронов одного вида в двух соседних тайниках.
-  function loot(game) {
-    if(!hasSupplies(game))return [0,0,0];
+  function loot(game,key=game.current) {
+    if(key%1000!==game.current||!hasSupplies(game,key))return [0,0,0];
     const pick=random(game.seed^0x7d394e51);
     let belt=pick(61),shells=pick(26);
     for(let i=0;i<game.taken.length;i++){
@@ -1384,13 +1568,13 @@ const Dungeon = ((A) => {
     return [type===0?20+belt:0,type===1?5+shells:0,fuel];
   }
 
-  function take(game) {
-    if (game.finished || game.camp || !hasSupplies(game)) return game;
+  function take(game,key=game.current) {
+    if (game.finished || game.camp || key%1000!==game.current || !hasSupplies(game,key)) return game;
     const inventory=game.inventory.slice();
-    inventory[game.history[game.current].item]++;
-    const reserve=loot(game).map((count,i)=>game.ammo.reserve[i]+count);
+    inventory[stockAt(game,key).item]++;
+    const reserve=loot(game,key).map((count,i)=>game.ammo.reserve[i]+count);
     const ammo={...game.ammo,loaded:game.ammo.loaded.slice(),reserve};
-    return {...game,inventory,ammo,taken:[...game.taken,game.current]};
+    return {...game,inventory,ammo,taken:[...game.taken,key]};
   }
 
   function canUse(game,item,hp) {
@@ -1496,20 +1680,18 @@ const Dungeon = ((A) => {
     if (game.finished || game.reward) return [];
     if(game.camp&&game.current===0)return [game.floors[0].main[0].id];
     const n = floorOf(game,game.current), f = game.floors[n];
-    if(game.current<0)return [secret(game,f).from];
+    if(game.current<0)return [tunnel(f)];
+    if(game.current===tunnel(f))return accessible(game,f);
     if (!game.cleared.includes(game.current)) return [];
     if(game.camp)return [game.floors[n+1]?.main[0].id??0,f.boss];
     if (game.current === f.boss) return [game.floors[n+1]?.main[0].id ?? 0,f.main.at(-1).id];
-    const route=links(f);
-    const to=route.filter(([a])=>a===game.current).map(([,b])=>b);
-    const back=route.filter(([,b])=>b===game.current).map(([a])=>a);
+    if (game.current === f.main.at(-1).id)return [f.boss,tunnel(f)];
+    const back=[];
     if(game.current===f.main[0].id){
       if(n>0)back.push(game.floors[n-1].boss);
       else if(game.base)back.push(0);
     }
-    const s=secret(game,f);
-    if(s?.from===game.current&&opened(game,s.id))to.push(s.id);
-    return [...to,...back];
+    return [tunnel(f),...back];
   }
 
   // Сохраняем баланс и последний привал, чтобы размер сохранения не рос с числом десяток.
@@ -1537,7 +1719,8 @@ const Dungeon = ((A) => {
     // Назад можно выйти только после зачистки. Снова зайти за бесплатной заправкой нельзя.
     const replenish=to>from&&!game.cleared.includes(id);
     const ammo=replenish?refuel(game):game.ammo;
-    return {...game,current:id,camp:false,ammo,active:from===to||game.camp?game.active:[]};
+    const {position,...rest}=game;
+    return {...rest,current:id,camp:false,ammo,active:from===to||game.camp?game.active:[]};
   }
 
   // Межэтажный проход связан с ареной верхнего этажа. В сам зал ведёт отдельный выход из пещеры.
@@ -1696,7 +1879,7 @@ const Dungeon = ((A) => {
           const f=game.floors.find(f=>-f.boss===c.room),s=f&&secret(game,f);
           if(!s||c.spawn!==0||c.amount!==s.amount||c.rune!==s.rune||!game.history[c.room]||
              c.x!==vaultCenter||c.y!==vaultCenter||
-             (c.taken||game.current===c.room)&&!game.cleared.includes(s.from))return false;
+             (c.taken||game.current===c.room)&&!halls(f).some(id=>game.cleared.includes(id)))return false;
           if(c.taken)vaultAmmo.forEach((n,i)=>extra[i]+=n);
         }else if(!present.includes(c.room)||!c.amount&&c.rune===null||
           (boss?bossGold(game.seed,c.room):coinRoll(game.seed,c.room,c.spawn))!==c.amount||
@@ -1717,22 +1900,26 @@ const Dungeon = ((A) => {
       if(game.checkpoint!==null&&!campId(game.checkpoint))return false;
       if(!Number.isSafeInteger(game.revivals)||game.revivals<0||
         game.gold+game.revivals*lifeCost+bought.reduce((sum,n,i)=>sum+n*prices[i],0)!==total)return false;
-      const validLook = v => v && [4,4,3,3,3,3].every((limit,j)=>{
+      const validLook = v => v && [supplies.length,4,3,3,3,3].every((limit,j)=>{
         const n = v[["stock","wall","item","rug","lamp","relic"][j]];
         return Number.isInteger(n) && n>=0 && n<limit;
       });
-      return (present.includes(game.current)||game.camp&&game.current===0||game.current<0&&opened(game,game.current)) &&
+      const tunnels=game.floors.map(tunnel);
+      return (present.includes(game.current)||tunnels.includes(game.current)||game.camp&&game.current===0||game.current<0&&opened(game,game.current)) &&
         present.every(id=>validLook(game.history[id])) &&
         Object.values(game.history).every(validLook) && Object.values(game.before).every(validLook) &&
-        game.cleared.concat(game.taken).every(id=>present.includes(id)) &&
+        game.cleared.every(id=>present.includes(id)) &&
+        game.taken.every(id=>present.includes(id)||tunnels.includes(id)&&validLook(game.history[id])||
+          Number.isInteger(id)&&id>=1000&&id<3000&&bonus(game,id%1000)) &&
         game.inventory.every((count,i)=>Number.isInteger(count) && count>=0 &&
-          count+Number(game.active.includes(i))<=bought[i]+(carry?.inventory[i]??0)+game.taken.filter(id=>game.history[id].item===i).length);
+          count+Number(game.active.includes(i))<=bought[i]+(carry?.inventory[i]??0)+game.taken.filter(id=>stockAt(game,id).item===i).length);
     } catch { return false; }
   }
   return {start,die,clear,enter,travel,exits,take,loot,hasSupplies,canUse,use,restore,valid,template,rooms,all,floorOf,supplies,ornaments,contents,healing,modes,depths,bosses,library,
     prices,wares,packs,remaining,drop,piles,collect,buy,rest,runes,enchant,lifeCost,checkpoint,restoreLives,
     level,theme,endless,maxHealth,rules,upgrades,upgrade,sizes,sizeAt,species,regularSizes,
-    halls,links,arena,mapBounds,mapCells,beforeBoss,secret,breach,opened,vaultCenter,vaultAmmo};
+    halls,arena,mapBounds,mapCells,beforeBoss,secret,breach,opened,vaultCenter,vaultAmmo,
+    network,tunnel,progress,accessible,trail,suppliesIn};
 })(typeof module!=="undefined"&&module.exports?require("./ammo"):Ammo);
 if (typeof module !== "undefined" && module.exports) module.exports = Dungeon;
 
@@ -2104,7 +2291,7 @@ const Room = ((catalogue,retinue) => {
     const {room,template}=scene;
     scene.waiting=scene.nextSpawn=0;
     scene.captainRoom=false;
-    if(game.camp||template.secret||game.cleared.includes(game.current))return;
+    if(game.camp||template.secret||template.tunnel||game.cleared.includes(game.current))return;
     scene.sizes=catalogue.sizes(game);
     const boss=template.boss;
     const swarm=scene.sizes.length===1&&catalogue.species(scene.sizes[0])==="goblin";
@@ -2525,16 +2712,54 @@ if(typeof module!=="undefined"&&module.exports)module.exports=Camp;
 const Passages = ((D,R,Camp) => {
   const step = Math.PI/2;
   const vectors = [[0,-1],[1,0],[0,1],[-1,0]];
-  const direction = (a,b) => vectors.findIndex(([x,y])=>x===b.x-a.x&&y===b.y-a.y);
+  const coord=(layout,n)=>layout.step*(n+2)+.5;
+  function tunnels(layout,f){
+    const {width:w,height:h,points,step,ends}=layout,half=2;
+    const width=(w+3)*step+1,height=(h+3)*step+1;
+    const grid=new Uint8Array(width*height).fill(1);
+    const at=v=>coord(layout,v);
+    // Внешний тупик выходит за границу основной сетки. Добавляем запас с обеих сторон.
+    const tiles=[],groups=new Map();
+    for(const q of points){
+      const x=at(q.x),y=at(q.y);
+      const exits=q.near.map(n=>[n.x-q.x,n.y-q.y]);
+      const tile={x,y,exits,id:q.id};
+      tiles.push(tile);
+      const col=Math.floor(q.x/4),row=Math.floor(q.y/4),key=col+","+row;
+      if(!groups.has(key))groups.set(key,{x:at(4*col+1.5),y:at(4*row+1.5),tiles:[]});
+      groups.get(key).tiles.push(tile);
+      for(const [dx,dy] of exits){
+        for(let i=0;i<=Math.ceil(step/2);i++)for(let j=-half;j<=half;j++){
+          grid[Math.floor(x+i*dx-j*dy)+width*Math.floor(y+i*dy+j*dx)]=0;
+        }
+      }
+      for(let j=-half;j<=half;j++)for(let i=-half;i<=half;i++)grid[Math.floor(x)+i+width*(Math.floor(y)+j)]=0;
+    }
+    const blocked=(x,y)=>x<0||y<0||x>=width||y>=height||!!grid[Math.floor(x)+Math.floor(y)*width];
+    const fits=(x,y,r=.22)=>!blocked(x-r,y-r)&&!blocked(x+r,y-r)&&!blocked(x-r,y+r)&&!blocked(x+r,y+r);
+    const cache=ends[0],back=cache.near[0];
+    const supply={x:at(cache.x),y:at(cache.y),yaw:Math.atan2(back.x-cache.x,back.y-cache.y)};
+    const lamps=tiles.filter(t=>t.exits.length!==2||t.exits[0][0]!==-t.exits[1][0]).map(t=>{
+      const [dx,dy]=t.exits[0];
+      t.lamp={x:t.x+dx*3.35-dy*2.29,y:t.y+dy*3.35+dx*2.29,h:2.33};
+      return t.lamp;
+    });
+    const first=layout.mouths.find(m=>m.cell.id===f.main[0].id);
+    const start={x:at(first.point.x),y:at(first.point.y)};
+    return {network:true,layout,radius:half+.5,tiles,groups:[...groups.values()],span:step/2,grid,doors:[],lamps:[],lights:lamps,width,height,cx:width/2,cy:height/2,
+      mobs:[],start,supply,fits,blocked};
+  }
 
   function build(game){
     if(game.camp)return Camp.plan(game,D.floorOf(game,game.current));
-    const floor=D.floorOf(game,game.current), f=game.floors[floor];
-    const main=[...f.main,D.arena(f)];
-    const nodes=new Map();
+    const floor=D.floorOf(game,game.current),f=game.floors[floor],layout=D.network(game,f);
+    const hub={id:D.tunnel(f),turn:0,room:tunnels(layout,f)};
+    const nodes=new Map([[hub.id,hub]]);
+    const open=new Set(D.accessible(game,f)),mini=f.main.at(-1).id;
     function node(cell,turn){
       const room=R.build(cell.id,D.theme(game,floor));
       room.doors=[];
+      room.bonus=layout.stores.has(cell.id);
       const item={id:cell.id,cell,turn,room};
       nodes.set(cell.id,item);
       return item;
@@ -2542,7 +2767,6 @@ const Passages = ((D,R,Camp) => {
     function door(node,dir,to,kind){
       const r=node.room;
       const [dx,dy]=vectors[(dir-node.turn+4)%4];
-      // На поперечной оси переносим мешающие колонны к краю прохода.
       if(dx){
         for(let i=1;i<r.width/2;i++)for(let j=-1;j<=1;j++){
           const x=Math.floor(r.cx)+dx*i,mid=Math.floor(r.cy),index=x+(mid+j)*r.width;
@@ -2558,41 +2782,79 @@ const Passages = ((D,R,Camp) => {
       let radius=.5;
       while(!r.blocked(r.cx+(radius+.1)*dx,r.cy+(radius+.1)*dy))radius++;
       const d={x:r.cx+dx*radius,y:r.cy+dy*radius,dx,dy,to,kind,length:0,turn:0};
-      if(kind==="crack")r.crack=d;
-      else r.doors.push(d);
+      r.doors.push(d);
       return d;
     }
-    function join(a,b,kind){
-      const dir=direction(a.cell,b.cell);
-      const out=door(a,dir,b.id,kind),back=door(b,(dir+2)%4,a.id,kind==="loop"?"loop":"back");
-      const reach=(n,d)=>Math.hypot(n.room.cx-d.x,n.room.cy-d.y);
-      const distance=kind==="secret"?3:(b.id===f.boss?40:32)-reach(a,out)-reach(b,back);
-      out.length=back.length=distance;
-      out.turn=(a.turn-b.turn)*step;
-      back.turn=-out.turn;
+    function connect(q,dx,dy,n,kind,dist){
+      const dir=vectors.findIndex(([x,y])=>x===dx&&y===dy);
+      const recess=kind==="secret"?0:3;
+      const radius=hub.room.radius;
+      const out={x:coord(layout,q.x)+(radius+recess)*dx,y:coord(layout,q.y)+(radius+recess)*dy,dx,dy,to:n.id,kind,hub:true,recess,
+        locked:!open.has(n.id),cleared:game.cleared.includes(n.id)};
+      const back=door(n,(dir+2)%4,hub.id,"tunnel");
+      const reach=Math.hypot(n.room.cx-back.x,n.room.cy-back.y);
+      out.length=back.length=dist-radius-recess-reach;
+      const r=hub.room;
+      for(let i=1;i<=recess;i++)for(let j=-Math.floor(radius);j<radius;j++){
+        const x=out.x-dx*(i-.5)-dy*j,y=out.y-dy*(i-.5)+dx*j;
+        r.grid[Math.floor(x)+r.width*Math.floor(y)]=0;
+      }
+      out.turn=-n.turn*step;back.turn=-out.turn;
       out.other=back;back.other=out;
+      hub.room.doors.push(out);
+      hub.room.tiles.find(t=>t.id===q.id).gate=out;
     }
-    for (const [i,cell] of main.entries()){
-      const turn=i===0?direction(cell,main[1]):direction(main[i-1],cell);
-      const n=node(cell,turn);
-      // Западная стена стартового зала всегда свободна, даже при двух выходах по вертикали.
-      if(!i&&(floor||game.base))door(n,3,game.floors[floor-1]?.boss??0,"up").camp=true;
+    const bearing=vectors.findIndex(([dx,dy])=>layout.mini.x+4*dx===layout.boss.x&&layout.mini.y+4*dy===layout.boss.y);
+    const captain=node(layout.mini,bearing),arena=node(layout.boss,bearing);
+    for(const {cell,point,dx,dy} of layout.mouths){
+      const start=cell.id===f.main[0].id;
+      const dir=vectors.findIndex(([x,y])=>x===dx&&y===dy);
+      const n=nodes.get(cell.id)??node(cell,(dir+(start?0:2))%4);
+      const kind=cell.id===mini?"mini":start?"entrance":"hall";
+      connect(point,-dx,-dy,n,kind,layout.step*2);
+      if(start&&(floor||game.base))door(n,3,game.floors[floor-1]?.boss??0,"up").camp=true;
     }
-    for(const cell of [...f.side,...(f.maze?.cells??[])]){
-      const parent=nodes.get(cell.from);
-      node(cell,direction(parent.cell,cell));
-    }
-    for(const [a,b,kind] of D.links(f))join(nodes.get(a),nodes.get(b),kind);
+    // Арена находится за мини-боссом. Оба порога повёрнуты вдоль одного прохода.
+    const out=door(captain,bearing,arena.id,"boss");
+    const back=door(arena,(bearing+2)%4,captain.id,"back");
+    out.length=back.length=4*layout.step-(captain.room.cy-out.y)-(back.y-arena.room.cy);
+    out.other=back;back.other=out;
+    out.royal=back.royal=true;
     const secret=D.secret(game,f);
     if(secret){
-      const from=nodes.get(secret.from),dir=direction(from.cell,secret);
-      if(D.opened(game,secret.id))join(from,node(secret,dir),"secret");
-      else door(from,dir,secret.id,"crack");
+      const q=layout.vault,dx=q.x-q.near[0].x,dy=q.y-q.near[0].y;
+      const dir=vectors.findIndex(([x,y])=>x===dx&&y===dy);
+      if(D.opened(game,secret.id))connect(q,dx,dy,node(secret,dir),"secret",10);
+      else hub.room.tiles.find(t=>t.id===q.id).crack=hub.room.crack={x:coord(layout,q.x)+hub.room.radius*dx,y:coord(layout,q.y)+hub.room.radius*dy,dx,dy};
     }
-    door(nodes.get(f.boss),1,game.floors[floor+1]?.main[0].id??0,"down").camp=D.endless(game)||!!game.floors[floor+1];
-    return {nodes,floor};
+    door(arena,1,game.floors[floor+1]?.main[0].id??0,"down").camp=D.endless(game)||!!game.floors[floor+1];
+    return {nodes,floor,layout,hub};
   }
 
+  // Пересчитываем путь на развилках. Маркер на карте может переопределить
+  // очередной зал, но не открывает его ворота.
+  function guide(scene,goal=scene.destination){
+    const {room:r,player:p,progress}=scene;
+    if(!r.network)return;
+    const last=scene.navigation;
+    if(last&&goal===last.goal&&Math.hypot(last.x-p.x,last.y-p.y)<.8)return;
+    const distance=q=>(p.x-q.x)**2+(p.y-q.y)**2;
+    const tile=r.tiles.reduce((a,b)=>distance(a)<distance(b)?a:b);
+    if(last&&last.start===tile.id&&last.goal===goal){
+      last.x=p.x;last.y=p.y;return;
+    }
+    const next=progress.done>=progress.need?progress.mini:progress.target;
+    const path=D.trail(r.layout,tile.id,goal??next);
+    const arrows=[];
+    for(let i=1;i<Math.min(path.length,4);i++){
+      const a=r.layout.byId.get(path[i-1]),b=r.layout.byId.get(path[i]);
+      const dx=Math.sign(b.x-a.x),dy=Math.sign(b.y-a.y);
+      const length=b.id<1000?r.radius+3:r.layout.step;
+      for(let k=0;k<length;k+=3.75)arrows.push({x:coord(r.layout,a.x)+k*dx,y:coord(r.layout,a.y)+k*dy,dx,dy});
+      if(b.id<1000)break;
+    }
+    scene.navigation={x:p.x,y:p.y,goal,start:tile.id,path,arrows};
+  }
   function position(d,p){
     const x=p.x-d.x,y=p.y-d.y;
     return {along:x*d.dx+y*d.dy,across:y*d.dx-x*d.dy};
@@ -2610,22 +2872,28 @@ const Passages = ((D,R,Camp) => {
   function fits(room,open,x,y,r){
     if(open)for(const d of room.doors){
       const {along,across}=position(d,{x,y});
-      if(along>=-.45 && along<=d.length+1.25 && Math.abs(across)<1.405-r)return true;
+      if(!d.locked&&along>=-.45 && along<=d.length+1.25 && Math.abs(across)<1.405-r)return true;
     }
     if(!room.fits(x,y,r))return false;
     for(const d of room.doors){
       const {along,across}=position(d,{x,y});
-      if(Math.abs(across)<2+r && along>-.48-r && (!open||Math.abs(across)>=1.405-r))return false;
+      if(Math.abs(across)<2+r && along>-.48-r && along<=.01 && (!open||d.locked||Math.abs(across)>=1.405-r))return false;
     }
     return true;
   }
   function crossed(room,p){
     return room.doors.find(d=>{
       const {along,across}=position(d,p);
-      return along>=d.length+(d.other ? .86 : .33) && Math.abs(across)<1.41;
+      return !d.locked&&along>=d.length+(d.other ? .86 : .33) && along<=d.length+1.26 && Math.abs(across)<1.41;
     });
   }
   function label(d,names=false){
+    if(d.kind==="tunnel")return "В лабиринт";
+    if(d.kind==="boss")return d.locked?"Арена босса · Победи мини-босса":"Арена босса";
+    if(d.kind==="mini")return d.locked?"Мини-босс · Зачисти 8 залов":"Мини-босс";
+    if(d.kind==="entrance")return "Вход на этаж";
+    if(d.kind==="hall"&&d.cleared)return "Зал зачищен";
+    if(d.kind==="hall"&&!names)return "Боевой зал";
     if(d.kind==="secret")return "Тайная комната";
     if(d.kind==="loop")return names?D.template(d.to).name:"Обходной путь";
     if(d.camp)return "К привалу";
@@ -2637,7 +2905,7 @@ const Passages = ((D,R,Camp) => {
     if(names)return D.template(d.to).name;
     return d.kind==="side"?"Боковой проход":d.kind==="back"?"Вернуться":"Дальше";
   }
-  return {build,position,transform,fits,crossed,label};
+  return {build,position,transform,fits,crossed,label,coord,guide};
 })(typeof module!=="undefined"&&module.exports?require("./dungeon"):Dungeon,
    typeof module!=="undefined"&&module.exports?require("./room"):Room,
    typeof module!=="undefined"&&module.exports?require("./camp"):Camp);
@@ -5809,7 +6077,7 @@ const Fighters=(()=>{
 
 </script>
 <script>
-// Модель оружия в системе камеры. Обе кисти привязаны к точкам хвата.
+// Модели оружия в системе камеры. У меча одна точка хвата в правой руке.
 const Weapon=(()=>{
   const dark=0x1a191e, steel=0x545e68, edge=0x939da1, brass=0xb38950,
     gold=0xddbc81, leather=0x543629, hide=0x31221f, stitch=0xc19362, walnut=0x71341e;
@@ -6135,51 +6403,95 @@ const Weapon=(()=>{
     },-.16*pickup,lean*1.76);
     return wrist;
   }
+  // Запястье и рукоять движутся вместе. Указательный палец под гардой,
+  // мизинец над навершием, большой палец охватывает хват с другой стороны.
+  function swordGrip(m){
+    m.orb(hide,.041,0,.019,.053,.085,.057,6);
+    for(let i=0;i<4;i++){
+      const h=.058-.038*i,r=.021-i*.0015;
+      finger(m,[.058,h,-.005],[.022,h,-.054],[-.033,h-.005,-.032],r);
+      m.pipe(leather,[-.033,h-.005,-.032],[-.044,h-.013,.003],r*.79,r*.64,7,6);
+      m.orb(steel,.063,h,.012,.028,.018,.041,5,8);
+      m.orb(edge,.042,h,-.038,.017,.015,.017,5,7);
+    }
+    // Большой палец замыкает хват поперёк указательного, у основания ладони манжета.
+    m.orb(leather,.033,-.006,.052,.044,.058,.031,6,9);
+    finger(m,[.045,-.012,.058],[.006,.048,.061],[-.041,.048,.026],.025);
+    m.pipe(hide,[-.041,.048,.026],[-.046,.043,-.004],.021,.016,8,6);
+    m.orb(steel,.017,.041,.08,.026,.018,.009,5,8);
+    m.pipe(hide,[.041,-.028,.034],[.073,-.044,.086],.055,.052,12,6);
+    m.orb(steel,.083,-.008,.026,.021,.072,.044,5,10);
+    m.orb(brass,.099,.009,.035,.01,.021,.019,5,8);
+  }
+  function blade(m,inlay,rune){
+    for(const s of [-1,1]){
+      m.pipe(steel,[0,.141,0],[s*.159,.151,0],.033,.019,10,5);
+      m.pipe(gold,[s*.157,.151,0],[s*.19,.118,0],.021,.013,8,5);
+      m.orb(brass,s*.19,.118,0,.022,.021,.023,5,8);
+      for(const face of [-1,1]){
+        const a=[s*.049,.161,0],b=[s*.026,.983,0],u=[0,.161,face*.013],v=[0,.983,face*.007];
+        m.face(s>0?0xb7c5ce:0x778490,a,b,v,u,5);
+        m.face(0xe4f3fc,b,[0,1.121,0],v,null,5);
+        m.pipe(0xe0ebee,a,b,.0028,.0016,5,5);
+        m.face(inlay,[0,.225,.014*face],[s*.012,.26,.013*face],[s*.005,.822,.009*face],[0,.91,.008*face],rune?3:5);
+      }
+    }
+    m.diamond(brass,0,.167,0,.124,.135,5);
+    for(const s of [-1,1])m.diamond(inlay,s*.046,.164,0,.056,.076,rune?3:5);
+  }
+  // Кисть отстаёт при резком повороте. Прицел и направление атаки не меняются.
+  function gripMotion(scene,dt){
+    const p=scene.player;
+    const hand=scene.hand??={a:p.a,pitch:p.pitch,x:0,y:0};
+    const decay=Math.exp(-14*dt),limit=v=>Math.max(-.093,Math.min(.093,v));
+    hand.x=limit(hand.x*decay+(hand.a-p.a)*.23);
+    hand.y=limit(hand.y*decay+(hand.pitch-p.pitch)*.2);
+    hand.a=p.a;hand.pitch=p.pitch;
+  }
   function sword(m,scene,part){
     const {gear,player:p}=scene,down=1-smooth(gear.lift);
     const t=scene.swing?Combat.weapons[3].interval-scene.swing:0;
-    const wind=smooth(t/.137),cut=smooth((t-.137)/.195),back=smooth((t-.332)/.348);
-    const raise=wind-cut,reach=Math.sin(Math.PI*cut),follow=cut-back;
+    // Плечо опережает кисть. Лезвие пересекает прицел на 0,22 с, в момент удара.
+    const wind=smooth(t/.133),cut=smooth((t-.112)/.189),back=smooth((t-.354)/.326);
+    const armCut=smooth((t-.108)/.18);
+    const raise=wind-armCut,reach=Math.sin(Math.PI*armCut),follow=armCut-back;
+    const coil=wind-cut,carry=cut-back;
+    const settle=Math.sin(Math.PI*back),step=Math.sin(p.phase)*p.run;
+    const breath=Math.sin(scene.time*1.95)*(1-p.run)*(1-wind+back);
     const rune=Dungeon.runes[scene.enchant[3]],inlay=rune?.color||0x66b2b1;
-    const x=.36+.099*raise-.59*follow-.25*reach+.013*p.run*Math.sin(p.phase);
-    const y=-.315+.137*raise-.089*follow+.075*reach-1.47*down+.008*p.bob;
-    let wrist;
-    m.group(x,y,-.645-.212*reach+.074*raise,.22-.61*raise+.49*follow,1,()=>{
-      wrist=m.point(.082,-.007,.077);
-      m.post(hide,0,-.213,0,.035,.414,.034,12,6);
-      for(let j=0;j<13;j++)m.post(j%2?leather:brass,0,-.185+j*.029,0,.036,.009,.038,12,5);
-      m.orb(gold,0,-.218,0,.063,.078,.062,5);
-      m.diamond(inlay,0,-.218,.056,.055,.084,rune?3:5);
-      m.orb(leather,.044,-.01,.023,.067,.105,.069,6);
-      for(let i=0;i<4;i++){
-        const h=.063-.043*i;
-        finger(m,[.066,h,-.023],[.013,h,-.063],[-.046,h,-.009],.023-i*.001);
-        m.orb(steel,.073,h,.023,.032,.019,.042,5,7);
+    const free=1-wind+back,lagX=(scene.hand?.x||0)*free,lagY=(scene.hand?.y||0)*free;
+    const stride=(.008*Math.sin(p.phase)*Math.min(1,Math.abs(p.bob)*3)+.016*step)*free;
+    const drop=Math.max(-.024,Math.min(.024,p.vy*.005))*free;
+    const x=.342-.156*raise-.361*follow+stride+.102*settle+.19*lagX;
+    const y=-.205+.536*raise-.132*follow+.018*reach-1.42*down+.006*breath+.009*p.bob-.041*p.run*free-.049*settle+.19*lagY-drop;
+    const z=-.635-.144*reach+.106*raise+.048*follow+.028*settle+.006*breath;
+    const yaw=.163-.165*coil-.088*carry+.015*step-lagX;
+    const pitch=-.249+.422*coil-2.011*carry-.071*Math.sin(Math.PI*cut)-.68*down-.16*p.run*free+.013*breath+lagY-drop;
+    const roll=.068-.066*coil-.07*carry-.13*settle-.96*down+1.6*stride-.57*lagX;
+    const bladeScale=.82;
+    let right;
+    m.group(x,y,z,yaw,1,()=>{
+      // Рукоять на ширину кулака между гардой и дисковым навершием.
+      m.post(hide,0,-.093,0,.027,.194,.03,12,6);
+      for(let j=0;j<9;j++)m.post(leather,0,-.086+j*.02,0,.031,.009,.032,12,6);
+      m.post(brass,0,-.093,0,.033,.014,.032,12,5);
+      m.pipe(steel,[-.019,-.115,0],[.019,-.115,0],.037,.037,16,5);
+      for(const side of [-1,1]){
+        m.pipe(brass,[.018*side,-.115,0],[.024*side,-.115,0],.038,.033,16,5);
+        m.pipe(gold,[.024*side,-.115,0],[.027*side,-.115,0],.024,.018,12,5);
+        m.diamond(inlay,.027*side,-.115,0,.023,.032,rune?3:5);
       }
-      finger(m,[.054,.031,.072],[.001,.082,.054],[-.042,.059,.009],.028);
-      m.post(gold,0,.126,0,.046,.048,.052,12,5);
-      for(const s of [-1,1]){
-        m.pipe(brass,[0,.184,0],[s*.219,.216,0],.045,.019,8,5);
-        m.pipe(gold,[s*.207,.227,0],[s*.275,.154,0],.03,.007,7,5);
-        m.pipe(edge,[0,.198,.018],[s*.184,.226,.018],.014,.005,7,5);
-      }
-      m.diamond(brass,0,.214,.014,.197,.26,5);
-      m.diamond(inlay,0,.218,.088,.09,.133,rune?3:5);
-      for(const s of [-1,1])for(const face of [-1,1]){
-        const a=[s*.067,.218,0],b=[s*.042,1.226,0],u=[0,.218,face*.024],v=[0,1.226,face*.014];
-        m.face(s>0?0xb7c5ce:0x778490,a,b,v,u,5);
-        m.face(0xe4f3fc,b,[0,1.451,0],v,null,5);
-        m.pipe(0xe0ebee,a,b,.006,.003,5,5);
-        m.face(inlay,[0,.321,.025*face],[s*.022,.374,.024*face],[s*.011,1.092,.016*face],[0,1.18,.016*face],rune?3:5);
-      }
-      for(let j=0;j<5;j++)m.diamond(gold,0,.4+j*.089,.024,.021,.047,5);
-      // Привязываем след к реальному движению острия и середины клинка.
-      if(t>=.134&&t<=.34){
+      part(m,"sword-grip",swordGrip);
+      right=m.point(.068,-.04,.068);
+      m.post(gold,0,.082,0,.033,.019,.036,12,5);
+      // Режущая кромка направлена вперёд при вертикальном ударе.
+      m.group(0,0,0,Math.PI/2,bladeScale,()=>blade(m,inlay,rune));
+      if(t>=.112&&t<=.306){
         const track=scene.slash??=[];
         if(track.at(-1)?.time!==scene.time)
-          track.push({time:scene.time,tip:m.point(0,1.44,0),mid:m.point(0,.96,0)});
+          track.push({time:scene.time,tip:m.point(0,1.121*bladeScale,0),mid:m.point(0,.78*bladeScale,0)});
       }
-    },-.81+.61*raise-.73*reach-.27*follow-.42*down,-.213-.59*raise+1.36*follow-1.21*down);
+    },pitch,roll);
     const track=scene.slash;
     if(track){
       while(track.length&&scene.time-track[0].time>.096)track.shift();
@@ -6200,7 +6512,7 @@ const Weapon=(()=>{
         }
       }
     }
-    m.along(wrist,[.49-.19*follow,-.55-.68*down,-.158],()=>part(m,"sleeve",arm));
+    m.along(right,[.47+.117*raise-.153*follow+.32*stride,-.48+.339*raise-.87*down+.08*lagY,-.167-.18*reach],()=>part(m,"sleeve",arm));
   }
   function draw(m,scene,part){
     if(scene.slot===3){sword(m,scene,part);return}
@@ -6262,7 +6574,7 @@ const Weapon=(()=>{
     m.along(left,[-.235-.05*arc-.115*load,-.515-.084*load,-.212],sleeve);
     m.along(right,[.516+.04*arc,-.488,-.16],sleeve);
   }
-  return {draw};
+  return {draw,gripMotion};
 })();
 
 </script>
@@ -6484,7 +6796,7 @@ const Models=(()=>{
           m.pipe(oak,[x+a-.36,b+.36*i,z+.425],[x+a+.36,b-.36*i,z+.425],.06,.06,4);
         }
       }
-    }else{
+    }else if(type===3){
       for(const [a,h] of [[-.32,1.3],[.35,.86]]){
         m.group(x+a,0,z,0,h,()=>{
           m.post(0xb05942,0,0,0,.15,.55,.31);
@@ -6494,6 +6806,75 @@ const Models=(()=>{
           m.post(gold,0,.94,0,.16,.06);m.post(black,0,1.001,0,.105,.005);
         });
       }
+    }else if(type===4){
+      for(const s of [-1,1]){
+        m.group(x+.35*s,0,z+s*.09,s*.31,s<0?1.18:.86,()=>{
+          const flax=s<0?0xad8762:0xc2a376;
+          m.profile(flax,0,0,[[0,.24,.26],[.14,.36,.33],[.4,.344,.32],[.75,.28,.26],[.88,.085,.081],[1,.17,.12]],10,6);
+          for(let i=0;i<3;i++)m.post(wood,0,.842+.023*i,0,.13,.024,.126,10,7);
+          for(const d of [-1,1])m.pipe(oak,[0,.86,.094],[.08*d,.64,.29],.018,.012,6);
+        });
+      }
+    }else if(type===5){
+      m.box(0x465142,x,.57,z,.79,1.02,.52,6);
+      m.box(wood,x,.43,z+.29,.66,.48,.21,6);
+      m.box(0x916140,x,.91,z+.295,.82,.35,.13,6);
+      m.pipe(0x978977,[x-.56,1.24,z],[x+.56,1.24,z],.18,.18,12,6);
+      for(const s of [-1,1]){
+        m.box(0x4a271d,x+.245*s,.68,z+.411,.081,.87,.047,6);
+        m.box(gold,x+.245*s,.71,z+.445,.14,.121,.046,5);
+        m.box(wood,x+.245*s,.71,z+.47,.072,.054,.03);
+        m.pipe(wood,[x+.22*s-.041,1.24,z],[x+.22*s+.041,1.24,z],.192,.192,12,6);
+        m.box(wood,x+.46*s,.38,z,.18,.55,.42,6);
+      }
+    }else if(type===6){
+      for(let j=0;j<13;j++){
+        const r=.39+.014*j;
+        m.post(j%2?0xa57441:0x80502e,x,j*.062,z,r,.067,r+.014,16,7);
+      }
+      for(let i=0;i<16;i++){
+        const a=i*Math.PI/8,dx=Math.sin(a),dz=Math.cos(a);
+        m.pipe(0xc9a262,[x+.382*dx,0,z+.382*dz],[x+.55*dx,.81,z+.55*dz],.023,.022,5,7);
+      }
+      m.post(oak,x,.8,z,.596,.07,.577,16,7);
+      m.post(0x9a6636,x,.87,z,.56,.05,.38,16,7);
+      for(let i=0;i<12;i++){
+        const p=j=>[x+.48*Math.cos(j*Math.PI/12),.89+.44*Math.sin(j*Math.PI/12),z];
+        m.pipe(0xc99356,p(i),p(i+1),.04,.04,6,7);
+      }
+    }else if(type===7){
+      m.box(0x742527,x,.42,z,1.04,.8,.68,6);
+      m.box(red,x,.85,z,1.1,.14,.74,6);
+      m.box(pale,x,.42,z+.35,.126,.42,.032);
+      m.box(pale,x,.42,z+.35,.42,.126,.032);
+      for(const s of [-1,1]){
+        m.box(brass,x+s*.42,.47,z,.082,.92,.758,5);
+        m.box(iron,x+s*.199,1,z,.047,.18,.05,5);
+      }
+      m.box(wood,x,1.09,z,.44,.066,.079,6);
+    }else if(type===8){
+      m.box(iron,x,.708,z,1.17,1.416,.84,5);
+      m.box(steel,x,.71,z+.46,.985,1.203,.107,5);
+      for(const s of [-1,1]){
+        m.box(brass,x,.71+s*.655,z+.44,1.21,.097,.12,5);
+        m.box(gold,x-.469,.71+s*.38,z+.545,.143,.21,.093,5);
+        for(const y of [.22,1.2])m.orb(brass,x+s*.38,y,z+.52,.047,.047,.047,5,6);
+      }
+      m.pipe(black,[x,.73,z+.51],[x,.73,z+.58],.305,.281,16,5);
+      for(let i=0;i<3;i++){
+        const a=i*Math.PI*2/3;
+        m.pipe(edge,[x,.73,z+.64],[x+.245*Math.sin(a),.73+.245*Math.cos(a),z+.64],.041,.034,8,5);
+      }
+      m.pipe(gold,[x,.73,z+.57],[x,.73,z+.69],.094,.073,10,5);
+    }else{
+      m.profile(iron,x,z,[[.12,.24,.24],[.24,.49,.49],[.61,.54,.54],[.84,.43,.43]],14);
+      m.post(brass,x,.82,z,.49,.082,.49,16,5);
+      m.post(0x28726c,x,.904,z,.41,.018,.41,16);
+      for(const s of [-1,1]){
+        m.box(brass,x+s*.54,.64,z,.26,.085,.15,5);
+        for(const d of [-1,1])m.pipe(iron,[x+s*.21,.22,z+d*.21],[x+s*.32,0,z+d*.32],.075,.046,6);
+      }
+      m.pipe(oak,[x+.09,.92,z],[x+.48,1.38,z+.11],.042,.059,8,7);
     }
   }
 
@@ -6501,7 +6882,8 @@ const Models=(()=>{
     m.group(slot.x,0,slot.y,slot.yaw,1,()=>part(m,"stock/"+type,q=>furniture(q,0,0,type)));
   }
   function gate(m,d,open,high,col,look,cloth){
-    const mark=d.kind==="secret"?0xffcc51:d.kind==="side"||d.kind==="loop"?0xd79cff:
+    const mark=d.royal?0xff3625:d.kind==="mini"?0xe598ff:d.cleared?0x73cfff:
+      d.kind==="secret"?0xffcc51:d.kind==="side"||d.kind==="loop"?0xd79cff:
       d.kind==="back"||d.kind==="up"?0x76ceff:0x70ffbc;
     const z=.2;
     m.box(col,0,(high+4.53)/2,0,3,high-4.53,.1,1);
@@ -6535,16 +6917,34 @@ const Models=(()=>{
     for(const s of [-1,1]){
       m.box(steel,s*1.7,1.5,z,.44,3,.68);
       m.box(brass,s*1.47,1.5,z+.33,.09,3,.12);
-      banner(m,s*2.85,4.24,z+.32,look.wall,cloth);
+      if(!d.hub)banner(m,s*2.85,4.24,z+.32,look.wall,cloth);
       if(open)m.box(mark,s*1.47,1.57,z+.41,.035,2.8,.06,3);
     }
     arch(m,0,3,z,1.47,1.55,.47,.68,steel);
     arch(m,0,3,z+.39,1.45,1.53,.09,.12,gold);
+    if(d.kind==="boss"){
+      // Знак короны виден и над запертыми воротами, и над открытой аркой.
+      arch(m,0,3,.75,1.36,1.46,.11,.16,mark);
+      m.box(black,0,4.91,.78,1.88,1.41,.2);
+      m.box(gold,0,4.49,.94,1.53,.14,.12,5);
+      for(const s of [-1,1]){
+        m.box(gold,1.37*s,1.55,.65,.22,3.1,.38,5);
+        m.box(mark,1.37*s,1.54,.87,.084,2.95,.067,3);
+        m.diamond(pale,1.37*s,2.06,.96,.27,.68,3);
+        m.face(0xffc15d,[s*.7,4.61,.95],[s*.82,5.34,.95],[s*.33,4.9,.95],[0,4.61,.95],3);
+      }
+      m.diamond(0xffbd3a,0,5.03,.96,.86,1.12,3);
+      m.diamond(mark,0,4.99,1.08,.32,.5,3);
+    }
     if(open){
       m.diamond(mark,0,4.54,.71,.265,.422,3);
       // Каждый зал владеет половиной коридора. В середине сетки стыкуются.
       const len=d.other?d.length/2:1.26;
       m.box(0x716675,0,-.046,-len/2,3,.12,len,2);
+      if(d.royal){
+        m.box(0xa11921,0,.026,-len/2,1.98,.017,len,4);
+        for(const s of [-1,1])m.box(gold,s*.92,.038,-len/2,.055,.009,len,5);
+      }
       m.box(0x3e3346,0,4.63,-len/2,3,.16,len,2);
       for(const s of [-1,1]){
         m.box(col,s*1.6,2.28,-len/2,.2,4.56,len,1);
@@ -6596,8 +6996,83 @@ const Models=(()=>{
       }
     });
   }
-  function hall(scene){
+// Участки по 4×4 перекрёстка создаются по мере приближения камеры.
+  function passages(scene,chunk){
+    const m=new Mesh(),{room:r,look,floor}=scene;
+    const {stone,cloth,light}=Dungeon.depths[floor],high=5.84;
+    const half=r.radius,length=r.span-half;
+    function slab(near,far){
+      m.face(stone,[-half,0,near],[half,0,near],[half,0,far],[-half,0,far],2);
+      m.face(0x41384a,[-half,high,far],[half,high,far],[half,high,near],[-half,high,near],1);
+    }
+    for(const t of chunk.tiles){
+      const {x,y,gate:d}=t;
+      m.group(x,0,y,0,1,()=>slab(half,-half));
+      for(const [dx,dy] of [[0,-1],[1,0],[0,1],[-1,0]]){
+        const opening=t.exits.some(([a,b])=>a===dx&&b===dy);
+        m.group(x,0,y,Math.atan2(-dx,-dy),1,()=>{
+          if(d&&d.dx===dx&&d.dy===dy){
+            const end=half+d.recess;
+            if(d.recess){
+              slab(-half,-end);
+              const mini=d.kind==="mini",z=-half-d.recess/2;
+              if(mini)m.box(0x502673,0,.006,z,1.94,.01,d.recess,4);
+              for(const s of [-1,1]){
+                const u=s*half;
+                m.face(stone,[u,0,-half],[u,0,-end],[u,high,-end],[u,high,-half],1);
+                m.box(iron,s*(half-.04),.18,z,.078,.36,d.recess);
+                m.box(brass,s*(half-.05),.39,z,.076,.061,d.recess);
+                if(mini){
+                  const color=0xc491ff;
+                  m.box(color,s*.98,.014,z,.041,.013,d.recess,3);
+                  m.box(brass,s*(half-.11),2,z,.17,4,.34,5);
+                  m.box(color,s*(half-.22),2,z,.069,2.4,.11,3);
+                }
+              }
+            }
+            m.group(0,0,-end,0,1,()=>gate(m,d,!d.locked,high,stone,look,cloth));
+          }else if(!opening){
+            m.face(stone,[-half,0,-half],[half,0,-half],[half,high,-half],[-half,high,-half],1);
+            m.box(iron,0,.18,-half+.04,half*2,.36,.078);
+            m.box(brass,0,.39,-half+.04,half*2,.062,.07);
+          }else{
+            slab(-half,-r.span);
+            for(const s of [-1,1]){
+              const u=s*half,z=-half-length/2;
+              m.face(stone,[u,0,-half],[u,0,-r.span],[u,high,-r.span],[u,high,-half],1);
+              m.box(iron,s*(half-.04),.18,z,.078,.36,length);
+              m.box(brass,s*(half-.04),.39,z,.07,.062,length);
+              m.box(iron,s*(half-.05),3.8,z,.105,.23,length);
+              m.box(steel,s*(half-.07),1.96,-half-.19,.13,3.94,.34,1);
+              m.box(brass,s*(half-.1),3.51,-half-.19,.2,.17,.42);
+              m.box(steel,s*(half-.22),4.14,-half-.19,.44,.49,.33,1);
+            }
+            m.box(iron,0,4.88,-half-.19,half*2,1.02,.37,1);
+            if(d){
+              const mini=d.kind==="mini";
+              if(mini)m.box(0x502673,0,.006,-r.span/2,1.94,.01,r.span,4);
+              const tint=mini?0xc68cff:d.cleared?0x72d9ff:0x68fcd2;
+              for(const s of [-1,1]){
+                m.box(tint,s*.98,.016,-r.span/2,.048,.015,r.span,3);
+                m.box(tint,s*(half-.135),2.38,-half+.02,.06,1.87,.08,3);
+              }
+            }
+          }
+        });
+      }
+      if(t.crack)fissure(m,t.crack);
+      if(t.lamp){
+        const q=t.lamp;
+        m.post(iron,q.x,1.29,q.y,.065,.69,.102,6);
+        m.post(gold,q.x,1.9,q.y,.09,.16,.19,7,5);
+        m.post(light,q.x,2.06,q.y,.138,.55,0,7,3);
+      }
+    }
+    return m.buffer();
+  }
+  function hall(scene,chunk){
     if(scene.camp)return Camp.hall(scene);
+    if(scene.room.network)return passages(scene,chunk);
     const m=new Mesh(), {room:r,look,floor,template}=scene;
     const {width:w,height:h,cx,cy,grid}=r,high=template.boss?13:9;
     const {stone:col,cloth:rug,light}=Dungeon.depths[floor];
@@ -6681,10 +7156,10 @@ const Models=(()=>{
     }
     for(const q of r.hangings)m.group(q.x,0,q.y,q.yaw,1,()=>banner(m,0,4.76,0,look.wall,rug));
     byWall(m,r.relic,look.relic);
-    r.storage.forEach((s,i)=>byWall(m,s,(look.relic+i+1)%4));
+    if(!r.bonus)r.storage.forEach((s,i)=>byWall(m,s,(look.relic+i+1)%4));
     if(scene.preview){
       if(template.secret&&scene.drops.length)treasure(m,cx,cy);
-      if(!scene.taken)byWall(m,r.supply,look.stock);
+      for(const item of scene.supplies)byWall(m,item.slot?r.storage[item.slot-1]:r.supply,item.stock);
       for(const q of r.lamps)m.post(0xff9b35,q.x,2.04+look.lamp*.12,q.y,.22,.59,0,6,3);
     }
     return m.buffer();
@@ -6702,6 +7177,15 @@ const Models=(()=>{
   function actors(scene){
     const m=moving.reset(), {room:r,time,look,taken}=scene;
     if(scene.camp){Camp.actors(m,time,scene.lit);return m.buffer()}
+    if(scene.navigation)for(const {x,y,dx,dy} of scene.navigation.arrows){
+      if(Math.hypot(x-scene.player.x,y-scene.player.y)>22)continue;
+      m.group(x,.049,y,Math.atan2(-dx,-dy),1,()=>{
+        for(const s of [-1,1]){
+          m.face(0xffbf55,[0,0,-.32],[s*.38,0,.053],[s*.38,0,.17],[0,0,-.16],3);
+          m.face(0xffdc87,[0,0,.03],[s*.22,0,.24],[s*.22,0,.31],[0,0,.12],3);
+        }
+      });
+    }
     for(const pile of scene.drops){
       const {x,y}=pile;
       if(scene.template.secret)treasure(m,x,y);
@@ -6725,10 +7209,13 @@ const Models=(()=>{
         });
       }
     }
-    if(!taken){
-      byWall(m,r.supply,look.stock);
-      m.group(r.supply.x,1.98+.09*Math.sin(time*3),r.supply.y,time*2,1,()=>{
-        m.diamond([0x61ffaf,0xff9632,0x68c5ff][look.item],0,0,0,.23,.39,3);
+    for(const item of scene.supplies??[]){
+      const spot=item.slot?r.storage[item.slot-1]:r.supply;
+      byWall(m,spot,item.stock);
+      m.group(spot.x,2.04+.13*Math.sin(time*2.8+item.slot),spot.y,time*1.95,1,()=>{
+        const tint=0xffd05b;
+        m.post(tint,0,-.074,0,.044,.38,.093,4,3);
+        m.box(tint,0,-.214,0,.112,.116,.112,3);
       });
     }
     for(const q of r.lamps){
@@ -7266,19 +7753,25 @@ function makeRenderer(canvas) {
     c.fillStyle=color;c.textAlign=align;
     c.font='bold '+size+'px system-ui';c.fillText(Locale.text(msg),x,y,W-28);
   }
-  function hallMesh(zone){
-    let mesh=halls.get(zone);
+  function hallMesh(zone,chunk){
+    const key=chunk??zone;
+    let mesh=halls.get(key);
     if(!mesh){
-      const data=Models.hall(zone);
+      const data=Models.hall(zone,chunk);
       mesh={buf:gl.createBuffer(),size:data.length};
       gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buf);
       gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
-      halls.set(zone,mesh);
+      halls.set(key,mesh);
     }
     return mesh;
   }
   function drawHall(zone,camera,y,mapped){
-    const r=zone.room,mesh=hallMesh(zone);
+    const r=zone.room;
+    if(r.network&&(!r.lampOrigin||Math.hypot(r.lampOrigin.x-camera.x,r.lampOrigin.y-camera.y)>2)){
+      const squared=q=>(q.x-camera.x)**2+(q.y-camera.y)**2;
+      r.lamps=r.lights.slice().sort((a,b)=>squared(a)-squared(b)).slice(0,8);
+      r.lampOrigin={x:camera.x,y:camera.y};
+    }
     gl.uniform1i(u.mapped,mapped?1:0);
     const a=Math.sin(camera.a),b=Math.cos(camera.a),l=Math.sin(camera.pitch),k=Math.cos(camera.pitch);
     gl.uniformMatrix3fv(u.view,false,[b,0,a,-a*l,k,b*l,a*k,l,-b*k]);
@@ -7286,15 +7779,25 @@ function makeRenderer(canvas) {
     gl.uniform1f(u.lampPower,zone.template.secret?.43:1);
     gl.uniform3fv(u.lights,r.lamps.flatMap(l=>[l.x,l.h??2.41+zone.look.lamp*.12,l.y]));
     gl.uniform2f(u.middle,r.cx,r.cy);
-    const shadows=zone.camp?[]:[zone.taken?-2:r.supply.x,r.supply.y,.84,r.relic.x,r.relic.y,.84];
-    for(const obj of r.storage||[])shadows.push(obj.x,obj.y,.84);
+    const shadows=zone.camp||r.network?[]:[zone.taken?-2:r.supply.x,r.supply.y,.84,r.relic.x,r.relic.y,.84];
+    for(const [i,obj] of (r.storage||[]).entries())
+      if(!r.bonus||zone.supplies.some(item=>item.slot===i+1))shadows.push(obj.x,obj.y,.84);
     for(const m of zone.enemies||[]){
       if(mapped&&m.altitude>.2)continue;
       shadows.push(m.x,m.y,m.boss ? .53 : m.mini ? .48/m.radius**2 : 1.55/(m.size??1)**2);
     }
     gl.uniform1i(u.shadowCount,shadows.length/3);
     if(shadows.length)gl.uniform3fv(u.shadows,shadows);
-    paint(mesh.buf,mesh.size);
+    if(r.network){
+      for(const chunk of r.groups){
+        if(Math.abs(chunk.x-camera.x)>79||Math.abs(chunk.y-camera.y)>79)continue;
+        const mesh=hallMesh(zone,chunk);
+        paint(mesh.buf,mesh.size);
+      }
+    }else{
+      const mesh=hallMesh(zone);
+      paint(mesh.buf,mesh.size);
+    }
   }
   function render(scene){
     if(bar)bar.classList.toggle("resting",scene.restTime>0);
@@ -7315,16 +7818,17 @@ function makeRenderer(canvas) {
     const y=Movement.eye(p),zoom=1-.055*p.run-.095*p.low+p.aim*(slot===0?.48:.29);
     // Используем одни и те же вершины для тени и для видимой модели.
     const actors=upload(Models.actors(scene));
-    if(!scene.camp)depth?.draw(scene,actors);
+    if(!scene.camp&&!r.network)depth?.draw(scene,actors);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform1f(u.t,time);gl.uniform1f(u.flash,flash);gl.uniform1i(u.weapon,0);
     gl.uniform1f(u.zoom,zoom);
     targets(enemies);
     for(const neighbor of scene.nearby){
+      if(r.network&&Math.hypot(neighbor.door.x-p.x,neighbor.door.y-p.y)>51)continue;
       const pose=Passages.transform(neighbor.door,p);
       drawHall(neighbor,{...pose,pitch:p.pitch},y);
     }
-    drawHall(scene,p,y,!!depth&&!scene.camp);
+    drawHall(scene,p,y,!!depth&&!scene.camp&&!r.network);
     paint(dynamic,actors);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.uniform3f(u.eye,0,0,0);
@@ -7384,7 +7888,10 @@ function makeRenderer(canvas) {
     }
     const offset=mobile?Math.round((W<=H?Math.min(canvas.clientHeight*.41,100+Math.min(61,canvas.clientWidth*.12)*3.1):62)*W/canvas.clientWidth):0;
     const boss=enemies.find(m=>m.boss||m.mini);
-    if(!scene.camp&&!(mobile&&boss))label(scene.template.secret?"ТАЙНАЯ КОМНАТА":
+    if(r.network){
+      const {won,done,need}=scene.progress;
+      label(won?"Арена открыта":done>=need?"Путь к мини-боссу":("Зачищено "+done+" / "+need),mobile?21:30,topInset+(mobile?78:29),22,"#ffe4b2");
+    }else if(!scene.camp&&!(mobile&&boss))label(scene.template.secret?"ТАЙНАЯ КОМНАТА":
       !enemies.length?"ЗАЛ ЗАЧИЩЕН":"ВРАГОВ   "+(enemies.length+scene.waiting),mobile?21:30,topInset+(mobile?78:29),22,"#ffe4b2");
     if(scene.goldTime>0&&scene.ammoGain){
       const top=topInset+(mobile?120:62);
@@ -7431,6 +7938,7 @@ function makeRenderer(canvas) {
       const options=[];
       for(const d of r.doors){
         const {along,across}=Passages.position(d,p);
+        if(r.network&&(along>d.length+1.26||Math.hypot(along,across)>19))continue;
         const forward=a*d.dx-b*d.dy;
         if(along>-.75 && Math.abs(across)<1.5 && forward>.12){
           options.push({score:2,d});
@@ -7448,7 +7956,7 @@ function makeRenderer(canvas) {
         c.font="bold 22px system-ui";
         const w=c.measureText(txt).width+44;
         c.fillStyle="#0d0a18d9";c.fillRect((W-w)/2,H-offset-82,w,46);
-        label(txt,W/2,H-offset-52,22,door.kind==="secret"?"#ffdb7c":door.kind==="side"||door.kind==="loop"?
+        label(txt,W/2,H-offset-52,22,door.kind==="boss"?"#ff7053":door.kind==="mini"?"#e8c1ff":door.kind==="secret"?"#ffdb7c":door.kind==="side"||door.kind==="loop"?
           "#e8c1ff":door.kind==="back"||door.kind==="up"?"#95dcff":"#91ffd1","center");
       }
     }
@@ -7522,7 +8030,7 @@ function makeRenderer(canvas) {
 
 </script>
 <script>
-function openMap(game){
+function openMap(game,scene){
   const D=Dungeon,$=id=>document.getElementById(id);
   const name=id=>window.SiteUI?.names?D.template(id).name:"Зал № "+id;
   const controls=$("levels"), chart=$("chart");
@@ -7539,8 +8047,9 @@ function openMap(game){
     const current=id===game.current, done=game.cleared.includes(id);
     $("hallName").textContent=name(id)+(current?(game.camp?"  ·  Вы на привале":"  ·  Вы здесь"):"")+(done?"  ·  Зачищено":"");
     const look=game.history[id];
-    $("now").textContent="Сейчас — "+(D.hasSupplies(game,id)?describe(look):
-      D.ornaments[look.wall]+"  ·  "+(game.taken.includes(id)?"Припасы собраны":"Припасов нет"));
+    const stock=D.suppliesIn(game,id);
+    $("now").textContent="Сейчас — "+(stock.length?stock.map(s=>D.supplies[s.stock]+" · "+D.contents[s.item]).join(" / "):
+      D.ornaments[look.wall]+"  ·  "+(game.taken.some(key=>key%1000===id)?"Припасы собраны":"Припасов нет"));
     $("then").textContent=game.before[id]?"Прошлый забег — "+describe(game.before[id]):
       game.number===1?"":"В прошлом забеге этого зала не было.";
     for(const b of chart.querySelectorAll("button"))b.setAttribute("aria-pressed",String(Number(b.dataset.id)===id));
@@ -7548,40 +8057,66 @@ function openMap(game){
   function show(level){
     const f=game.floors[level];
     const halls=D.halls(f);
-    $("domain").textContent="Этаж "+D.level(game,level)+(f.maze?" · Лабиринт":"")+
-      " · Зачищено "+halls.filter(id=>game.cleared.includes(id)).length+" из "+halls.length;
+    const {mini,won,need,done}=D.progress(game,f);
+    $("domain").textContent="Этаж "+D.level(game,level)+" · Зачищено "+halls.filter(id=>game.cleared.includes(id)).length+" из "+halls.length+
+      " · "+(won?"Арена открыта":done>=need?"Мини-босс":"До мини-босса — "+(need-done));
     for(const [i,b] of [...controls.children].entries())b.setAttribute("aria-pressed",String(i===level));
     chart.replaceChildren();
     const ns="http://www.w3.org/2000/svg";
     const svg=document.createElementNS(ns,"svg");
     svg.setAttribute("viewBox","0 0 600 320");svg.setAttribute("aria-hidden","true");chart.append(svg);
-    const cells=D.mapCells(f),bounds=D.mapBounds(cells);
-    const x=r=>44+512*(r.x-bounds.left)/(bounds.width-1);
-    const y=r=>36+248*(r.y-bounds.top)/(bounds.height-1);
-    chart.style.setProperty("--room-size",bounds.height>4?"8%":"10%");
-    function link(a,b,kind){
-      const side=kind!=="main";
-      const line=document.createElementNS(ns,"line");
-      for(const [key,value] of Object.entries({x1:x(a),y1:y(a),x2:x(b),y2:y(b),"stroke-width":4,stroke:side?"#c596ee":"#c3a379"})){
-        line.setAttribute(key,value);
-      }
-      if(side)line.setAttribute("stroke-dasharray","7 6");
-      svg.append(line);
+    const layout=D.network(game,f),cells=layout.rooms;
+    const px=x=>22+(x+1)*556/(layout.width+1),py=y=>14+(y+1)*292/(layout.height+1);
+    const x=r=>px(r.x),y=r=>py(r.y);
+    chart.style.setProperty("--room-size","6.8%");
+    const at=id=>{const c=layout.byId.get(id);return x(c)+","+y(c)};
+    const draw=(d,color,size)=>{
+      const path=document.createElementNS(ns,"path");
+      path.setAttribute("fill","none");path.setAttribute("stroke",color);
+      path.setAttribute("stroke-width",size);path.setAttribute("stroke-linecap","round");
+      path.setAttribute("stroke-linejoin","round");path.setAttribute("d",d);
+      svg.append(path);return path;
+    };
+    const roads=layout.edges.map(([a,b])=>"M"+at(a)+"L"+at(b)).join("");
+    draw(roads,"#352b2f",7);draw(roads,"#947e6a",3.1);
+    const route=draw("","#ffbf5b",4.8);
+    let origin=layout.byId.has(game.current)?game.current:f.main[0].id;
+    const here=level===D.floorOf(game,game.current);
+    if(here&&(scene?.room.network||game.current<0)){
+      const p=scene.player;
+      const pos=game.current<0?layout.vault:{x:(p.x-.5)/layout.step-2,y:(p.y-.5)/layout.step-2};
+      const dist=c=>(c.x-pos.x)**2+(c.y-pos.y)**2;
+      origin=layout.points.reduce((a,b)=>dist(a)<dist(b)?a:b).id;
+      const pin=draw("M0 -10 L7 7 L0 4 L-7 7 Z","#2a1709",2.5);
+      pin.setAttribute("fill","#ffdb76");
+      pin.setAttribute("transform","translate("+x(pos)+" "+y(pos)+") rotate("+p.a*180/Math.PI+")");
     }
-    const byId=new Map(cells.map(c=>[c.id,c]));
-    for(const [a,b,kind] of D.links(f))link(byId.get(a),byId.get(b),kind);
+    function select(id){
+      inspect(id);
+      if(here&&scene&&!game.camp){
+        scene.destination=id===scene.destination||id===game.current?undefined:id;
+      }
+      if(here&&scene?.room.network){
+        Passages.guide(scene);
+        route.setAttribute("d","M"+scene.navigation.path.map(at).join("L"));
+        return;
+      }
+      route.setAttribute("d","M"+D.trail(layout,origin,id).map(at).join("L"));
+    }
     for(const r of cells){
       const {id}=r;
-      const b=button(chart,id===f.boss?"♛":String(id).padStart(2,"0"),()=>inspect(id));
-      b.setAttribute("aria-label",name(id)+(id===game.current?", вы здесь":"")+(game.before[id]?", знакомый зал":""));
+      const b=button(chart,id===f.boss?"♛":id===mini?"⚔":String(id).padStart(2,"0"),()=>select(id));
+      b.dataset.mini=id===mini;
+      b.setAttribute("aria-label",(id===f.boss?"Арена босса":id===mini?"Мини-босс":name(id))+(id===game.current?", вы здесь":"")+(game.before[id]?", знакомый зал":""));
       b.dataset.id=id;b.dataset.current=id===game.current;b.dataset.boss=id===f.boss;
       b.dataset.old=Boolean(game.before[id]);b.dataset.cleared=game.cleared.includes(id);
       b.style.left=(x(r)/6)+"%";b.style.top=(y(r)/3.2)+"%";
     }
-    if(game.current<0&&level===D.floorOf(game,game.current)){
+    if((game.current<0||scene?.room.network)&&here){
+      if(scene?.navigation)route.setAttribute("d","M"+scene.navigation.path.map(at).join("L"));
       $("hallName").textContent="Выбери зал на карте";
       $("now").textContent=$("then").textContent="";
-    }else inspect(byId.has(game.current)?game.current:f.main[0].id);
+    }else inspect(origin);
   }
   game.floors.forEach((f,i)=>{
     const b=button(controls,String(D.level(game,i)),()=>show(i));
@@ -7675,7 +8210,7 @@ const Inventory=(()=>{
     });
     const any=game.gold||!pouch.hidden||game.inventory.some(n=>n>0)||game.ammo.reserve.some(n=>n>0);
     dialog.querySelector(".bag-note").textContent=message||(!any&&!game.active.length ?
-      "Ищите у стен припасы с парящим кристаллом." : pouch.hidden?
+      "Ищите припасы под парящим знаком «!»." : pouch.hidden?
         "Золото можно потратить на привале между этажами." : "Зачарования сохраняются до конца забега. Снять их можно на алтаре.");
     if(previous>=0&&buttons[previous].disabled)close.focus({preventScroll:true});
   }
@@ -7902,7 +8437,8 @@ const Locale=(()=>{
     ["К привалу","To camp"],
     ["Привал","Camp"],
     ["Зал №","Room #"],
-    ["Золотой контур — ваш зал","Gold outline — your room"],
+    ["Выбери зал для маршрута","Select a room for directions"],
+    ["До мини-босса","Rooms until mini-boss"],
     ["Зелёный — зачищен","Green — cleared"],
     ["Знакомый зал","Familiar room"],
     ["Босс","Boss"],
@@ -7922,6 +8458,15 @@ const Locale=(()=>{
     ["Спуск на следующий этаж","Descend to the next floor"],
     ["Вернуться этажом выше","Return to the floor above"],
     ["Боковой проход","Side passage"],
+    ["Арена босса · Победи мини-босса","Boss gate · Defeat the mini-boss"],
+    ["Мини-босс · Зачисти 8 залов","Mini-boss · Clear 8 halls"],
+    ["Арена открыта","Arena unlocked"],
+    ["Путь к мини-боссу","Path to the mini-boss"],
+    ["Арена босса","Boss arena"],
+    ["Мини-босс","Mini-boss"],
+    ["Боевой зал","Combat hall"],
+    ["Вход на этаж","Floor entrance"],
+    ["В лабиринт","Into the maze"],
     ["Лабиринт","Labyrinth"],
     ["Перекрёсток","Crossroads"],
     ["Обходной путь","Alternate route"],
@@ -7989,6 +8534,12 @@ const Locale=(()=>{
     ["Бочки","Barrels"],
     ["Ящики","Crates"],
     ["Амфоры","Amphorae"],
+    ["Мешки","Sacks"],
+    ["Дорожный ранец","Travel pack"],
+    ["Плетёная корзина","Wicker basket"],
+    ["Ларец лекаря","Healer’s case"],
+    ["Железный сейф","Iron safe"],
+    ["Котёл","Cauldron"],
     ["Знамёна","Banners"],
     ["Щиты","Shields"],
     ["Цепи","Chains"],
@@ -8016,7 +8567,7 @@ const Locale=(()=>{
     ["Бак полон","Tank full"],
     ["Заряжено","Loaded"],
     ["Есть бензин","Fuel left"],
-    ["Ищите у стен припасы с парящим кристаллом.","Look for supplies marked by floating crystals near the walls."],
+    ["Ищите припасы под парящим знаком «!».","Look for supplies under a floating exclamation mark."],
     ["Золото можно потратить на привале между этажами.","Spend gold at camp between floors."],
     ["Зачарования сохраняются до конца забега. Снять их можно на алтаре.","Enchantments last for the run. Remove them at the altar."],
     ["Пулемёт","Machine gun"],
@@ -8362,17 +8913,17 @@ window.SiteUI=(()=>{
       ["Take aim",touch?"Hold the red button and drag to aim while attacking. Tap the scope to zoom. Aim assist helps the machine gun and shotgun.":"Left click or hold F to attack. Hold the right mouse button to aim the machine gun or shotgun."],
       ["Switch weapons",touch?"Tap one of the four weapons below. Tap the circular arrow to reload or refuel. The sword needs no ammo.":"Use 1–4 or the wheel to switch weapons. Press R to reload or refuel. The sword needs no ammo."],
       ["Dodge",touch?"Move out of glowing circles. Tap the up arrow to jump or the sliding figure to slide. Clear the hall and walk through an open arch.":"Step out of glowing circles. Jump with Space or slide with C. Clear the hall and walk through an open arch."],
-      ["Stock up",touch?"Walk up to crystals, gold and runes. Open Bag to use supplies. Map shows cleared rooms. Tap Pause for settings.":"Walk up to crystals, gold and runes. Use Tab for inventory, M for the map and Esc for settings in the pause menu."],
+      ["Stock up",touch?"Look for floating exclamation marks, gold and runes. Distant halls have extra supplies. Open Bag to use supplies. Map shows cleared rooms. Tap Pause for settings.":"Look for floating exclamation marks, gold and runes. Distant halls have extra supplies. Use Tab for inventory, M for the map and Esc for settings in the pause menu."],
       ["Make camp","After a boss, rest on the hay, trade or enchant a weapon. Use the fire to set a checkpoint, save to a slot or recover lost lives for 35 gold. Three deaths start a new run."],
-      ["Labyrinths and secrets","Purple arches lead to alternate routes. Floors 2 and 8 in the campaign and every even floor in Endless have extra loops. Shoot cracked walls to find hidden rooms."]
+      ["Labyrinths and secrets","Gold arrows guide you to the next hall. Pick a room on the map to change the route. Clear 8 halls to open both violet gates to the mini-boss. Defeat it to unlock the red crown gate. Shoot cracked walls in dead ends."]
     ]:[
       ["Движение",touch?"Веди левый джойстик до края, чтобы бежать. Проведи пальцем по залу, чтобы повернуть камеру.":"Ходи клавишами WASD. Зажми Shift, чтобы бежать. Поворачивай камеру мышью или стрелками."],
       ["Прицел и огонь",touch?"Зажми красную кнопку для атаки. Двигай палец по ней, чтобы вести огонь на ходу. Кнопка прицела приближает цель. Помощь работает с пулемётом и дробовиком.":"Нажми левую кнопку мыши или F для атаки. Зажми правую кнопку, чтобы прицелиться из пулемёта или дробовика."],
       ["Смена оружия",touch?"Коснись одного из четырёх видов оружия внизу. Круговая стрелка заряжает оружие или заправляет пилу. Для меча патроны не нужны.":"Выбирай оружие клавишами 1–4 или колёсиком. Нажми R для перезарядки или заправки. Для меча патроны не нужны."],
       ["Уклонение",touch?"Выбегай из светящихся кругов. Стрелка вверх отвечает за прыжок, фигурка рядом — за подкат. После зачистки пройди через открытую арку.":"Выбегай из светящихся кругов. Пробел отвечает за прыжок, C — за подкат. После зачистки пройди через открытую арку."],
-      ["Припасы",touch?"Подходи к кристаллам, монетам и рунам. Открой сумку, чтобы использовать припасы. На карте видны зачищенные залы. Настройки доступны в паузе.":"Подходи к кристаллам, монетам и рунам. Tab открывает инвентарь, M — карту. Настройки доступны в меню паузы по Esc."],
+      ["Припасы",touch?"Собирай припасы под знаком «!», монеты и руны. В дальних залах запасов больше. Открой сумку, чтобы использовать припасы. На карте видны зачищенные залы. Настройки доступны в паузе.":"Собирай припасы под знаком «!», монеты и руны. В дальних залах запасов больше. Tab открывает инвентарь, M — карту. Настройки доступны в меню паузы по Esc."],
       ["Привал","После босса отдохни на сене, загляни к торговцу или алтарю. Костёр даёт точку возрождения, позволяет выбрать слот сохранения и вернуть жизни за 35 монет. После трёх смертей начнётся новый забег."],
-      ["Лабиринты и тайники","Фиолетовые арки ведут в обход. В кампании больше развилок на 2-м и 8-м этажах, в бесконечном режиме — на каждом чётном. Выстрели в трещину в кладке, чтобы открыть тайник."]
+      ["Лабиринты и тайники","Золотые стрелки ведут к следующему залу. Выбери цель на карте, чтобы сменить маршрут. Зачисти 8 залов, чтобы открыть две фиолетовые арки к мини-боссу. Победи его, и откроются красные ворота с короной. В тупиках стреляй по трещинам."]
     ];
     return pages;
   }
@@ -8416,7 +8967,7 @@ window.SiteUI=(()=>{
       ["Campaign","Each floor has its own defenders. Goblins occupy the extra labyrinth rooms on floor 2. Orcs guard those on floor 8. Only Endless mixes them in one squad."],
       ["Goblins and orcs","Small, fast goblins rush you in packs. Their hits are weak. Aim low and keep moving. Tall orcs throw spears and thrust up close. Dodge sideways or take cover behind a pillar."],
       ["Endless","Each cycle shuffles all ten locations without an immediate repeat. Enemies grow in number and health. Pick one upgrade per boss. Upgrades stack until the run ends."],
-      ["Supplies","Search for crystals near walls. Fire to interrupt a shotgun reload. A can lasts 20 seconds. You keep your loaded rounds between floors. The merchant sells ammo and has limited stock at each camp."],
+      ["Supplies","Check dead ends and look for the floating exclamation mark. Fire to interrupt a shotgun reload. A can lasts 20 seconds. You keep your loaded rounds between floors. The merchant sells ammo and has limited stock at each camp."],
       ["At camp",touch?"Tap the action button near a station. Tap the purse in your bag to count your coins.":"Press E near a station. Hover over the purse in your inventory to count your coins."],
       ["Runes","Mages and mini-bosses have a 5% chance to drop a rune. The mini-boss rune adds 5% weapon damage. You can remove a rune at the altar for free. Only the sword can unleash a blade of light."],
       ["Saving","The run saves automatically on this device. Save at a campfire to keep a separate copy. Choose Load from the main menu to return to it."]
@@ -8424,7 +8975,7 @@ window.SiteUI=(()=>{
       ["Кампания","У каждого этажа свой отряд. В дополнительных комнатах лабиринта на 2-м этаже живут гоблины, на 8-м — орки. Вместе они встречаются только в бесконечном режиме."],
       ["Гоблины и орки","Маленькие гоблины быстро налетают стаей, но бьют слабо. Целься ниже и двигайся. Высокие орки метают копья и колют ими вблизи. Уходи в сторону или прячься за колонной."],
       ["Бесконечный режим","Все десять локаций идут в случайном порядке без повторов подряд. На каждом этаже врагов больше, а их здоровье растёт. За каждого босса выбери одно улучшение. Эффекты складываются до конца забега."],
-      ["Припасы","Ищи кристаллы у стен. Дробовик заряжается по одному патрону. Огонь прервёт зарядку. Канистры хватает на 20 секунд. При спуске патроны остаются в магазинах. Их можно докупить у торговца. Запас товаров ограничен на каждом привале."],
+      ["Припасы","Ищи парящий знак «!» у стен и в тупиках. Дробовик заряжается по одному патрону. Огонь прервёт зарядку. Канистры хватает на 20 секунд. При спуске патроны остаются в магазинах. Их можно докупить у торговца. Запас товаров ограничен на каждом привале."],
       ["В пещере",touch?"Нажми кнопку действия рядом с нужным местом. Чтобы узнать запас золота, коснись мешочка в сумке.":"Нажми E у нужного места. Чтобы узнать запас золота, наведи курсор на мешочек в инвентаре."],
       ["Руны","Шанс получить руну с мага или мини-босса — 5%. Руна мини-босса даёт оружию +5% к урону. На алтаре можно бесплатно снять руну. Световой клинок доступен только для меча."],
       ["Сохранение","Забег автоматически сохраняется на устройстве. У костра можно записать его в отдельный слот. Чтобы вернуться к нему, выбери «Загрузить» в главном меню."]
@@ -8673,6 +9224,10 @@ window.SiteUI=(()=>{
   game ||= D.start();
   function save() {
     fuelChanged=false;
+    if(scene?.room.network&&scene.template.id===game.current){
+      const {x,y,a,pitch}=scene.player;
+      game.position={x,y,a,pitch};
+    }
     const slot=D.endless(game)?endlessKey:key;
     runs.set(slot,game);
     try{localStorage.setItem(slot,JSON.stringify(game));localStorage.setItem(key+".mode",game.mode);return true}
@@ -8690,8 +9245,9 @@ window.SiteUI=(()=>{
     $("lives").textContent="♥".repeat(3-game.deaths)+"♡".repeat(game.deaths);
     $("lives").setAttribute("aria-label","Жизней осталось "+(3-game.deaths));
     $("title").textContent=site?.names?scene.template.name:site?.touch?"":scene.rules.name;
-    const stock=!game.camp&&D.hasSupplies(game)?[D.supplies[look.stock],D.contents[look.item]]:
-      [game.taken.includes(game.current)?"Припасы собраны":"Припасов нет"];
+    const first=scene.supplies?.[0];
+    const stock=first?[D.supplies[first.stock],D.contents[first.item]]:
+      [game.taken.some(key=>key%1000===game.current)?"Припасы собраны":"Припасов нет"];
     $("look").textContent=game.camp?"У костра, прилавка, алтаря или лежанки нажмите E":
       scene.template.secret?(scene.drops.length?"Подойди к сокровищу":"Сокровище собрано"):
       [D.ornaments[look.wall],...stock].join("  ·  ");
@@ -8701,7 +9257,7 @@ window.SiteUI=(()=>{
     $("bagCount").textContent=[...game.inventory,...game.ammo.reserve].reduce((sum,n)=>sum+n,0);
     $("mapKey").disabled=game.reward;
     $("bagKey").disabled=game.reward||game.finished||$("overlay").classList.contains("death")&&!$("overlay").hidden;
-    $("lose").disabled=game.finished||scene.template.secret||game.cleared.includes(game.current);
+    $("lose").disabled=game.finished||scene.template.secret||scene.room.network||game.cleared.includes(game.current);
     $("begin").hidden=!$("overlay").hidden;
   }
   function stop(keepMusic=false){
@@ -8805,18 +9361,30 @@ window.SiteUI=(()=>{
     raf=requestAnimationFrame(frame);
   }
   function pause(){
+    if(scene?.room.network)save();
     if(playing)modal("Пауза","Забег "+game.number+"  ·  "+floorLabel()+"  ·  "+scene.rules.name,[["Продолжить",start]]);
   }
   // Из уже зачищенного зала видны соседние комнаты. Бой начнётся за порогом.
   function surroundings(){
     scene.open=new Set(D.exits(game));
     scene.nearby=[];
+    scene.supplies=game.camp?[]:D.suppliesIn(game);
+    const f=game.floors[plan.floor];
+    if(plan.hub){
+      const accessible=new Set(D.accessible(game,f));
+      for(const d of plan.hub.room.doors){
+        d.locked=!accessible.has(d.to);d.cleared=game.cleared.includes(d.to);
+      }
+      scene.progress=D.progress(game,f);
+    }
     for(const door of scene.room.doors){
       if(!door.other||!scene.open.has(door.to))continue;
       const node=plan.nodes.get(door.to);
-      const open=new Set([game.current]);
+      if(scene.nearby.some(n=>n.room===node.room))continue;
+      const open=node.room.network?new Set(D.accessible(game,f)):new Set([game.current]);
       if(game.cleared.includes(node.id))for(const d of node.room.doors)open.add(d.to);
       scene.nearby.push({door,room:node.room,open,template:D.template(node.id),
+        supplies:D.suppliesIn(game,node.id),
         drops:node.id<0?D.piles({...game,current:node.id}):[],
         floor:scene.floor,look:game.history[node.id],taken:!D.hasSupplies(game,node.id),preview:true});
     }
@@ -8828,6 +9396,10 @@ window.SiteUI=(()=>{
     const template=D.template(game.current),room=plan.nodes.get(game.current).room,look=game.history[game.current];
     const enemies=[];
     const player=pose||{...room.start,...Movement.initial(),hp:game.health,a:0,pitch:game.camp?(game.checkpoint===game.current?-.27:.29):0};
+    if(!pose&&room.network&&game.position){
+      const {x,y,a,pitch}=game.position;
+      if([x,y,a,pitch].every(Number.isFinite)&&Passages.fits(room,true,x,y,.24))Object.assign(player,{x,y,a,pitch});
+    }
     action.hidden=true;
     scene={room,look,template:game.camp?{name:"Пещера у костра"}:template,enemies,taken:game.camp||!D.hasSupplies(game),active:game.active,
       camp:game.camp,lit:game.checkpoint===game.current,drops:D.piles(game),nextSpawn:enemies.length,enchant:game.enchant,blades:[],swing:0,
@@ -8836,6 +9408,7 @@ window.SiteUI=(()=>{
     Room.populate(scene,game);
     if(playing)Sound.score(scene);
     surroundings();
+    Passages.guide(scene);
     save();hud();
   }
   function finish(){
@@ -8860,8 +9433,12 @@ window.SiteUI=(()=>{
     if(game.finished){save();finish();return}
     if(door.other){
       Combat.recoil(scene,0,false);
-      const p=scene.player;
+      const p=scene.player,destination=scene.destination;
       roomAt(Movement.through(p,door));
+      if(scene.room.network&&destination!==undefined){
+        scene.destination=destination;
+        Passages.guide(scene);
+      }
     }else{
       gear.shell=gear.box=null;reloading=false;
       if(game.camp||scene.camp){Sound.motor();fire=pending=aimHeld=false;keys.delete("KeyF")}
@@ -8873,13 +9450,13 @@ window.SiteUI=(()=>{
           a:Math.atan2(-entry.dx,entry.dy)});
       }
     }
-    announce(game.camp?"Привал":scene.template.secret?(scene.drops.length?"Подойди к сокровищу":"Сокровище собрано"):
+    announce(game.camp?"Привал":scene.room.network?"Лабиринт":scene.template.secret?(scene.drops.length?"Подойди к сокровищу":"Сокровище собрано"):
       !door.other&&game.floors[plan.floor].maze?"Этаж "+D.level(game)+" · Лабиринт":
       site?.names?scene.template.name:door.other?(scene.enemies.length?"Ворота закрыты":"Зачищено"):"Этаж "+D.level(game),1.6);
     render(scene);
   }
   function death(){
-    if(game.finished||scene.template.secret||game.cleared.includes(game.current))return;
+    if(game.finished||scene.template.secret||scene.room.network||game.cleared.includes(game.current))return;
     const old=game;
     scene.player.hp=0;scene.damage=.35;
     render(scene);
@@ -9091,6 +9668,9 @@ window.SiteUI=(()=>{
     },room,scene.open.size>0);
     slideQueued=jumpQueued=false;
     if(door){cross(door);return}
+    if(scene.slot===3)Weapon.gripMotion(scene,dt);
+    else scene.hand=null;
+    if(room.network)Passages.guide(scene);
     if(scene.camp){
       const target=Camp.near(p);
       if(target!==scene.target||target&&action.hidden){
@@ -9115,13 +9695,17 @@ window.SiteUI=(()=>{
         game=next;scene.ammo=game.ammo;scene.drops=D.piles(game);save();hud();Sound.coins();
       }
     }
-    if(!scene.taken&&Math.hypot(p.x-room.supply.x,p.y-room.supply.y)<1.22){
-      const drop=D.loot(game);
-      game=D.take(game);scene.taken=true;scene.ammo=game.ammo;
+    for(const supply of scene.supplies){
+      const location=supply.slot?room.storage[supply.slot-1]:room.supply;
+      if(Math.hypot(p.x-location.x,p.y-location.y)>=1.22)continue;
+      const drop=D.loot(game,supply.key);
+      game=D.take(game,supply.key);scene.taken=!D.hasSupplies(game);scene.ammo=game.ammo;
+      scene.supplies=D.suppliesIn(game);
       const names=["Пулемёт","Дробовик","Канистра"];
       const found=drop.flatMap((n,i)=>n?[names[i]+" +"+n]:[]);
-      announce([D.contents[look.item],...found,site?.touch?"Сумка":"[Tab]"].join("   ·   "),2.5);
+      announce([D.contents[supply.item],...found,site?.touch?"Сумка":"[Tab]"].join("   ·   "),2.5);
       save();hud();
+      break;
     }
     let trigger=ready&&(pending||fire||keys.has("KeyF"));
     scene.assisted=!!(site?.touch&&site.assist&&ready&&(aimHeld||trigger)&&Combat.assist(scene,dt));
@@ -9303,7 +9887,7 @@ window.SiteUI=(()=>{
   };
   $("begin").onclick=()=>playing?pause():start();
   $("lose").onclick=death;
-  $("mapKey").onclick=()=>openPanel(()=>openMap(game));
+  $("mapKey").onclick=()=>openPanel(()=>openMap(game,scene));
   $("closeMap").onclick=closeMap;
   atlas.oncancel=e=>{e.preventDefault();closeMap()};
   function cameraHint(){
@@ -9392,6 +9976,7 @@ window.SiteUI=(()=>{
   });
   function background(){
     if(playing)pause();
+    else if(scene?.room.network){save();Sound.score(null)}
     else Sound.score(null);
   }
   function foreground(){
