@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="0.19.0">
+<meta name="version" content="0.20.0">
 <title>Разгром • Три жизни</title>
 <style>
 *{box-sizing:border-box}
@@ -52,7 +52,7 @@ kbd{font:600 13px ui-monospace,monospace;color:#f5d6a6}
 @media(max-width:530px){#levels{grid-template-columns:repeat(5,1fr)}#atlas{padding:12px}}
 #atlas button{padding:7px 12px}
 #atlas button[aria-pressed=true]{border-color:#fee3a8;background:#604125;color:#fff4db}
-#chart{position:relative;width:100%;max-width:clamp(340px,calc(187.5dvh - 675px),100%);margin:auto;aspect-ratio:6/3.2;background:radial-gradient(#39313e 1px,transparent 1px) center/18px 18px}
+#chart{position:relative;width:100%;max-width:clamp(340px,calc(187.5dvh - 675px),100%);margin:auto;aspect-ratio:6/3.2;background:radial-gradient(#988da133 1px,transparent 1px) center/18px 18px,radial-gradient(ellipse at 24% 26%,#35334388,transparent 54%),radial-gradient(ellipse at 78% 72%,#32304599,transparent 60%),#100f18;border-radius:4px;box-shadow:inset 0 0 25px #07061088}
 #chart svg{position:absolute;inset:0;width:100%;height:100%}
 #chart{container-type:inline-size}
 #chart button{position:absolute;transform:translate(-50%,-50%);width:var(--room-size,10%);aspect-ratio:1;padding:0;border:2px solid #a48d74;background:#28212a;line-height:1;font-family:Consolas,monospace;font-size:11px;font-size:clamp(10px,3.35cqw,17px)}
@@ -63,7 +63,7 @@ kbd{font:600 13px ui-monospace,monospace;color:#f5d6a6}
 #chart button[data-mini=true]{color:#ffdefe;background:#522860;border-color:#d48ffe;font-size:clamp(13px,4cqw,24px)}
 #chart button{font-size:clamp(9px,2.7cqw,15px)}
 #chart button[data-old=true]::after{content:"◆";color:#ec936e;font-size:11px;position:absolute;top:-3px;right:2px}
-#legend{font-size:13px;color:#c9b9b1;margin:7px 0 16px}
+#legend{font-size:13px;color:#c9b9b1;margin:7px 0 16px;text-wrap:balance}
 #compare{border-top:1px solid #514550;padding-top:12px;min-height:84px;font-size:14px}
 #compare strong{display:block;color:#ffcf95;font-size:16px;margin-bottom:3px}
 #then{color:#b5a9b5}
@@ -550,11 +550,11 @@ dialog{overscroll-behavior:contain}
     </div>
     <p id="start-error" role="alert"></p>
   </section>
-  <div class="edition">Версия 0.19.0</div>
-  <a id="windowsLink" href="https://chamomilo.github.io/razgrom/razgrom.exe?v=0.19.0" download="razgrom.exe" hidden>
+  <div class="edition">Версия 0.20.0</div>
+  <a id="windowsLink" href="https://chamomilo.github.io/razgrom/razgrom.exe?v=0.20.0" download="razgrom.exe" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Windows EXE
   </a>
-  <a id="androidLink" href="https://chamomilo.github.io/razgrom/android/?v=0.19.0" target="_blank" rel="noopener" hidden>
+  <a id="androidLink" href="https://chamomilo.github.io/razgrom/android/?v=0.20.0" target="_blank" rel="noopener" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Android APK
   </a>
 </div>
@@ -804,7 +804,7 @@ dialog{overscroll-behavior:contain}
   <div class="row" id="levels"></div>
   <div id="domain"></div>
   <div id="chart"></div>
-  <div id="legend">Выбери зал для маршрута　 ·　 Зелёный — зачищен　 ·　 ⚔ Мини-босс　 ·　 ♛ Босс</div>
+  <div id="legend">Коридоры открываются по мере исследования · Выбери зал для маршрута · Зелёный — зачищен · ⚔&nbsp;Мини-босс · ♛&nbsp;Босс</div>
   <div id="compare" aria-live="polite"><strong id="hallName"></strong><div id="now"></div><div id="then"></div></div>
 </dialog>
 <script>
@@ -974,7 +974,7 @@ const Dungeon = ((A) => {
   ];
   const lifeCost=35;
   const travelState=()=>({camp:false,checkpoint:null,revivals:0,health:100,gold:0,drops:[],purchases:[0,0,0],sales:{},
-    base:0,carry:null,boosts:upgrades.map(()=>0),reward:false,defeated:[],sentries:[],
+    base:0,carry:null,boosts:upgrades.map(()=>0),reward:false,defeated:[],sentries:[],explored:{},
     runes:runes.map(()=>0),enchant:[null,null,null,null]});
   const emptyBag = () => ({inventory:contents.map(()=>0),active:[]});
   const names = ["Склеп", "Бастион", "Часовня", "Ротонда", "Галерея", "Арсенал"];
@@ -1220,13 +1220,18 @@ const Dungeon = ((A) => {
   // Между центрами соседних залов 60 м. Даже крупнейшая арена помещается
   // внутри зарезервированного квадрата и не перекрывает внешние ходы.
   const tunnel=f=>300+f.boss;
-  const patrolCount=12;
-  const sentryId=(room,spawn)=>room*100+spawn;
+  // Рост от абсолютной глубины, включая новые десятки бесконечного режима.
+  // Округление только один раз, чтобы дробные прибавки не терялись.
+  const patrolCount=(game,index=floorOf(game,game.current))=>
+    Math.min(Number.MAX_SAFE_INTEGER,Math.round(12*1.125**(level(game,index)-1)));
+  const patrolLimit=64;
+  const sentryId=(room,spawn)=>room+"/"+spawn;
   const networks=new WeakMap();
   function network(game,f){
     const seed=(game.seed^Math.imul(f.boss,0x21f0aaad)^Math.imul(f.path,0x735a2d97)^(endless(game)?0x762d8ad1:0))>>>0;
+    const population=patrolCount(game,game.floors.findIndex(other=>other.boss===f.boss));
     const cached=networks.get(f);
-    if(cached?.seed===seed)return cached;
+    if(cached?.seed===seed&&cached.population===population)return cached;
     const pick=random(seed),width=29,height=21;
     const mini={id:f.main.at(-1).id,x:width-7,y:height-3},boss={id:f.boss,x:width-3,y:height-3};
     // Восемь залов по ходу движения с северо-запада на юго-восток.
@@ -1367,8 +1372,7 @@ const Dungeon = ((A) => {
     const detours=mouths.filter(m=>!preferred.has(m.cell.id)&&m.cell!==mini)
       .sort((a,b)=>distance.get(b.point)-distance.get(a.point));
     const stores=new Set(detours.slice(0,2).map(m=>m.cell.id));
-    // Три поста по дороге к мини-боссу. Остальные распределяем по ответвлениям,
-    // выбирая наиболее удалённые от занятых точек перекрёстки.
+    // Сохраняем первые 12 мест. Каждый четвёртый новый пост ближе к основной дороге.
     const patrol=random(seed^0x7d125ce);
     const road=spine.map(([a])=>grid.get(a)).filter(q=>!removed.has(q.id)&&!protectedPoints.has(q));
     const sample=list=>list[patrol(list.length)];
@@ -1377,17 +1381,21 @@ const Dungeon = ((A) => {
     const offRoad=points.filter(q=>!protectedPoints.has(q)&&distance.get(q)>=2);
     const distance2=(p,q)=>(p.x-q.x)**2+(p.y-q.y)**2;
     const spread=offRoad.map(q=>({q,d:Math.min(...posts.map(p=>distance2(p,q)))}));
-    while(posts.length<patrolCount){
+    const main=road.slice(2,-2).map(q=>({q,d:Math.min(...posts.map(p=>distance2(p,q)))}));
+    while(posts.length<Math.min(patrolLimit,population)){
       let best=-1,post;
-      for(const {q,d} of spread){
+      const onRoad=posts.length>=12&&posts.length%4===0&&main.some(e=>e.d>0);
+      for(const {q,d} of onRoad?main:spread){
         if(!d)continue;
-        const score=d+patrol(9);
+        const score=d+patrol(posts.length<12?9:2);
         if(score>best){best=score;post=q}
       }
+      if(!post)break;
       posts.push(post);
       for(const entry of spread)entry.d=Math.min(entry.d,distance2(post,entry.q));
+      for(const entry of main)entry.d=Math.min(entry.d,distance2(post,entry.q));
     }
-    const result={seed,width,height,step:15,points,rooms,mouths,edges,byId,ends,vault,passage,mini,boss,stores,posts};
+    const result={seed,width,height,step:15,points,rooms,mouths,edges,byId,ends,vault,passage,mini,boss,stores,posts,population};
     networks.set(f,result);
     return result;
   }
@@ -1651,7 +1659,7 @@ const Dungeon = ((A) => {
     if(room<0||game.camp||game.finished||game.drops.some(c=>c.room===room&&c.spawn===spawn))return game;
     if(template(room).tunnel){
       const id=sentryId(room,spawn);
-      if(!Number.isInteger(spawn)||spawn<0||spawn>=patrolCount||game.sentries.includes(id))return game;
+      if(!Number.isInteger(spawn)||spawn<0||spawn>=patrolCount(game)||game.sentries.includes(id))return game;
       game={...game,sentries:[...game.sentries,id]};
     }
     if(boss){
@@ -1785,6 +1793,9 @@ const Dungeon = ((A) => {
   // В старых сохранениях все взятые припасы уже применены.
   function restore(saved) {
     if(saved)saved={...travelState(),...saved};
+    // В 0.19.0 номер врага занимал две последние цифры. Новые номера могут быть больше 99.
+    if(Array.isArray(saved?.sentries))saved.sentries=saved.sentries.map(id=>
+      Number.isInteger(id)&&id%100<12?sentryId(Math.floor(id/100),id%100):id);
     if(Array.isArray(saved?.runes)&&saved.runes.length===4)saved.runes=[...saved.runes,0];
     if(Array.isArray(saved?.carry?.runes)&&saved.carry.runes.length===4)
       saved.carry={...saved.carry,runes:[...saved.carry.runes,0]};
@@ -1896,8 +1907,20 @@ const Dungeon = ((A) => {
       if (!game.floors.every((f,i)=>(loop?arenas.includes(f.boss):f.boss===bosses[i])&&validPlan(f,i,game.seed)))return false;
       const present = game.floors.flatMap(halls);
       const tunnels=game.floors.map(tunnel);
-      if(!Array.isArray(game.sentries)||new Set(game.sentries).size!==game.sentries.length||
-        !game.sentries.every(id=>Number.isInteger(id)&&id%100<patrolCount&&tunnels.includes(Math.floor(id/100))))return false;
+      if(!game.explored||typeof game.explored!=="object"||Array.isArray(game.explored))return false;
+      for(const [key,ids] of Object.entries(game.explored)){
+        const i=tunnels.indexOf(Number(key));
+        if(i<0||String(tunnels[i])!==key||!Array.isArray(ids)||new Set(ids).size!==ids.length)return false;
+        const {byId,points}=network(game,game.floors[i]);
+        if(ids.length>points.length||!ids.every(id=>byId.get(id)?.near))return false;
+      }
+      const sentries=new Set(game.sentries);
+      if(!Array.isArray(game.sentries)||sentries.size!==game.sentries.length)return false;
+      for(const id of sentries){
+        if(typeof id!=="string")return false;
+        const [room,spawn]=id.split("/").map(Number),i=tunnels.indexOf(room);
+        if(i<0||!natural(spawn)||spawn>=patrolCount(game,i)||sentryId(room,spawn)!==id)return false;
+      }
       const campId=id=>id===0?!!carry:(loop?arenas:arenas.slice(0,-1)).includes(id)&&game.cleared.includes(id);
       if(typeof game.camp!=="boolean"||game.camp&&(game.finished||!campId(game.current))||
         !Number.isFinite(game.health)||game.health<=0||game.health>maxHealth(game)||
@@ -1930,7 +1953,7 @@ const Dungeon = ((A) => {
              c.x!==vaultCenter||c.y!==vaultCenter||
              (c.taken||game.current===c.room)&&!halls(f).some(id=>game.cleared.includes(id)))return false;
           if(c.taken)vaultAmmo.forEach((n,i)=>extra[i]+=n);
-        }else if(!(present.includes(c.room)||tunnels.includes(c.room)&&c.spawn<patrolCount&&c.rune===null&&game.sentries.includes(sentryId(c.room,c.spawn)))||!c.amount&&c.rune===null||
+        }else if(!(present.includes(c.room)||tunnels.includes(c.room)&&c.rune===null&&sentries.has(key))||!c.amount&&c.rune===null||
           (boss?bossGold(game.seed,c.room):coinRoll(game.seed,c.room,c.spawn))!==c.amount||
           c.rune===4&&!beforeBoss(game,c.room)||
           c.rune!==null&&runeRoll(game.seed,c.room,c.spawn,c.rune===4)!==c.rune)return false;
@@ -2335,32 +2358,46 @@ const Room = ((catalogue,retinue) => {
         x:room.cx+dx,y:room.cy+dy,hp,max:hp,cast:floor,cool});
     }
   }
+  function fillPatrol(scene,game){
+    const {room,floor,rules,enemies,player}=scene;
+    const {posts,population,seed}=room.layout;
+    if(scene.nextSpawn>=population)return;
+    const dead=new Set(game.sentries);
+    const distance=q=>player?Math.hypot(q.x-player.x,q.y-player.y):Infinity;
+    while(enemies.length<posts.length&&scene.nextSpawn<population){
+      const spawn=scene.nextSpawn++;
+      if(dead.has(catalogue.sentryId(game.current,spawn)))continue;
+      let start;
+      if(spawn<posts.length){
+        const post=posts[spawn];
+        start=room.tileById.get(post.id);
+        if(distance(start)<5)start=room.tileById.get(post.near[0].id);
+      }else{
+        // На большой глубине выпускаем резерв за пределами видимости игрока.
+        // Не заходим на пороги и не кладём нового бойца поверх другого.
+        const free=q=>distance(q)>65&&enemies.every(m=>Math.hypot(m.x-q.x,m.y-q.y)>5);
+        for(let i=0;i<posts.length;i++){
+          const site=room.tileById.get(posts[(spawn+i)%posts.length].id);
+          if(free(site)){start=site;break}
+        }
+        start??=room.tiles.find(t=>!t.gate&&!t.crack&&t.exits.length>1&&free(t));
+        if(!start){scene.nextSpawn--;break}
+      }
+      const species=["slime","orc","goblin"][(spawn+seed)%3];
+      const slime=species==="slime",unit=slime?null:retinue.monster(floor,species);
+      const hp=(slime?3:unit.hp)*(rules.hpScale||1);
+      enemies.push({x:start.x,y:start.y,spawn,species,role:"guard",unit,race:species,armor:unit?.armor,style:unit?.index,
+        size:slime?1:species==="orc"?1.3:.8,speed:slime?1.63:unit.speed,hp,max:hp,
+        ...(slime?{height:1.35,radius:.73}:{}),waypoint:start.id,turns:0,cast:0,throwWait:.45,
+        boss:false,hit:0,wind:0,cool:0,rise:0,stride:0,walking:0});
+    }
+  }
   function populate(scene,game){
     const {room,template}=scene;
     scene.waiting=scene.nextSpawn=0;
     scene.captainRoom=false;
     if(game.camp||template.secret||game.cleared.includes(game.current))return;
-    if(template.tunnel){
-      const {floor,rules}=scene;
-      for(const [spawn,post] of room.layout.posts.entries()){
-        if(game.sentries.includes(catalogue.sentryId(game.current,spawn)))continue;
-        // Если загрузились рядом с исходной точкой патруля, оставляем место
-        // игроку и начинаем с соседнего узла этого же коридора.
-        const origin=room.tileById.get(post.id);
-        const start=scene.player&&Math.hypot(origin.x-scene.player.x,origin.y-scene.player.y)<5?
-          room.tileById.get(post.near[0].id):origin;
-        const {x,y}=start;
-        const species=["slime","orc","goblin"][(spawn+room.layout.seed)%3];
-        const slime=species==="slime",unit=slime?null:retinue.monster(floor,species);
-        const hp=(slime?3:unit.hp)*(rules.hpScale||1);
-        scene.enemies.push({x,y,spawn,species,role:"guard",unit,race:species,armor:unit?.armor,style:unit?.index,
-          size:slime?1:species==="orc"?1.3:.8,speed:slime?1.63:unit.speed,hp,max:hp,
-          ...(slime?{height:1.35,radius:.73}:{}),waypoint:start.id,turns:0,cast:0,throwWait:.45,
-          boss:false,hit:0,wind:0,cool:0,rise:0,stride:0,walking:0});
-      }
-      scene.nextSpawn=room.layout.posts.length;
-      return;
-    }
+    if(template.tunnel)return fillPatrol(scene,game);
     scene.sizes=catalogue.sizes(game);
     const boss=template.boss;
     const swarm=scene.sizes.length===1&&catalogue.species(scene.sizes[0])==="goblin";
@@ -2467,7 +2504,7 @@ const Room = ((catalogue,retinue) => {
       push(b,gap*(1-share));
     }
   }
-  return {build,populate,wave,waveSize,field,visible,chase,separate};
+  return {build,populate,fillPatrol,wave,waveSize,field,visible,chase,separate};
 })(typeof module!=="undefined"&&module.exports ? require("./dungeon.js") : Dungeon,
    typeof module!=="undefined"&&module.exports ? require("./retinue.js") : Retinue);
 if(typeof module!=="undefined"&&module.exports)module.exports=Room;
@@ -2924,6 +2961,23 @@ const Passages = ((D,R,Camp) => {
     }
     scene.navigation={x:p.x,y:p.y,goal,start:tile.id,path,arrows};
   }
+  // Карта запоминает ближайшую развилку и до двух участков по прямой.
+  // Запрос пути к далёкому залу сам по себе туман не снимает.
+  function reveal(scene,game){
+    const {room,navigation}=scene;
+    if(!room.network||scene.surveyed===navigation.start)return game;
+    scene.surveyed=navigation.start;
+    const point=room.layout.byId.get(navigation.start);
+    const old=game.explored[game.current]??[],known=new Set(old);
+    known.add(point.id);
+    for(const next of point.near){
+      known.add(next.id);
+      const ahead=next.near.find(q=>q.x===2*next.x-point.x&&q.y===2*next.y-point.y);
+      if(ahead)known.add(ahead.id);
+    }
+    if(known.size===old.length)return game;
+    return {...game,explored:{...game.explored,[game.current]:[...known]}};
+  }
   function position(d,p){
     const x=p.x-d.x,y=p.y-d.y;
     return {along:x*d.dx+y*d.dy,across:y*d.dx-x*d.dy};
@@ -2974,7 +3028,7 @@ const Passages = ((D,R,Camp) => {
     if(names)return D.template(d.to).name;
     return d.kind==="side"?"Боковой проход":d.kind==="back"?"Вернуться":"Дальше";
   }
-  return {build,position,transform,fits,crossed,label,coord,guide};
+  return {build,position,transform,fits,crossed,label,coord,guide,reveal};
 })(typeof module!=="undefined"&&module.exports?require("./dungeon"):Dungeon,
    typeof module!=="undefined"&&module.exports?require("./room"):Room,
    typeof module!=="undefined"&&module.exports?require("./camp"):Camp);
@@ -8066,6 +8120,7 @@ function makeRenderer(canvas) {
       if(!m.focus)continue;
       const {color}=Ranged.attacks[m.focus.type],{radius,inner}=m.focus;
       for(const q of m.focus.spots){
+        if(count===maxMarks)break;
         marks.set([q.x,q.y,radius,Ranged.charge(m)],count*4);
         colors.set([(color>>16)/255,((color>>8)&255)/255,(color&255)/255,inner/radius],count*4);
         count++;
@@ -8145,7 +8200,10 @@ function makeRenderer(canvas) {
     const shadows=zone.camp||r.network?[]:[zone.taken?-2:r.supply.x,r.supply.y,.84,r.relic.x,r.relic.y,.84];
     for(const [i,obj] of (r.storage||[]).entries())
       if(!r.bonus||zone.supplies.some(item=>item.slot===i+1))shadows.push(obj.x,obj.y,.84);
-    for(const m of zone.enemies||[]){
+    const nearby=r.network&&zone.enemies?zone.enemies.filter(m=>Math.hypot(m.x-camera.x,m.y-camera.y)<45):zone.enemies||[];
+    if(nearby.length>32&&r.network)nearby.sort((a,b)=>Math.hypot(a.x-camera.x,a.y-camera.y)-Math.hypot(b.x-camera.x,b.y-camera.y));
+    for(const m of nearby){
+      if(shadows.length>=32*3)break;
       if(mapped&&m.altitude>.2)continue;
       shadows.push(m.x,m.y,m.boss ? .53 : m.mini ? .48/m.radius**2 : 1.55/(m.size??1)**2);
     }
@@ -8442,9 +8500,20 @@ function openMap(game,scene){
       path.setAttribute("stroke-linejoin","round");path.setAttribute("d",d);
       svg.append(path);return path;
     };
-    const roads=layout.edges.map(([a,b])=>"M"+at(a)+"L"+at(b)).join("");
+    const known=new Set(game.explored[D.tunnel(f)]);
+    if(won||game.current===f.boss)known.add(layout.passage.id);
+    const visible=id=>id<1000||known.has(id);
+    const roads=layout.edges.filter(([a,b])=>visible(a)&&visible(b))
+      .map(([a,b])=>"M"+at(a)+"L"+at(b)).join("");
+    draw(roads,"#e8ae6126",30).style.filter="blur(7px)";
     draw(roads,"#352b2f",7);draw(roads,"#947e6a",3.1);
     const route=draw("","#ffbf5b",4.8);
+    function showRoute(path){
+      // Не соединяем известные участки линией сквозь туман.
+      const end=path.findIndex(id=>!visible(id));
+      const line=end<0?path:path.slice(0,end);
+      route.setAttribute("d",line.length>1?"M"+line.map(at).join("L"):"");
+    }
     let origin=layout.byId.has(game.current)?game.current:f.main[0].id;
     const here=level===D.floorOf(game,game.current);
     if(here&&(scene?.room.network||game.current<0)){
@@ -8463,10 +8532,10 @@ function openMap(game,scene){
       }
       if(here&&scene?.room.network){
         Passages.guide(scene);
-        route.setAttribute("d","M"+scene.navigation.path.map(at).join("L"));
+        showRoute(scene.navigation.path);
         return;
       }
-      route.setAttribute("d","M"+D.trail(layout,origin,id).map(at).join("L"));
+      showRoute(D.trail(layout,origin,id));
     }
     for(const r of cells){
       const {id}=r;
@@ -8478,7 +8547,7 @@ function openMap(game,scene){
       b.style.left=(x(r)/6)+"%";b.style.top=(y(r)/3.2)+"%";
     }
     if((game.current<0||scene?.room.network)&&here){
-      if(scene?.navigation)route.setAttribute("d","M"+scene.navigation.path.map(at).join("L"));
+      if(scene?.navigation)showRoute(scene.navigation.path);
       $("hallName").textContent="Выбери зал на карте";
       $("now").textContent=$("then").textContent="";
     }else inspect(origin);
@@ -8803,6 +8872,7 @@ const Locale=(()=>{
     ["Привал","Camp"],
     ["Зал №","Room #"],
     ["Выбери зал для маршрута","Select a room for directions"],
+    ["Коридоры открываются по мере исследования","Passages appear as you explore"],
     ["До мини-босса","Rooms until mini-boss"],
     ["Зелёный — зачищен","Green — cleared"],
     ["Знакомый зал","Familiar room"],
@@ -9280,7 +9350,7 @@ window.SiteUI=(()=>{
       ["Dodge",touch?"Move out of glowing circles. Tap the up arrow to jump or the sliding figure to slide. Clear the hall and walk through an open arch.":"Step out of glowing circles. Jump with Space or slide with C. Clear the hall and walk through an open arch."],
       ["Stock up",touch?"Look for floating exclamation marks, gold and runes. Distant halls have extra supplies. Open Bag to use supplies. Map shows cleared rooms. Tap Pause for settings.":"Look for floating exclamation marks, gold and runes. Distant halls have extra supplies. Use Tab for inventory, M for the map and Esc for settings in the pause menu."],
       ["Make camp","After a boss, rest on the hay, trade or enchant a weapon. Use the fire to set a checkpoint, save to a slot or recover lost lives for 35 gold. Three deaths start a new run."],
-      ["Labyrinths and secrets","Gold arrows guide you to the next hall. Pick a room on the map to change the route. Clear 8 halls to open both violet gates to the mini-boss. Defeat it to unlock the red crown gate. Shoot cracked walls in dead ends."]
+      ["Labyrinths and secrets","Rooms are always visible. Explore to reveal passages. Pick a room on the map and follow the gold arrows. Clear 8 halls to open both violet gates to the mini-boss. Defeat it to unlock the red crown gate. Shoot cracked walls in dead ends."]
     ]:[
       ["Движение",touch?"Веди левый джойстик до края, чтобы бежать. Проведи пальцем по залу, чтобы повернуть камеру.":"Ходи клавишами WASD. Зажми Shift, чтобы бежать. Поворачивай камеру мышью или стрелками."],
       ["Прицел и огонь",touch?"Зажми красную кнопку для атаки. Двигай палец по ней, чтобы вести огонь на ходу. Кнопка прицела приближает цель. Помощь работает с пулемётом и дробовиком.":"Нажми левую кнопку мыши или F для атаки. Зажми правую кнопку, чтобы прицелиться из пулемёта или дробовика."],
@@ -9288,7 +9358,7 @@ window.SiteUI=(()=>{
       ["Уклонение",touch?"Выбегай из светящихся кругов. Стрелка вверх отвечает за прыжок, фигурка рядом — за подкат. После зачистки пройди через открытую арку.":"Выбегай из светящихся кругов. Пробел отвечает за прыжок, C — за подкат. После зачистки пройди через открытую арку."],
       ["Припасы",touch?"Собирай припасы под знаком «!», монеты и руны. В дальних залах запасов больше. Открой сумку, чтобы использовать припасы. На карте видны зачищенные залы. Настройки доступны в паузе.":"Собирай припасы под знаком «!», монеты и руны. В дальних залах запасов больше. Tab открывает инвентарь, M — карту. Настройки доступны в меню паузы по Esc."],
       ["Привал","После босса отдохни на сене, загляни к торговцу или алтарю. Костёр даёт точку возрождения, позволяет выбрать слот сохранения и вернуть жизни за 35 монет. После трёх смертей начнётся новый забег."],
-      ["Лабиринты и тайники","Золотые стрелки ведут к следующему залу. Выбери цель на карте, чтобы сменить маршрут. Зачисти 8 залов, чтобы открыть две фиолетовые арки к мини-боссу. Победи его, и откроются красные ворота с короной. В тупиках стреляй по трещинам."]
+      ["Лабиринты и тайники","Залы видны сразу. Исследуй коридоры, чтобы открыть их на карте. Выбери зал и иди по золотым стрелкам. Зачисти 8 залов, чтобы открыть обе фиолетовые арки к мини-боссу. Победи его, и откроются красные ворота с короной. В тупиках стреляй по трещинам."]
     ];
     return pages;
   }
@@ -9772,12 +9842,13 @@ window.SiteUI=(()=>{
       rules:D.rules(game),maxHp:D.maxHealth(game),impacts:[],spears:[],arrows:[],hazards:[],player,damage:0,hit:0,flash:0,time:0,notice:"",floor:D.theme(game,plan.floor)};
     if(room.network&&room.patrol){
       scene.waiting=0;
-      enemies.push(...room.patrol);
-      scene.nextSpawn=D.patrolCount;
+      enemies.push(...room.patrol.enemies);
+      scene.nextSpawn=room.patrol.nextSpawn;
     }else Room.populate(scene,game);
     if(playing)Sound.score(scene);
     surroundings();
     Passages.guide(scene);
+    game=Passages.reveal(scene,game);
     save();hud();
   }
   function finish(){
@@ -9802,7 +9873,7 @@ window.SiteUI=(()=>{
     if(game.finished){save();finish();return}
     if(door.other){
       Combat.recoil(scene,0,false);
-      if(scene.room.network)scene.room.patrol=scene.enemies;
+      if(scene.room.network)scene.room.patrol={enemies:scene.enemies,nextSpawn:scene.nextSpawn};
       const p=scene.player,destination=scene.destination;
       roomAt(Movement.through(p,door));
       if(scene.room.network&&destination!==undefined){
@@ -9978,6 +10049,7 @@ window.SiteUI=(()=>{
       scene.drops=D.piles(game);
     }
     if(targets)scene.hit=.15;
+    if(scene.room.network&&count>scene.enemies.length)Room.fillPatrol(scene,game);
     if(count&&!scene.enemies.length&&Room.wave(scene))announce("Подкрепление",1.3);
     if(count&&!scene.enemies.length&&!scene.room.network){
       scene.hazards.length=0;
@@ -10038,7 +10110,11 @@ window.SiteUI=(()=>{
     },room,scene.open.size>0);
     slideQueued=jumpQueued=false;
     if(door){cross(door);return}
-    if(room.network)Passages.guide(scene);
+    if(room.network){
+      Passages.guide(scene);
+      const surveyed=Passages.reveal(scene,game);
+      if(surveyed!==game){game=surveyed;save()}
+    }
     if(scene.camp){
       const target=Camp.near(p);
       if(target!==scene.target||target&&action.hidden){
