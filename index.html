@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="0.18.1">
+<meta name="version" content="0.19.0">
 <title>Разгром • Три жизни</title>
 <style>
 *{box-sizing:border-box}
@@ -550,11 +550,11 @@ dialog{overscroll-behavior:contain}
     </div>
     <p id="start-error" role="alert"></p>
   </section>
-  <div class="edition">Версия 0.18.1</div>
-  <a id="windowsLink" href="https://chamomilo.github.io/razgrom/razgrom.exe?v=0.18.1" download="razgrom.exe" hidden>
+  <div class="edition">Версия 0.19.0</div>
+  <a id="windowsLink" href="https://chamomilo.github.io/razgrom/razgrom.exe?v=0.19.0" download="razgrom.exe" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Windows EXE
   </a>
-  <a id="androidLink" href="https://chamomilo.github.io/razgrom/android/?v=0.18.1" target="_blank" rel="noopener" hidden>
+  <a id="androidLink" href="https://chamomilo.github.io/razgrom/android/?v=0.19.0" target="_blank" rel="noopener" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Android APK
   </a>
 </div>
@@ -974,7 +974,7 @@ const Dungeon = ((A) => {
   ];
   const lifeCost=35;
   const travelState=()=>({camp:false,checkpoint:null,revivals:0,health:100,gold:0,drops:[],purchases:[0,0,0],sales:{},
-    base:0,carry:null,boosts:upgrades.map(()=>0),reward:false,defeated:[],
+    base:0,carry:null,boosts:upgrades.map(()=>0),reward:false,defeated:[],sentries:[],
     runes:runes.map(()=>0),enchant:[null,null,null,null]});
   const emptyBag = () => ({inventory:contents.map(()=>0),active:[]});
   const names = ["Склеп", "Бастион", "Часовня", "Ротонда", "Галерея", "Арсенал"];
@@ -982,9 +982,9 @@ const Dungeon = ((A) => {
   function template(id) {
     if(id>=337&&id<=346)return {id,tunnel:true,boss:false,name:"Лабиринт"};
     if(id<0)return {id,secret:true,boss:false,name:"Тайная комната"};
-    if(id>=201)return {id,maze:true,boss:false,name:"Перекрёсток "+id};
+    if(id>=201&&id<=240)return {id,maze:true,boss:false,name:"Перекрёсток "+id};
     const tier=bosses.indexOf(id), boss=tier!==-1;
-    const index=boss?tier:id-1-(id>36?bosses.length:0);
+    const index=boss?tier:id>=241?library.length+id-241:id-1-(id>36?bosses.length:0);
     const shape=boss?[0,1,2,4,3,5,1,3,2,0][tier]:index%6;
     return {id,boss,shape,columns:Math.floor(index/6),name:boss?depths[tier].arena:names[shape]+" "+String(id).padStart(2,"0")};
   }
@@ -1210,7 +1210,9 @@ const Dungeon = ((A) => {
   // Девять основных и четыре боковых зала. В старых забегах два боковых.
   const rooms = f => [...f.main,...f.side].map(r=>r.id);
   const all = game => game.floors.flatMap(rooms);
-  const halls = f => [...rooms(f),...(f.maze?.cells.map(c=>c.id)??[]),f.boss];
+  // Отдельные номера не сдвигают идентификаторы старых комнат и их добычи.
+  const outskirts=f=>f.rim?Array.from({length:4},(_,i)=>241+4*(f.boss-37)+i):[];
+  const halls = f => [...rooms(f),...(f.maze?.cells.map(c=>c.id)??[]),...outskirts(f),f.boss];
   const floorOf = (game,id) => game.floors.findIndex(f => f.boss===-id || tunnel(f)===id || halls(f).includes(id));
   const freshSeed = () => Math.floor(Math.random()*4294967296);
 
@@ -1218,6 +1220,8 @@ const Dungeon = ((A) => {
   // Между центрами соседних залов 60 м. Даже крупнейшая арена помещается
   // внутри зарезервированного квадрата и не перекрывает внешние ходы.
   const tunnel=f=>300+f.boss;
+  const patrolCount=12;
+  const sentryId=(room,spawn)=>room*100+spawn;
   const networks=new WeakMap();
   function network(game,f){
     const seed=(game.seed^Math.imul(f.boss,0x21f0aaad)^Math.imul(f.path,0x735a2d97)^(endless(game)?0x762d8ad1:0))>>>0;
@@ -1254,11 +1258,16 @@ const Dungeon = ((A) => {
     const free=[];
     for(let x=2;x<width;x+=4)for(let y=2;y<height;y+=4)
       if(!rooms.some(c=>c.x===x&&c.y===y))free.push({x,y});
-    for(const {id} of [...f.side,...(f.maze?.cells??[])]){
+    const sides=[q=>q.x===2,q=>q.y===2,q=>q.x===width-3,q=>q.y===height-3];
+    const optional=[...f.side,...(f.maze?.cells??[])].map(c=>c.id);
+    for(const id of [...optional,...outskirts(f)]){
+      const needs=f.rim?sides.filter(test=>rooms.filter(test).length<3):[];
       let best=-1,place;
       for(const q of free){
         let score=Infinity;
         for(const c of rooms)score=Math.min(score,(q.x-c.x)**2+(q.y-c.y)**2);
+        // Сначала заполняем недостающие стороны. Угол учитывается на обеих.
+        score+=2000*needs.filter(test=>test(q)).length;
         score+=pick(31);
         if(score>best){best=score;place=q}
       }
@@ -1358,7 +1367,27 @@ const Dungeon = ((A) => {
     const detours=mouths.filter(m=>!preferred.has(m.cell.id)&&m.cell!==mini)
       .sort((a,b)=>distance.get(b.point)-distance.get(a.point));
     const stores=new Set(detours.slice(0,2).map(m=>m.cell.id));
-    const result={seed,width,height,step:15,points,rooms,mouths,edges,byId,ends,vault,passage,mini,boss,stores};
+    // Три поста по дороге к мини-боссу. Остальные распределяем по ответвлениям,
+    // выбирая наиболее удалённые от занятых точек перекрёстки.
+    const patrol=random(seed^0x7d125ce);
+    const road=spine.map(([a])=>grid.get(a)).filter(q=>!removed.has(q.id)&&!protectedPoints.has(q));
+    const sample=list=>list[patrol(list.length)];
+    const middle=Math.floor(road.length/2);
+    const posts=[sample(road.slice(3,7)),sample(road.slice(middle-1,middle+2)),sample(road.slice(-7,-3))];
+    const offRoad=points.filter(q=>!protectedPoints.has(q)&&distance.get(q)>=2);
+    const distance2=(p,q)=>(p.x-q.x)**2+(p.y-q.y)**2;
+    const spread=offRoad.map(q=>({q,d:Math.min(...posts.map(p=>distance2(p,q)))}));
+    while(posts.length<patrolCount){
+      let best=-1,post;
+      for(const {q,d} of spread){
+        if(!d)continue;
+        const score=d+patrol(9);
+        if(score>best){best=score;post=q}
+      }
+      posts.push(post);
+      for(const entry of spread)entry.d=Math.min(entry.d,distance2(post,entry.q));
+    }
+    const result={seed,width,height,step:15,points,rooms,mouths,edges,byId,ends,vault,passage,mini,boss,stores,posts};
     networks.set(f,result);
     return result;
   }
@@ -1452,6 +1481,16 @@ const Dungeon = ((A) => {
       floors[i]={...f,maze:layout};
       for(const {id} of layout.cells)history[id]=interior(history[id],random(game.seed^Math.imul(id,0x345627bd)));
     }
+    for(const [i,f] of floors.entries()){
+      if(f.rim!==undefined)continue;
+      // Сохранённые координаты и уже начатые склады привязаны к прежней сети.
+      if((game.current===tunnel(f)&&game.position)||game.taken.some(k=>k>=1000&&halls(f).includes(k%1000))){
+        floors[i]={...f,rim:false};
+        continue;
+      }
+      floors[i]={...f,rim:true};
+      for(const id of outskirts(floors[i]))history[id]=interior(history[id],random(game.seed^Math.imul(id,0x345627bd)));
+    }
     return {...game,floors,history};
   }
   // Треснувшую стену ищем в тупике общей сети. Содержимое прежних тайников сохраняется.
@@ -1517,7 +1556,8 @@ const Dungeon = ((A) => {
   function die(game,seed) {
     if (game.finished) return game;
     if (game.deaths === 2) return start(seed,game);
-    return {...game, deaths:game.deaths+1, health:maxHealth(game), active:[], ammo:{...A.fresh(game.boosts[2]),reserve:game.ammo.reserve.slice()},
+    const {position,...rest}=game;
+    return {...rest, deaths:game.deaths+1, health:maxHealth(game), active:[], ammo:{...A.fresh(game.boosts[2]),reserve:game.ammo.reserve.slice()},
       ...(game.checkpoint===null?{}:{current:game.checkpoint,camp:true})};
   }
 
@@ -1609,6 +1649,11 @@ const Dungeon = ((A) => {
   function drop(game,{spawn,x,y,role,boss,mini}){
     const room=game.current;
     if(room<0||game.camp||game.finished||game.drops.some(c=>c.room===room&&c.spawn===spawn))return game;
+    if(template(room).tunnel){
+      const id=sentryId(room,spawn);
+      if(!Number.isInteger(spawn)||spawn<0||spawn>=patrolCount||game.sentries.includes(id))return game;
+      game={...game,sentries:[...game.sentries,id]};
+    }
     if(boss){
       if(!bosses.includes(room)||spawn!==0||game.defeated.includes(room))return game;
       game={...game,defeated:[...game.defeated,room],reward:endless(game)};
@@ -1780,6 +1825,7 @@ const Dungeon = ((A) => {
   }
 
   function validPlan(f,i,seed){
+    if(f.rim!==undefined&&typeof f.rim!=="boolean")return false;
     if(f.path>=windingBase){
       const plan=design(f);
       if(!Number.isInteger(f.path)||!plan||f.main.length!==9||f.side.length!==4||
@@ -1849,6 +1895,9 @@ const Dungeon = ((A) => {
       if(new Set(game.floors.map(f=>f.boss)).size!==arenas.length)return false;
       if (!game.floors.every((f,i)=>(loop?arenas.includes(f.boss):f.boss===bosses[i])&&validPlan(f,i,game.seed)))return false;
       const present = game.floors.flatMap(halls);
+      const tunnels=game.floors.map(tunnel);
+      if(!Array.isArray(game.sentries)||new Set(game.sentries).size!==game.sentries.length||
+        !game.sentries.every(id=>Number.isInteger(id)&&id%100<patrolCount&&tunnels.includes(Math.floor(id/100))))return false;
       const campId=id=>id===0?!!carry:(loop?arenas:arenas.slice(0,-1)).includes(id)&&game.cleared.includes(id);
       if(typeof game.camp!=="boolean"||game.camp&&(game.finished||!campId(game.current))||
         !Number.isFinite(game.health)||game.health<=0||game.health>maxHealth(game)||
@@ -1881,7 +1930,7 @@ const Dungeon = ((A) => {
              c.x!==vaultCenter||c.y!==vaultCenter||
              (c.taken||game.current===c.room)&&!halls(f).some(id=>game.cleared.includes(id)))return false;
           if(c.taken)vaultAmmo.forEach((n,i)=>extra[i]+=n);
-        }else if(!present.includes(c.room)||!c.amount&&c.rune===null||
+        }else if(!(present.includes(c.room)||tunnels.includes(c.room)&&c.spawn<patrolCount&&c.rune===null&&game.sentries.includes(sentryId(c.room,c.spawn)))||!c.amount&&c.rune===null||
           (boss?bossGold(game.seed,c.room):coinRoll(game.seed,c.room,c.spawn))!==c.amount||
           c.rune===4&&!beforeBoss(game,c.room)||
           c.rune!==null&&runeRoll(game.seed,c.room,c.spawn,c.rune===4)!==c.rune)return false;
@@ -1904,7 +1953,6 @@ const Dungeon = ((A) => {
         const n = v[["stock","wall","item","rug","lamp","relic"][j]];
         return Number.isInteger(n) && n>=0 && n<limit;
       });
-      const tunnels=game.floors.map(tunnel);
       return (present.includes(game.current)||tunnels.includes(game.current)||game.camp&&game.current===0||game.current<0&&opened(game,game.current)) &&
         present.every(id=>validLook(game.history[id])) &&
         Object.values(game.history).every(validLook) && Object.values(game.before).every(validLook) &&
@@ -1919,7 +1967,7 @@ const Dungeon = ((A) => {
     prices,wares,packs,remaining,drop,piles,collect,buy,rest,runes,enchant,lifeCost,checkpoint,restoreLives,
     level,theme,endless,maxHealth,rules,upgrades,upgrade,sizes,sizeAt,species,regularSizes,
     halls,arena,mapBounds,mapCells,beforeBoss,secret,breach,opened,vaultCenter,vaultAmmo,
-    network,tunnel,progress,accessible,trail,suppliesIn};
+    network,tunnel,progress,accessible,trail,suppliesIn,patrolCount,sentryId};
 })(typeof module!=="undefined"&&module.exports?require("./ammo"):Ammo);
 if (typeof module !== "undefined" && module.exports) module.exports = Dungeon;
 
@@ -2291,7 +2339,28 @@ const Room = ((catalogue,retinue) => {
     const {room,template}=scene;
     scene.waiting=scene.nextSpawn=0;
     scene.captainRoom=false;
-    if(game.camp||template.secret||template.tunnel||game.cleared.includes(game.current))return;
+    if(game.camp||template.secret||game.cleared.includes(game.current))return;
+    if(template.tunnel){
+      const {floor,rules}=scene;
+      for(const [spawn,post] of room.layout.posts.entries()){
+        if(game.sentries.includes(catalogue.sentryId(game.current,spawn)))continue;
+        // Если загрузились рядом с исходной точкой патруля, оставляем место
+        // игроку и начинаем с соседнего узла этого же коридора.
+        const origin=room.tileById.get(post.id);
+        const start=scene.player&&Math.hypot(origin.x-scene.player.x,origin.y-scene.player.y)<5?
+          room.tileById.get(post.near[0].id):origin;
+        const {x,y}=start;
+        const species=["slime","orc","goblin"][(spawn+room.layout.seed)%3];
+        const slime=species==="slime",unit=slime?null:retinue.monster(floor,species);
+        const hp=(slime?3:unit.hp)*(rules.hpScale||1);
+        scene.enemies.push({x,y,spawn,species,role:"guard",unit,race:species,armor:unit?.armor,style:unit?.index,
+          size:slime?1:species==="orc"?1.3:.8,speed:slime?1.63:unit.speed,hp,max:hp,
+          ...(slime?{height:1.35,radius:.73}:{}),waypoint:start.id,turns:0,cast:0,throwWait:.45,
+          boss:false,hit:0,wind:0,cool:0,rise:0,stride:0,walking:0});
+      }
+      scene.nextSpawn=room.layout.posts.length;
+      return;
+    }
     scene.sizes=catalogue.sizes(game);
     const boss=template.boss;
     const swarm=scene.sizes.length===1&&catalogue.species(scene.sizes[0])==="goblin";
@@ -2747,7 +2816,7 @@ const Passages = ((D,R,Camp) => {
     const first=layout.mouths.find(m=>m.cell.id===f.main[0].id);
     const start={x:at(first.point.x),y:at(first.point.y)};
     return {network:true,layout,radius:half+.5,tiles,groups:[...groups.values()],span:step/2,grid,doors:[],lamps:[],lights:lamps,width,height,cx:width/2,cy:height/2,
-      mobs:[],start,supply,fits,blocked};
+      tileById:new Map(tiles.map(tile=>[tile.id,tile])),mobs:[],start,supply,fits,blocked};
   }
 
   function build(game){
@@ -3439,6 +3508,187 @@ const Ranged=((Room,Combat,Retinue)=>{
    typeof module!=="undefined"&&module.exports?require("./combat"):Combat,
    typeof module!=="undefined"&&module.exports?require("./retinue"):Retinue);
 if(typeof module!=="undefined"&&module.exports)module.exports=Ranged;
+
+</script>
+<script>
+// Одиночные обитатели лабиринта. Их маршруты состоят только из узлов коридора.
+const Patrol=((Room,Combat)=>{
+  const vision={slime:13,orc:15,goblin:10};
+  function toward(room,m,q,step){
+    const dx=q.x-m.x,dy=q.y-m.y,d=Math.hypot(dx,dy);
+    if(d<.001)return;
+    const s=Math.min(1,step/d),x=m.x+s*dx,y=m.y+s*dy;
+    if(room.fits(x,y,.23*m.size)){m.x=x;m.y=y}
+    else m.waypoint=null;
+  }
+  function roam(room,m,dt){
+    const dist=q=>(q.x-m.x)**2+(q.y-m.y)**2;
+    let q=room.tileById.get(m.waypoint);
+    if(!q){
+      // После погони возвращаемся к ближайшему видимому перекрёстку.
+      q=room.tiles.reduce((a,b)=>dist(b)<dist(a)?b:a);
+      m.waypoint=q.id;
+    }
+    if(dist(q)<.08){
+      const neighbors=room.layout.byId.get(q.id).near;
+      const choices=neighbors.length>1?neighbors.filter(p=>p.id!==m.previous):neighbors;
+      const hash=Math.imul(room.layout.seed+q.id+37*m.spawn+101*m.turns++,0x632be5ab)>>>0;
+      m.previous=q.id;
+      m.waypoint=choices[hash%choices.length].id;
+      q=room.tileById.get(m.waypoint);
+    }
+    m.facing=q;
+    toward(room,m,q,dt*Math.min(1.38,m.speed*.62));
+  }
+  function sees(room,m,p){
+    return Math.hypot(p.x-m.x,p.y-m.y)<=vision[m.species]&&Room.visible(room,m,p,.23*m.size);
+  }
+  function steer(room,m,p,dt){
+    if(sees(room,m,p)){
+      m.facing=null;m.waypoint=null;
+      return true;
+    }
+    // Потеря цели отменяет подготовку, но уже выпущенный снаряд продолжает полёт.
+    m.wind=0;m.focus=null;m.spitting=false;m.ram=null;
+    m.throwWait=Math.max(0,(m.throwWait||0)-dt);
+    m.throwTime=Math.max(0,(m.throwTime||0)-dt);
+    roam(room,m,dt);
+    return false;
+  }
+  function attack(scene,m,dt){
+    const {room,player:p}=scene;
+    const d=Math.hypot(p.x-m.x,p.y-m.y);
+    if(m.ram){
+      const rush=m.ram;
+      rush.age+=dt;
+      toward(room,m,rush,dt*7.5);
+      if(Math.hypot(m.x-p.x,m.y-p.y)<1.02&&p.jump<.77&&Room.visible(room,m,p)){
+        Combat.hurt(scene,12);
+        m.ram=null;
+      }else if(rush.age>=.24)m.ram=null;
+      return;
+    }
+    if(m.spitting&&d<=2.15){m.spitting=false;m.wind=0}
+    if(!m.wind){
+      if(m.cool>0){
+        if(d>1.3)toward(room,m,p,dt*m.speed);
+        return;
+      }
+      m.spitting=d>2.15;
+      m.wind=m.windLength=m.spitting?.68:.39;
+      m.aim={x:p.x,y:p.y};
+    }
+    if(m.wind>.22)m.aim={x:p.x,y:p.y};
+    m.wind=Math.max(0,m.wind-dt);
+    if(m.wind>0)return;
+    if(!m.spitting){
+      m.ram={...m.aim,age:0};m.cool=1.45;
+      return "ram";
+    }
+    m.spitting=false;m.cool=2.85;
+    const dx=m.aim.x-m.x,dy=m.aim.y-m.y,flight=Math.max(.2,Math.hypot(dx,dy)/10);
+    // Парабола проходит через заранее выбранную точку. Можно уйти в сторону или подкатиться.
+    (scene.globules??=[]).push({x:m.x,y:m.y,h:.76,vx:dx/flight,vy:dy/flight,vh:.45/flight+3*flight,age:0});
+    return "spit";
+  }
+  function advance(scene,dt){
+    const p=scene.player;
+    if(p.slime>0)p.slime=p.slime-dt<1e-8?0:p.slime-dt;
+    const blobs=scene.globules;
+    if(!blobs)return;
+    for(let i=blobs.length-1;i>=0;i--){
+      const b=blobs[i];
+      for(let remain=dt;remain>0;){
+        const step=Math.min(.01,remain);
+        remain-=step;b.age+=step;b.x+=b.vx*step;b.y+=b.vy*step;
+        b.h+=step*(b.vh-3*step);b.vh-=6*step;
+        if(!scene.room.fits(b.x,b.y,.12)||b.h<.1||b.age>2){
+          blobs.splice(i,1);break;
+        }
+        if(Math.hypot(b.x-p.x,b.y-p.y)<.48&&b.h>=p.jump&&b.h<1.88+p.jump-p.low){
+          Combat.hurt(scene,5);p.slime=3;blobs.splice(i,1);break;
+        }
+      }
+    }
+  }
+  function drawSlime(m,actor,scene){
+    const target=actor.facing||scene.player;
+    const a=Math.atan2(target.x-actor.x,target.y-actor.y);
+    const pulse=Math.sin(scene.time*3.1+actor.spawn),hop=Math.abs(Math.sin(actor.stride*.66))*actor.walking;
+    const charge=actor.wind?1-actor.wind/actor.windLength:0;
+    const leap=actor.ram?Math.sin(Math.PI*actor.ram.age/.24):0;
+    const h=1+.035*pulse+.11*hop-.27*charge+.16*leap,w=1/Math.sqrt(h);
+    const green=actor.hit?0xf8ffbb:actor.chill?0x52bbeb:0x36b459;
+    m.group(actor.x,.018+.105*hop+.21*leap,actor.y,a,1,()=>{
+      m.profile(green,0,0,[[.012,.62*w,.56*w],[.16*h,.77*w,.7*w],[.49*h,.72*w,.67*w],
+        [.83*h,.6*w,.56*w,.04],[1.08*h,.49*w,.47*w,.022],[1.23*h,.32*w,.33*w,-.016],
+        [1.32*h,.13*w,.16*w,-.04],[1.34*h,.003,.003,-.04]],20,5);
+      for(let j=0;j<9;j++){
+        const angle=j*2.4;
+        m.orb(green,Math.sin(angle)*.58*w,.125,Math.cos(angle)*.52*w,.24*w,.13+.04*Math.sin(scene.time*5+j),.24*w,5,8);
+      }
+      for(const s of [-1,1]){
+        const x=s*.252*w;
+        m.orb(0x075238,x,.818*h,.544*w,.154,.156*h,.094,5,12);
+        m.orb(0xe4ff5c,x,.829*h,.58*w,.116,.122*h,.077,3,12);
+        m.orb(0x12212a,x,.829*h,.646*w,.039,.096*h,.024,5,9);
+        m.orb(0xeefffa,x-.039,.88*h,.658*w,.028,.027,.014,3,7);
+      }
+      const gape=actor.spitting?.14*charge:.012;
+      m.orb(0x093327,0,.535*h,.661*w,.19+gape,.038+gape,.055,5,12);
+      if(actor.spitting)m.orb(0xbaff39,0,.544*h,.721*w,.026+gape,.022+gape,.04+gape,3,12);
+      m.orb(0x9dfa99,-.191*w,1.193*h,.314*w,.096,.042,.085,3,10);
+      m.orb(0xd0ffc4,-.314*w,1.12*h,.312*w,.034,.027,.039,3,7);
+      for(let j=0;j<7;j++){
+        const t=2.14*j,u=.22+.069*j;
+        m.orb(0x83de54,Math.cos(t)*.667*w,u*h,Math.sin(t)*.63*w,.052,.064,.053,5,7);
+      }
+    });
+  }
+  function drawSpit(m,scene){
+    for(const b of scene.globules||[]){
+      m.orb(0x8bee2c,b.x,b.h,b.y,.17,.17,.17,3,11);
+      m.orb(0xe7ff97,b.x,b.h+.114,b.y,.097,.083,.086,3,8);
+      for(let i=1;i<=4;i++){
+        const t=.018*i,r=.12/i;
+        m.orb(0x86d623,b.x-b.vx*t,b.h-b.vh*t+.05*Math.sin(i*12+b.age*20),b.y-b.vy*t,r,r,r,3,7);
+      }
+    }
+  }
+  // Неровные полупрозрачные брызги стекают, оставляя видимыми прицел и индикаторы.
+  function splatter(c,W,H,left){
+    if(!(left>0))return;
+    const age=3-left,scale=Math.min(W,H);
+    c.save();
+    c.globalAlpha=Math.min(.91,left*1.6);
+    function spot(x,y,r,stretch,i){
+      c.save();c.translate(x,y);c.scale(r,r*stretch);
+      const grad=c.createRadialGradient(-.2,-.25,0,0,0,1.14);
+      grad.addColorStop(0,"#a3eb4899");grad.addColorStop(.71,"#65a922aa");
+      grad.addColorStop(.89,"#437318df");grad.addColorStop(1,"#b7ea5277");
+      c.fillStyle=grad;c.beginPath();
+      for(let j=0;j<60;j++){
+        const a=j*Math.PI/30,d=.96+.1*Math.sin(5*a+i)+.06*Math.sin(8*a-i);
+        c.lineTo(d*Math.cos(a),d*Math.sin(a));
+      }
+      c.closePath();c.fill();
+      c.fillStyle="#efffb99c";c.beginPath();c.ellipse(-.46,-.57,.225,.053,-.46,0,Math.PI*2);c.fill();
+      c.restore();
+    }
+    for(const [i,[u,v,r]] of [[.36,.33,.173],[.69,.55,.204],[.23,.69,.077],[.52,.23,.076],[.47,.72,.084]].entries()){
+      const x=u*W,y=(v+.021*age**2)*H,s=r*scale;
+      spot(x,y,s,1+.12*age,i);
+      for(let j=0;j<8;j++){
+        const a=2.4*j+i,z=1.19+.23*Math.cos(j*7);
+        spot(x+Math.sin(a)*s*z,y+(Math.cos(a)*z+.08*age*j)*s,s*(.064+.014*j),1+age*.26,j);
+      }
+    }
+    c.restore();
+  }
+  return {vision,sees,steer,attack,advance,drawSlime,drawSpit,splatter};
+})(typeof module!=="undefined"&&module.exports?require("./room"):Room,
+   typeof module!=="undefined"&&module.exports?require("./combat"):Combat);
+if(typeof module!=="undefined"&&module.exports)module.exports=Patrol;
 
 </script>
 <script>
@@ -4541,6 +4791,8 @@ const Sound=(()=>{
   }
   function cast(type){
     if(!ctx||!enabled)return;
+    if(type==="spit"){burst(0,830,.13,.29);burst(.085,1400,.09,.21);return}
+    if(type==="ram"){burst(0,225,.19,.38);return}
     if(type==="arrow"){burst(0,6800,.1,.24);burst(.012,510,.26,.45);return}
     const tone=ctx.createOscillator(),gain=ctx.createGain(),t=ctx.currentTime;
     const hz={fire:190,ice:1240,void:460}[type];
@@ -5814,7 +6066,7 @@ const Fighters=(()=>{
     const s=actor.race&&!actor.species&&!actor.minion?Heraldry.dress(base,actor,scene.floor):base;
     const rite=actor.rite;
     const ready=rite?Math.min(1,rite.age/rite.wind)*Math.min(1,(rite.wind+rite.travel+rite.rest-rite.age)/rite.rest):0;
-    const target=actor.focus||p,aim=rite&&s.boss&&(s.wing||["minotaur","ogre"].includes(s.race))?
+    const target=actor.focus||actor.facing||p,aim=rite&&s.boss&&(s.wing||["minotaur","ogre"].includes(s.race))?
       rite.angle:Math.atan2(target.x-actor.x,target.y-actor.y);
     const pose=actor.slam?slamPose(actor.slam):null;
     const delta=pose?aim-actor.slam.angle:0;
@@ -6236,6 +6488,45 @@ const Weapon=(()=>{
     m.orb(steel,.094,-.082,.151,.038,.012,.023,5);
     for(let i=0;i<3;i++)m.orb(brass,.104+i*.016,-.103,.179-i*.01,.004,.004,.004);
   }
+  // Гранёное сечение детали меняется вдоль продольной оси.
+  function shellBody(m,sections,finishes,mat=5){
+    const rings=sections.map(([z,top,bottom,w,b])=>[
+      [-w+b,top,z],[w-b,top,z],[w,top-b,z],[w,bottom+b,z],
+      [w-b,bottom,z],[-w+b,bottom,z],[-w,bottom+b,z],[-w,top-b,z]
+    ]);
+    for(let i=1;i<rings.length;i++)for(let j=0;j<8;j++){
+      const a=rings[i-1],b=rings[i],k=(j+1)%8;
+      m.face(finishes[i-1],a[j],a[k],b[k],b[j],mat);
+    }
+    for(const i of [0,rings.length-1]){
+      const r=rings[i];
+      for(let j=1;j<7;j++)m.face(finishes[i?i-1:0],r[0],r[j],r[j+1],null,mat);
+    }
+  }
+  function shotgunStock(m){
+    // Ореховая ложа с узкой шейкой и гребнем ниже линии прицела.
+    shellBody(m,[
+      [.114,.054,-.057,.069,.018],[.15,.048,-.062,.066,.02],
+      [.183,.016,-.078,.049,.018],[.242,-.004,-.091,.044,.017],
+      [.304,.024,-.115,.056,.021],[.383,.029,-.158,.061,.022],
+      [.506,.018,-.192,.064,.022],[.521,.018,-.193,.064,.022]
+    ],[0x814228,walnut,0x542619,0x733820,0x804127,walnut,0x522414],7);
+    shellBody(m,[[.519,.018,-.193,.064,.022],[.529,.018,-.193,.064,.022],
+      [.554,.016,-.19,.062,.02],[.562,.009,-.182,.058,.02]],[brass,hide,dark],6);
+    shellBody(m,[[.126,.057,-.061,.071,.019],[.133,.056,-.062,.07,.019],
+      [.14,.054,-.062,.069,.019]],[ironGrey,brass]);
+    for(const s of [-1,1]){
+      for(const [z,x,y] of [[.157,.062,-.017],[.33,.059,-.046],[.487,.064,-.048]]){
+        m.pipe(brass,[s*x,y,z],[s*(x+.004),y,z],.007,.006,10,5);
+        m.box(ironGrey,s*(x+.004),y,z,.001,.002,.009,5);
+      }
+      for(let j=0;j<3;j++){
+        const h=.013*j;
+        m.pipe(0x532417,[s*.058,-.014-h,.337],[s*.064,-.034-h,.489],.0014,.001,5,7);
+      }
+    }
+    m.pipe(ironGrey,[0,-.17,.476],[0,-.206,.476],.009,.008,8,5);
+  }
   function shotgun(m){
     m.pipe(steel,[0,.04,-.872],[0,.04,-.137],.045,.055,20,5);
     m.pipe(ironGrey,[0,-.052,-.79],[0,-.052,-.075],.041,.046,16,5);
@@ -6243,18 +6534,32 @@ const Weapon=(()=>{
       m.pipe(z===-.808?brass:dark,[0,.04,z],[0,.04,z+.016],.057,.057,16,5);
     }
     m.box(dark,0,-.011,-.787,.076,.176,.025,5);
-    m.box(steel,0,.014,-.032,.154,.139,.321,5);
-    m.box(ironGrey,0,.048,-.039,.146,.081,.341,5);
-    m.box(walnut,0,-.026,.121,.136,.111,.088,7);
+    shellBody(m,[[-.21,.081,-.052,.065,.016],[-.194,.091,-.064,.077,.016],
+      [-.181,.091,-.064,.077,.016],[.093,.091,-.064,.077,.016],
+      [.129,.061,-.059,.071,.017]],[steel,ironGrey,0x414953,ironGrey]);
+    shotgunStock(m);
+    // Торец трубки, хомут и вентилируемая прицельная планка.
+    m.pipe(steel,[0,-.052,-.801],[0,-.052,-.776],.048,.048,16,5);
+    for(let i=0;i<5;i++)m.pipe(dark,[0,-.052,-.796+i*.004],[0,-.052,-.794+i*.004],.049,.049,16,5);
+    for(let j=0;j<7;j++)m.box(ironGrey,0,.093,-.73+.076*j,.022,.022,.021,5);
+    for(const s of [-1,1]){
+      m.box(edge,s*.065,.086,-.041,.006,.003,.257,5);
+      m.box(ironGrey,s*.078,-.027,-.03,.004,.008,.25,5);
+      m.box(brass,s*.078,.061,-.046,.003,.003,.231,5);
+      for(const z of [-.167,.022,.084]){
+        m.pipe(steel,[s*.076,-.011,z],[s*.081,-.011,z],.009,.007,10,5);
+        m.box(dark,s*.081,-.011,z,.001,.002,.01,5);
+      }
+    }
     m.box(dark,0,-.066,-.082,.083,.012,.205,5);
     for(const dir of [-1,1]){
       m.box(steel,.058*dir,-.07,-.04,.037,.044,.252,5);
       m.box(brass,.043*dir,-.093,-.059,.006,.003,.186,5);
-      m.box(dark,.078*dir,.019,-.091,.006,.045,.157,5);
+      m.box(dark,.078*dir,.028,-.078,.004,.053,.164,5);
       for(const z of [-.164,.052])m.pipe(gold,[dir*.073,-.032,z],[dir*.082,-.032,z],.007,.007,8,5);
     }
-    m.box(dark,0,.088,-.346,.029,.019,.822,5);
-    for(let i=0;i<16;i++)m.box(steel,0,.099,-.736+i*.045,.028,.004,.014,5);
+    m.box(dark,0,.103,-.346,.03,.009,.822,5);
+    for(let i=0;i<22;i++)m.box(steel,0,.108,-.736+i*.036,.028,.002,.008,5);
     m.box(brass,0,.102,-.773,.019,.034,.022,5);
     m.box(0xff7428,0,.121,-.761,.012,.014,.009,3);
     for(const dir of [-1,1]){
@@ -6264,6 +6569,13 @@ const Weapon=(()=>{
     m.box(brass,0,.038,.135,.087,.013,.008,5);
     m.group(0,0,.099,0,1,()=>trigger(m));
   }
+  function bolt(m){
+    m.box(steel,-.081,.028,-.079,.004,.045,.151,5);
+    m.box(edge,-.084,.046,-.081,.003,.005,.14,5);
+    m.pipe(ironGrey,[-.081,.026,-.036],[-.107,.026,-.036],.01,.012,9,5);
+    m.pipe(steel,[-.105,.026,-.036],[-.119,.026,-.036],.015,.014,9,5);
+    for(const s of [-1,1])m.box(steel,.052*s,-.035,-.244,.013,.019,.23,5);
+  }
   function cartridge(m){
     m.pipe(0xc42219,[0,0,-.071],[0,0,.043],.03,.03,15,6);
     m.pipe(gold,[0,0,.042],[0,0,.069],.032,.032,15,5);
@@ -6272,36 +6584,77 @@ const Weapon=(()=>{
     m.pipe(gold,[0,0,.076],[0,0,.078],.009,.009,10,5);
   }
   function pump(m){
-    m.pipe(walnut,[0,-.046,-.362],[0,-.046,-.154],.079,.075,14,7);
+    m.pipe(walnut,[0,-.046,-.362],[0,-.046,-.154],.079,.075,18,7);
     for(let i=0;i<9;i++){
       const z=-.351+i*.022;
-      m.pipe(i===0||i===8?brass:hide,[0,-.046,z],[0,-.046,z+.007],.082,.081,14,5);
+      m.pipe(i===0||i===8?brass:hide,[0,-.046,z],[0,-.046,z+.004],.08,.08,18,5);
+      m.pipe(0x854529,[0,-.046,z+.005],[0,-.046,z+.016],.082,.079,18,7);
     }
   }
   const orange=0xc85617,ironGrey=0x32353a;
   function engine(m){
-    m.box(dark,0,-.025,-.093,.261,.24,.254,5);
-    m.box(orange,0,.011,-.085,.27,.15,.271,5);
-    m.box(dark,0,.09,-.072,.201,.02,.205,5);
-    for(let i=0;i<9;i++)m.box(steel,0,.106,-.157+i*.021,.164,.021,.009,5);
-    m.pipe(steel,[0,-.013,.05],[0,-.013,.079],.101,.092,18,5);
-    m.pipe(dark,[0,-.013,.079],[0,-.013,.086],.084,.078,18,5);
+    // Литой картер и скошенный кожух с отдельной крышкой фильтра.
+    shellBody(m,[[-.237,.054,-.113,.113,.025],[-.206,.074,-.147,.134,.023],
+      [.018,.072,-.146,.137,.03],[.058,.041,-.116,.118,.023]],[steel,ironGrey,dark]);
+    shellBody(m,[[-.212,.064,-.048,.136,.021],[-.157,.107,-.048,.149,.032],
+      [-.068,.116,-.048,.149,.033],[.029,.096,-.048,.144,.03],
+      [.056,.074,-.048,.124,.021]],[0xb93c0a,orange,0xe35f14,0xa8370c]);
+    shellBody(m,[[-.15,.112,.089,.092,.008],[-.112,.13,.09,.104,.012],
+      [-.04,.13,.09,.104,.012],[.026,.108,.088,.09,.007]],[dark,ironGrey,dark]);
+    for(let i=0;i<7;i++){
+      const z=-.12+i*.012;
+      m.box(dark,0,.13,z,.154,.006,.008,5);
+      m.box(steel,0,.134,z,.151,.002,.003,5);
+    }
+    // Пусковой узел и радиальные рёбра вентилятора.
+    m.pipe(steel,[0,-.013,.05],[0,-.013,.079],.105,.096,24,5);
+    m.pipe(dark,[0,-.013,.079],[0,-.013,.086],.092,.088,24,5);
     m.pipe(brass,[0,-.013,.086],[0,-.013,.09],.042,.042,10,5);
-    for(let i=0;i<10;i++){
-      const a=i*.6283,x=Math.sin(a)*.067,y=Math.cos(a)*.067-.013;
-      m.pipe(edge,[x,y,.085],[x,y,.091],.008,.008,6,5);
+    for(let i=0;i<18;i++)m.group(0,-.013,.09,0,1,()=>{
+      m.box(i%3?steel:edge,0,.061,0,.006,.035,.009,5);
+    },0,i*Math.PI/9);
+    m.pipe(ironGrey,[0,-.013,.09],[0,-.013,.094],.036,.032,10,5);
+    m.pipe(edge,[0,-.013,.094],[0,-.013,.099],.014,.014,6,5);
+    // Крышки для топлива и масла.
+    for(const [z,y] of [[-.058,.021],[-.173,-.063]]){
+      m.pipe(orange,[-.134,y,z],[-.161,y,z],.047,.042,14,5);
+      m.pipe(dark,[-.16,y,z],[-.175,y,z],.039,.036,16,6);
+      m.box(steel,-.179,y,z,.009,.012,.06,5);
+      for(let j=0;j<8;j++){
+        const a=j*Math.PI/4;
+        m.box(hide,-.17,y+.035*Math.sin(a),z+.035*Math.cos(a),.014,.009,.009,6);
+      }
     }
-    for(const i of [-1,1]){
-      m.pipe(ironGrey,[i*.12,0,-.112],[i*.147,0,-.112],.094,.093,16,5);
-      m.pipe(orange,[i*.147,0,-.112],[i*.158,0,-.112],.064,.064,16,5);
-      m.pipe(dark,[i*.13,-.077,-.157],[i*.166,.177,-.168],.019,.019,10,5);
+    for(const s of [-1,1]){
+      m.box(dark,s*.141,-.043,-.092,.014,.011,.227,5);
+      m.box(steel,s*.127,-.101,-.086,.026,.008,.192,5);
+      m.pipe(dark,[s*.136,-.099,-.129],[s*.179,.145,-.169],.019,.019,10,5);
+      m.pipe(ironGrey,[s*.179,.145,-.169],[s*.155,.177,-.168],.019,.02,10,5);
+      m.orb(ironGrey,s*.179,.145,-.169,.019,.019,.019,5,8);
+      m.pipe(steel,[s*.139,-.086,-.136],[s*.163,-.086,-.136],.016,.013,6,5);
+      // Ограждение кисти и стальные упоры перед корпусом.
+      m.pipe(dark,[s*.106,.054,-.21],[s*.139,.23,-.279],.015,.022,10,5);
+      m.box(dark,s*.047,.202,-.269,.013,.067,.018,5);
+      for(let j=0;j<3;j++){
+        const h=-.062+.061*j;
+        m.face(steel,[s*.066,h,-.212],[s*.066,h+.045,-.212],[s*.066,h+.023,-.271],null,5);
+      }
     }
+    m.box(ironGrey,0,.235,-.28,.306,.031,.034,5);
+    m.box(dark,0,.169,-.251,.26,.034,.027,5);
+    m.box(steel,0,.245,-.263,.258,.006,.004,5);
     m.pipe(hide,[-.166,.177,-.168],[.166,.177,-.168],.022,.022,10,6);
+    for(let j=0;j<9;j++){
+      const x=-.041+j*.021;
+      m.pipe(dark,[x,.177,-.168],[x+.009,.177,-.168],.023,.023,12,6);
+    }
     // Задняя рукоять и защитная скоба позади двигателя.
     m.pipe(ironGrey,[0,.053,.027],[0,.055,.183],.037,.043,12,5);
     m.pipe(hide,[0,.055,.181],[0,-.142,.243],.042,.044,12,6);
     m.pipe(dark,[0,-.142,.242],[0,-.128,.021],.027,.023,10,5);
     m.pipe(orange,[0,.011,.154],[0,-.051,.142],.02,.017,10,5);
+    m.pipe(orange,[0,.089,.05],[0,.089,.152],.017,.014,12,5);
+    m.pipe(ironGrey,[0,.09,.152],[0,.063,.193],.014,.016,9,5);
     // Направляющая шина, пазы и ведомая звёздочка.
     m.box(steel,0,0,-.619,.04,.184,.922,5);
     m.pipe(steel,[-.02,0,-1.08],[.02,0,-1.08],.092,.092,20,5);
@@ -6310,6 +6663,11 @@ const Weapon=(()=>{
       m.box(ironGrey,i*.025,0,-.615,.004,.032,.751,5);
       m.pipe(dark,[0,0,-1.08],[i*.026,0,-1.08],.052,.052,16,5);
       m.pipe(brass,[0,0,-1.08],[i*.028,0,-1.08],.019,.019,10,5);
+      for(let j=0;j<6;j++){
+        const a=j*Math.PI/3,u=.039*Math.cos(a),v=-1.08+.039*Math.sin(a);
+        m.pipe(edge,[i*.025,u,v],[i*.029,u,v],.005,.005,7,5);
+      }
+      for(const z of [-.32,-.365,-.41])m.pipe(ironGrey,[i*.024,-.042,z],[i*.024,.042,z-.058],.004,.004,6,5);
       m.box(dark,0,i*.091,-.63,.046,.023,.91,5);
       for(let j=0;j<3;j++){
         const x=i*.112,y=-.062+j*.053;
@@ -6326,6 +6684,16 @@ const Weapon=(()=>{
     }
     finger(m,[-.166,.118,-.124],[-.11,.134,-.107],[-.055,.16,-.134],.024);
   }
+  function chainLink(m,side){
+    m.box(ironGrey,0,0,0,.042,.019,.038,5);
+    for(const s of [-1,1]){
+      m.box(steel,s*.022,0,0,.007,.023,.035,5);
+      m.pipe(edge,[s*.024,0,-.008],[s*.027,0,-.008],.005,.005,7,5);
+    }
+    m.box(steel,side*.02,.015,.003,.01,.025,.023,5);
+    m.face(edge,[side*.025,.026,.014],[side*.025,.026,-.012],
+      [-side*.003,.025,-.016],[-side*.003,.025,.008],5);
+  }
   function saw(m,scene,part){
     part(m,"engine",engine);
     const arc=Math.PI*.103,total=1.72+arc,t=scene.chain*total;
@@ -6334,10 +6702,7 @@ const Weapon=(()=>{
       const a=Math.max(0,Math.min(Math.PI,(d-.86)/.103));
       const y=.103*Math.cos(a);
       const z=d<.86?-.22-d:d>.86+arc?-1.08+(d-.86-arc):-1.08-.103*Math.sin(a);
-      m.group(0,y,z,0,1,()=>{
-        m.box(j%2?edge:dark,0,0,0,.052,.022,.031,5);
-        m.box(steel,j%2?.018:-.018,.016,-.007,.021,.021,.021,5);
-      },-a-.21);
+      m.group(0,y,z,0,1,()=>part(m,"link/"+(j%2),q=>chainLink(q,j%2?1:-1)),-a);
     }
     if(scene.throttle>.18)for(let i=0;i<4;i++){
       const z=-.265-.69*((scene.chain*3+i*.25)%1);
@@ -6502,7 +6867,8 @@ const Weapon=(()=>{
     const arc=Math.sin(t*Math.PI);
     const cock=weight*smooth((t-.38)/.21)*(1-smooth((t-.6)/.13));
     const settle=weight*Math.sin(Math.PI*2*smooth((t-.61)/.39))*(cutting?.043:.023);
-    const vibration=cutting?throttle*Math.sin(chain*211)*.005:0;
+    const vibration=cutting?throttle*Math.sin(chain*211)*.004:0;
+    const press=cutting?smooth(throttle):0;
     const load=shot?smooth(gear.shell?.pose||0):0;
     const change=slot===0?gear.box?.t||0:0;
     const tilt=smooth(change/.21)*(1-smooth((change-.77)/.23));
@@ -6517,9 +6883,9 @@ const Weapon=(()=>{
     const recoil=kick*(shot?.07:.028);
     // В прицеле мушка и прорезь целика сходятся на оси камеры.
     m.group(hip*((cutting?.303:shot?.236:.257)+p.bob*.003+.022*p.low+weightShift)+vibration+swing-.055*load+.022*tilt,
-      hip*((cutting?-.285:shot?-.187:-.181)+p.bob*.003-.02*p.run)-(shot?.135:.153)*aim+kick*.014+vibration-.84*down+settle-.012*load+.137*tilt+.016*seat,
-      (cutting?-.943:shot?-.816:-.747)+(shot?.254:.198)*aim+recoil-.025*p.low+.08*arc-.03*load-.122*tilt,
-      hip*((cutting?.423:shot?.221:.247)+.03*p.run)+swing+.82*load+.49*tilt,1,()=>{
+      hip*((cutting?-.285:shot?-.184:-.181)+p.bob*.003-.02*p.run)-(shot?.135:.153)*aim+kick*.014+vibration-.84*down+settle-.012*load+.137*tilt+.016*seat+.043*press,
+      (cutting?-.943:shot?-.858:-.747)+(shot?.296:.198)*aim+recoil-.025*p.low+.08*arc-.03*load-.122*tilt-.134*press,
+      hip*((cutting?.423:shot?.245:.247)+.03*p.run)+swing+.82*load+.49*tilt-.131*press,1,()=>{
       m.group(0,cutting?.108:0,cutting?.141:shot?.099:0,0,1,()=>{
         right=m.point(.102,-.143,.151);
         part(m,"grip",grip);
@@ -6535,6 +6901,11 @@ const Weapon=(()=>{
         const pumpCycle=Math.max(0,Math.min(1,(.68-scene.cooldown)/.47));
         const pumpZ=-.106+.103*Math.max(cock,Math.sin(pumpCycle*Math.PI));
         m.group(0,0,pumpZ,0,1,()=>part(m,"pump",pump));
+        m.group(0,0,pumpZ+.106,0,1,()=>part(m,"shotgun-bolt",bolt));
+        // Стреляная гильза выходит при отводе затвора, без выброса при доставании.
+        const e=.86-scene.cooldown-.31;
+        if(e>0&&e<.39)m.group(-.089-1.6*e,.028+.94*e-3.85*e*e,-.119+.4*e,1.3+e*7,1,
+          ()=>part(m,"shell",cartridge),e*14,.58+e*11);
         left=loadHand(m,part,gear.shell,pumpZ);
       }else{
         part(m,"machine",machineGun);
@@ -7009,7 +7380,17 @@ const Models=(()=>{
                 }
               }
             }
-            m.group(0,0,-end,0,1,()=>gate(m,d,!d.locked,high,stone,look,cloth));
+            // Арка занимает 3 м из 5 м ширины галереи. Закрываем простенки
+            // по всей высоте, включая углы над архивольтом и вход в тайник.
+            m.group(0,0,-end,0,1,()=>{
+              for(const s of [-1,1]){
+                const x=s*(half+1.5)/2,side=half-1.5;
+                m.box(stone,x,high/2,-.12,side,high,.24,1);
+                m.box(iron,x,.18,.04,side,.36,.078);
+                m.box(brass,x,.39,.04,side,.06,.076);
+              }
+              gate(m,d,!d.locked,high,stone,look,cloth);
+            });
           }else if(!opening){
             m.face(stone,[-half,0,-half],[half,0,-half],[half,high,-half],[-half,high,-half],1);
             m.box(iron,0,.18,-half+.04,half*2,.36,.078);
@@ -7207,7 +7588,9 @@ const Models=(()=>{
       }
     }
     for(const enemy of scene.enemies){
-      Fighters.draw(m,enemy,scene,part);
+      if(r.network&&Math.hypot(enemy.x-scene.player.x,enemy.y-scene.player.y)>64)continue;
+      if(enemy.species==="slime")Patrol.drawSlime(m,enemy,scene);
+      else Fighters.draw(m,enemy,scene,part);
       if(!enemy.burn&&!enemy.chill&&!enemy.venom)continue;
       const {x,y}=enemy,scale=enemy.mini?enemy.height/2.13:enemy.boss?1.93:(enemy.size??1);
       m.group(x,enemy.altitude||0,y,0,scale,()=>{
@@ -7246,6 +7629,7 @@ const Models=(()=>{
       }
     }
     Ranged.draw(m,scene);
+    Patrol.drawSpit(m,scene);
     Guardians.draw(m,scene);
     return m.buffer();
   }
@@ -7837,7 +8221,9 @@ function makeRenderer(canvas) {
       c.fillStyle=flame;c.fillRect(x-2*s,y-2*s,s*4,s*4);
     }
     c.globalCompositeOperation="source-over";
+    Patrol.splatter(c,W,H,p.slime);
     for(const m of enemies){
+      if(r.network&&Math.hypot(m.x-p.x,m.y-p.y)>64)continue;
       const height=m.height??2.13*(m.size??1);
       const above=m.mini?(m.armor==="equinox"?1.5:1.25):m.boss?.72:m.minion?.48:.26;
       const spot=project(m.x,height+above+(m.altitude||0),m.y);
@@ -9203,9 +9589,9 @@ window.SiteUI=(()=>{
   game ||= D.start();
   function save() {
     fuelChanged=false;
-    if(scene?.room.network&&scene.template.id===game.current){
-      const {x,y,a,pitch}=scene.player;
-      game.position={x,y,a,pitch};
+    if(scene?.room.network&&scene.template.id===game.current&&scene.player.hp>0){
+      const {x,y,a,pitch,hp}=scene.player;
+      game={...game,health:hp,position:{x,y,a,pitch}};
     }
     const slot=D.endless(game)?endlessKey:key;
     runs.set(slot,game);
@@ -9384,7 +9770,11 @@ window.SiteUI=(()=>{
       camp:game.camp,lit:game.checkpoint===game.current,drops:D.piles(game),nextSpawn:enemies.length,enchant:game.enchant,blades:[],swing:0,
       gear,slot:gear.slot,cooldown:timers[gear.slot],throttle:0,chain:0,ammo:game.ammo,
       rules:D.rules(game),maxHp:D.maxHealth(game),impacts:[],spears:[],arrows:[],hazards:[],player,damage:0,hit:0,flash:0,time:0,notice:"",floor:D.theme(game,plan.floor)};
-    Room.populate(scene,game);
+    if(room.network&&room.patrol){
+      scene.waiting=0;
+      enemies.push(...room.patrol);
+      scene.nextSpawn=D.patrolCount;
+    }else Room.populate(scene,game);
     if(playing)Sound.score(scene);
     surroundings();
     Passages.guide(scene);
@@ -9412,6 +9802,7 @@ window.SiteUI=(()=>{
     if(game.finished){save();finish();return}
     if(door.other){
       Combat.recoil(scene,0,false);
+      if(scene.room.network)scene.room.patrol=scene.enemies;
       const p=scene.player,destination=scene.destination;
       roomAt(Movement.through(p,door));
       if(scene.room.network&&destination!==undefined){
@@ -9435,7 +9826,7 @@ window.SiteUI=(()=>{
     render(scene);
   }
   function death(){
-    if(game.finished||scene.template.secret||scene.room.network||game.cleared.includes(game.current))return;
+    if(game.finished||scene.template.secret||game.cleared.includes(game.current))return;
     const old=game;
     scene.player.hp=0;scene.damage=.35;
     render(scene);
@@ -9572,7 +9963,7 @@ window.SiteUI=(()=>{
       scene.room=plan.nodes.get(game.current).room;
       surroundings();
       Sound.slam();
-      announce(scene.enemies.length?"Тайник найден · Зачисти зал":"Тайный проход открыт",2.5);
+      announce("Тайный проход открыт",2.5);
     });
     if(site?.recoil!==false)Combat.kick(scene);
   }
@@ -9588,7 +9979,7 @@ window.SiteUI=(()=>{
     }
     if(targets)scene.hit=.15;
     if(count&&!scene.enemies.length&&Room.wave(scene))announce("Подкрепление",1.3);
-    if(count&&!scene.enemies.length){
+    if(count&&!scene.enemies.length&&!scene.room.network){
       scene.hazards.length=0;
       scene.impacts.length=0;
       scene.spears.length=0;
@@ -9702,9 +10093,11 @@ window.SiteUI=(()=>{
     if(!playing)return;
     Sound.motor(scene.throttle,scene.hit>0);
     Ranged.advance(scene,dt);
+    Patrol.advance(scene,dt);
     Retinue.effects(scene,dt,Combat.hurt);
     if(!p.hp){death();return}
-    const costs=enemies.length?Room.field(room,p):null;
+    // В лабиринте ведём патрули по графу, без расчёта расстояний по всему этажу.
+    const costs=enemies.length&&!room.network?Room.field(room,p):null;
     for(const m of enemies){
       m.fromX=m.x;m.fromY=m.y;
       const moveTime=m.chill>0?dt*.5:dt;
@@ -9719,6 +10112,15 @@ window.SiteUI=(()=>{
       }
       if(m.healing)m.healing=Math.max(0,m.healing-dt);
       const range=Retinue.reach(m),dist=Math.hypot(m.x-p.x,m.y-p.y);
+      if(room.network){
+        if(!Patrol.steer(room,m,p,moveTime))continue;
+        if(m.species==="slime"){
+          const sound=Patrol.attack(scene,m,moveTime);
+          if(sound)Sound.cast(sound);
+          if(!p.hp){death();return}
+          continue;
+        }
+      }
       const action=Ranged.act(scene,m,dt,dist);
       const shooter=!!action;
       if(shooter&&!action.pursue){
@@ -9741,7 +10143,7 @@ window.SiteUI=(()=>{
       }else if(!shooter&&dist<=range&&Room.visible(room,m,p)){
         if(m.cool<=0)Retinue.windup(m);
       }else{
-        const q=Room.chase(room,m,p,costs);
+        const q=room.network?p:Room.chase(room,m,p,costs);
         const vx=q.x-m.x,vy=q.y-m.y,s=Math.min(1,moveTime*m.speed*Retinue.pace(m,dist)/Math.max(.001,Math.hypot(vx,vy)));
         const arc=(m.unit?.perk==="orbit"&&dist>2.3&&q===p) ? .72*Math.sin(scene.time*1.6) : 0;
         const x=m.x,y=m.y;
@@ -9760,9 +10162,10 @@ window.SiteUI=(()=>{
       }
     }
     for(const m of enemies){
-      Retinue.motion(m,p,m.x-(m.fromX??m.x),m.y-(m.fromY??m.y),dt);
+      Retinue.motion(m,m.facing||p,m.x-(m.fromX??m.x),m.y-(m.fromY??m.y),dt);
     }
     if(!p.hp){death();return}
+    if(room.network&&game.health!==p.hp)save();
     render(scene);
   }
   function frame(now){

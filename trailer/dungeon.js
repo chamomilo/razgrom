@@ -68,7 +68,7 @@ const Dungeon = ((A) => {
   ];
   const lifeCost=35;
   const travelState=()=>({camp:false,checkpoint:null,revivals:0,health:100,gold:0,drops:[],purchases:[0,0,0],sales:{},
-    base:0,carry:null,boosts:upgrades.map(()=>0),reward:false,defeated:[],
+    base:0,carry:null,boosts:upgrades.map(()=>0),reward:false,defeated:[],sentries:[],
     runes:runes.map(()=>0),enchant:[null,null,null,null]});
   const emptyBag = () => ({inventory:contents.map(()=>0),active:[]});
   const names = ["Склеп", "Бастион", "Часовня", "Ротонда", "Галерея", "Арсенал"];
@@ -76,9 +76,9 @@ const Dungeon = ((A) => {
   function template(id) {
     if(id>=337&&id<=346)return {id,tunnel:true,boss:false,name:"Лабиринт"};
     if(id<0)return {id,secret:true,boss:false,name:"Тайная комната"};
-    if(id>=201)return {id,maze:true,boss:false,name:"Перекрёсток "+id};
+    if(id>=201&&id<=240)return {id,maze:true,boss:false,name:"Перекрёсток "+id};
     const tier=bosses.indexOf(id), boss=tier!==-1;
-    const index=boss?tier:id-1-(id>36?bosses.length:0);
+    const index=boss?tier:id>=241?library.length+id-241:id-1-(id>36?bosses.length:0);
     const shape=boss?[0,1,2,4,3,5,1,3,2,0][tier]:index%6;
     return {id,boss,shape,columns:Math.floor(index/6),name:boss?depths[tier].arena:names[shape]+" "+String(id).padStart(2,"0")};
   }
@@ -304,7 +304,9 @@ const Dungeon = ((A) => {
   // Девять основных и четыре боковых зала. В старых забегах два боковых.
   const rooms = f => [...f.main,...f.side].map(r=>r.id);
   const all = game => game.floors.flatMap(rooms);
-  const halls = f => [...rooms(f),...(f.maze?.cells.map(c=>c.id)??[]),f.boss];
+  // Отдельные номера не сдвигают идентификаторы старых комнат и их добычи.
+  const outskirts=f=>f.rim?Array.from({length:4},(_,i)=>241+4*(f.boss-37)+i):[];
+  const halls = f => [...rooms(f),...(f.maze?.cells.map(c=>c.id)??[]),...outskirts(f),f.boss];
   const floorOf = (game,id) => game.floors.findIndex(f => f.boss===-id || tunnel(f)===id || halls(f).includes(id));
   const freshSeed = () => Math.floor(Math.random()*4294967296);
 
@@ -312,6 +314,8 @@ const Dungeon = ((A) => {
   // Между центрами соседних залов 60 м. Даже крупнейшая арена помещается
   // внутри зарезервированного квадрата и не перекрывает внешние ходы.
   const tunnel=f=>300+f.boss;
+  const patrolCount=12;
+  const sentryId=(room,spawn)=>room*100+spawn;
   const networks=new WeakMap();
   function network(game,f){
     const seed=(game.seed^Math.imul(f.boss,0x21f0aaad)^Math.imul(f.path,0x735a2d97)^(endless(game)?0x762d8ad1:0))>>>0;
@@ -348,11 +352,16 @@ const Dungeon = ((A) => {
     const free=[];
     for(let x=2;x<width;x+=4)for(let y=2;y<height;y+=4)
       if(!rooms.some(c=>c.x===x&&c.y===y))free.push({x,y});
-    for(const {id} of [...f.side,...(f.maze?.cells??[])]){
+    const sides=[q=>q.x===2,q=>q.y===2,q=>q.x===width-3,q=>q.y===height-3];
+    const optional=[...f.side,...(f.maze?.cells??[])].map(c=>c.id);
+    for(const id of [...optional,...outskirts(f)]){
+      const needs=f.rim?sides.filter(test=>rooms.filter(test).length<3):[];
       let best=-1,place;
       for(const q of free){
         let score=Infinity;
         for(const c of rooms)score=Math.min(score,(q.x-c.x)**2+(q.y-c.y)**2);
+        // Сначала заполняем недостающие стороны. Угол учитывается на обеих.
+        score+=2000*needs.filter(test=>test(q)).length;
         score+=pick(31);
         if(score>best){best=score;place=q}
       }
@@ -452,7 +461,27 @@ const Dungeon = ((A) => {
     const detours=mouths.filter(m=>!preferred.has(m.cell.id)&&m.cell!==mini)
       .sort((a,b)=>distance.get(b.point)-distance.get(a.point));
     const stores=new Set(detours.slice(0,2).map(m=>m.cell.id));
-    const result={seed,width,height,step:15,points,rooms,mouths,edges,byId,ends,vault,passage,mini,boss,stores};
+    // Три поста по дороге к мини-боссу. Остальные распределяем по ответвлениям,
+    // выбирая наиболее удалённые от занятых точек перекрёстки.
+    const patrol=random(seed^0x7d125ce);
+    const road=spine.map(([a])=>grid.get(a)).filter(q=>!removed.has(q.id)&&!protectedPoints.has(q));
+    const sample=list=>list[patrol(list.length)];
+    const middle=Math.floor(road.length/2);
+    const posts=[sample(road.slice(3,7)),sample(road.slice(middle-1,middle+2)),sample(road.slice(-7,-3))];
+    const offRoad=points.filter(q=>!protectedPoints.has(q)&&distance.get(q)>=2);
+    const distance2=(p,q)=>(p.x-q.x)**2+(p.y-q.y)**2;
+    const spread=offRoad.map(q=>({q,d:Math.min(...posts.map(p=>distance2(p,q)))}));
+    while(posts.length<patrolCount){
+      let best=-1,post;
+      for(const {q,d} of spread){
+        if(!d)continue;
+        const score=d+patrol(9);
+        if(score>best){best=score;post=q}
+      }
+      posts.push(post);
+      for(const entry of spread)entry.d=Math.min(entry.d,distance2(post,entry.q));
+    }
+    const result={seed,width,height,step:15,points,rooms,mouths,edges,byId,ends,vault,passage,mini,boss,stores,posts};
     networks.set(f,result);
     return result;
   }
@@ -546,6 +575,16 @@ const Dungeon = ((A) => {
       floors[i]={...f,maze:layout};
       for(const {id} of layout.cells)history[id]=interior(history[id],random(game.seed^Math.imul(id,0x345627bd)));
     }
+    for(const [i,f] of floors.entries()){
+      if(f.rim!==undefined)continue;
+      // Сохранённые координаты и уже начатые склады привязаны к прежней сети.
+      if((game.current===tunnel(f)&&game.position)||game.taken.some(k=>k>=1000&&halls(f).includes(k%1000))){
+        floors[i]={...f,rim:false};
+        continue;
+      }
+      floors[i]={...f,rim:true};
+      for(const id of outskirts(floors[i]))history[id]=interior(history[id],random(game.seed^Math.imul(id,0x345627bd)));
+    }
     return {...game,floors,history};
   }
   // Треснувшую стену ищем в тупике общей сети. Содержимое прежних тайников сохраняется.
@@ -611,7 +650,8 @@ const Dungeon = ((A) => {
   function die(game,seed) {
     if (game.finished) return game;
     if (game.deaths === 2) return start(seed,game);
-    return {...game, deaths:game.deaths+1, health:maxHealth(game), active:[], ammo:{...A.fresh(game.boosts[2]),reserve:game.ammo.reserve.slice()},
+    const {position,...rest}=game;
+    return {...rest, deaths:game.deaths+1, health:maxHealth(game), active:[], ammo:{...A.fresh(game.boosts[2]),reserve:game.ammo.reserve.slice()},
       ...(game.checkpoint===null?{}:{current:game.checkpoint,camp:true})};
   }
 
@@ -703,6 +743,11 @@ const Dungeon = ((A) => {
   function drop(game,{spawn,x,y,role,boss,mini}){
     const room=game.current;
     if(room<0||game.camp||game.finished||game.drops.some(c=>c.room===room&&c.spawn===spawn))return game;
+    if(template(room).tunnel){
+      const id=sentryId(room,spawn);
+      if(!Number.isInteger(spawn)||spawn<0||spawn>=patrolCount||game.sentries.includes(id))return game;
+      game={...game,sentries:[...game.sentries,id]};
+    }
     if(boss){
       if(!bosses.includes(room)||spawn!==0||game.defeated.includes(room))return game;
       game={...game,defeated:[...game.defeated,room],reward:endless(game)};
@@ -874,6 +919,7 @@ const Dungeon = ((A) => {
   }
 
   function validPlan(f,i,seed){
+    if(f.rim!==undefined&&typeof f.rim!=="boolean")return false;
     if(f.path>=windingBase){
       const plan=design(f);
       if(!Number.isInteger(f.path)||!plan||f.main.length!==9||f.side.length!==4||
@@ -943,6 +989,9 @@ const Dungeon = ((A) => {
       if(new Set(game.floors.map(f=>f.boss)).size!==arenas.length)return false;
       if (!game.floors.every((f,i)=>(loop?arenas.includes(f.boss):f.boss===bosses[i])&&validPlan(f,i,game.seed)))return false;
       const present = game.floors.flatMap(halls);
+      const tunnels=game.floors.map(tunnel);
+      if(!Array.isArray(game.sentries)||new Set(game.sentries).size!==game.sentries.length||
+        !game.sentries.every(id=>Number.isInteger(id)&&id%100<patrolCount&&tunnels.includes(Math.floor(id/100))))return false;
       const campId=id=>id===0?!!carry:(loop?arenas:arenas.slice(0,-1)).includes(id)&&game.cleared.includes(id);
       if(typeof game.camp!=="boolean"||game.camp&&(game.finished||!campId(game.current))||
         !Number.isFinite(game.health)||game.health<=0||game.health>maxHealth(game)||
@@ -975,7 +1024,7 @@ const Dungeon = ((A) => {
              c.x!==vaultCenter||c.y!==vaultCenter||
              (c.taken||game.current===c.room)&&!halls(f).some(id=>game.cleared.includes(id)))return false;
           if(c.taken)vaultAmmo.forEach((n,i)=>extra[i]+=n);
-        }else if(!present.includes(c.room)||!c.amount&&c.rune===null||
+        }else if(!(present.includes(c.room)||tunnels.includes(c.room)&&c.spawn<patrolCount&&c.rune===null&&game.sentries.includes(sentryId(c.room,c.spawn)))||!c.amount&&c.rune===null||
           (boss?bossGold(game.seed,c.room):coinRoll(game.seed,c.room,c.spawn))!==c.amount||
           c.rune===4&&!beforeBoss(game,c.room)||
           c.rune!==null&&runeRoll(game.seed,c.room,c.spawn,c.rune===4)!==c.rune)return false;
@@ -998,7 +1047,6 @@ const Dungeon = ((A) => {
         const n = v[["stock","wall","item","rug","lamp","relic"][j]];
         return Number.isInteger(n) && n>=0 && n<limit;
       });
-      const tunnels=game.floors.map(tunnel);
       return (present.includes(game.current)||tunnels.includes(game.current)||game.camp&&game.current===0||game.current<0&&opened(game,game.current)) &&
         present.every(id=>validLook(game.history[id])) &&
         Object.values(game.history).every(validLook) && Object.values(game.before).every(validLook) &&
@@ -1013,6 +1061,6 @@ const Dungeon = ((A) => {
     prices,wares,packs,remaining,drop,piles,collect,buy,rest,runes,enchant,lifeCost,checkpoint,restoreLives,
     level,theme,endless,maxHealth,rules,upgrades,upgrade,sizes,sizeAt,species,regularSizes,
     halls,arena,mapBounds,mapCells,beforeBoss,secret,breach,opened,vaultCenter,vaultAmmo,
-    network,tunnel,progress,accessible,trail,suppliesIn};
+    network,tunnel,progress,accessible,trail,suppliesIn,patrolCount,sentryId};
 })(typeof module!=="undefined"&&module.exports?require("./ammo"):Ammo);
 if (typeof module !== "undefined" && module.exports) module.exports = Dungeon;
