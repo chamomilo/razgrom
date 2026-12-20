@@ -562,8 +562,9 @@ const Dungeon = ((A) => {
   function progress(game,f){
     const mini=f.main.at(-1).id;
     const done=halls(f).filter(id=>id!==mini&&id!==f.boss&&game.cleared.includes(id)).length;
-    const target=f.main.find(c=>!game.cleared.includes(c.id))?.id??mini;
-    return {mini,done,need:f.main.length-1,target,won:game.cleared.includes(mini)};
+    // Отдельный бросок для этажа, чтобы не менять план, добычу или старые сохранения.
+    const need=3+random(game.seed^Math.imul(f.boss,0x51426f37))(2);
+    return {mini,done,need,won:game.cleared.includes(mini)};
   }
   function accessible(game,f){
     const {mini,done,need,won}=progress(game,f);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="0.21.0">
+<meta name="version" content="0.21.1">
 <title>Разгром • Три жизни</title>
 <style>
 *{box-sizing:border-box}
@@ -578,11 +578,11 @@ dialog{overscroll-behavior:contain}
     </div>
     <p id="start-error" role="alert"></p>
   </section>
-  <div class="edition">Версия 0.21.0</div>
-  <a id="windowsLink" href="https://chamomilo.github.io/razgrom/razgrom.exe?v=0.21.0" download="razgrom.exe" hidden>
+  <div class="edition">Версия 0.21.1</div>
+  <a id="windowsLink" href="https://chamomilo.github.io/razgrom/razgrom.exe?v=0.21.1" download="razgrom.exe" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Windows EXE
   </a>
-  <a id="androidLink" href="https://chamomilo.github.io/razgrom/android/?v=0.21.0" target="_blank" rel="noopener" hidden>
+  <a id="androidLink" href="https://chamomilo.github.io/razgrom/android/?v=0.21.1" target="_blank" rel="noopener" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Android APK
   </a>
 </div>
@@ -640,7 +640,7 @@ dialog{overscroll-behavior:contain}
     <div><kbd>C</kbd>Подкат</div><div><kbd>ПКМ</kbd>Прицел</div>
     <div><kbd>Пробел</kbd>Прыжок</div><div><kbd>R</kbd>Зарядить / заправить</div>
     <div><kbd>Tab</kbd>Инвентарь</div><div><kbd>1 2 3 4 5</kbd>Смена оружия</div>
-    <div><kbd>4</kbd>Меч</div><div><kbd>5</kbd>Боевой молот</div><div><kbd>E</kbd>Обыск и привал</div><div><kbd>Q</kbd>Мел</div>
+    <div><kbd>4</kbd>Меч</div><div><kbd>5</kbd>Боевой топор</div><div><kbd>E</kbd>Обыск и привал</div><div><kbd>Q</kbd>Мел</div>
     <div><kbd>M</kbd>Карта</div><div><kbd>V</kbd>Звук</div>
     <div><kbd>Esc</kbd>Пауза</div><div><kbd>F</kbd>Атака с клавиатуры</div>
   </div>
@@ -671,7 +671,7 @@ dialog{overscroll-behavior:contain}
 <div class="row"><button id="begin" type="button">Начать игру</button><button type="button" id="lose">Испытать гибель</button></div>
 </footer>
 <div id="controls"><kbd>WASD</kbd> движение　 <kbd>Shift</kbd> бег　 <kbd>C</kbd> подкат　 <kbd>Пробел</kbd> прыжок　 <kbd>Мышь</kbd> или <kbd>Стрелки</kbd> обзор　 <kbd>ЛКМ</kbd> или <kbd>F</kbd> огонь　 <kbd>ПКМ</kbd> прицел　 <kbd>Esc</kbd> пауза
-<div><kbd>1</kbd> пулемёт　 <kbd>2</kbd> дробовик　 <kbd>3</kbd> бензопила　 <kbd>4</kbd> меч　 <kbd>5</kbd> боевой молот　 <kbd>Q</kbd> мел　 <kbd>E</kbd> действие　 <kbd>Колесо</kbd> сменить оружие　 <kbd>R</kbd> перезарядка / заправка　 <kbd>Tab</kbd> инвентарь　 <kbd>V</kbd> <span id="audioState">звук включён</span></div>
+<div><kbd>1</kbd> пулемёт　 <kbd>2</kbd> дробовик　 <kbd>3</kbd> бензопила　 <kbd>4</kbd> меч　 <kbd>5</kbd> боевой топор　 <kbd>Q</kbd> мел　 <kbd>E</kbd> действие　 <kbd>Колесо</kbd> сменить оружие　 <kbd>R</kbd> перезарядка / заправка　 <kbd>Tab</kbd> инвентарь　 <kbd>V</kbd> <span id="audioState">звук включён</span></div>
 <div id="cameraHint">После боя пройдите через открытую арку. Зажмите ПКМ для обзора до начала игры.</div></div>
 </main>
 <dialog id="inventory" aria-labelledby="bag-title" aria-describedby="bag-note">
@@ -1506,8 +1506,9 @@ const Dungeon = ((A) => {
   function progress(game,f){
     const mini=f.main.at(-1).id;
     const done=halls(f).filter(id=>id!==mini&&id!==f.boss&&game.cleared.includes(id)).length;
-    const target=f.main.find(c=>!game.cleared.includes(c.id))?.id??mini;
-    return {mini,done,need:f.main.length-1,target,won:game.cleared.includes(mini)};
+    // Отдельный бросок для этажа, чтобы не менять план, добычу или старые сохранения.
+    const need=3+random(game.seed^Math.imul(f.boss,0x51426f37))(2);
+    return {mini,done,need,won:game.cleared.includes(mini)};
   }
   function accessible(game,f){
     const {mini,done,need,won}=progress(game,f);
@@ -3212,7 +3213,7 @@ const Passages = ((D,R,Camp) => {
     const floor=D.floorOf(game,game.current),f=game.floors[floor],layout=D.network(game,f);
     const hub={id:D.tunnel(f),turn:0,room:tunnels(layout,f)};
     const nodes=new Map([[hub.id,hub]]);
-    const open=new Set(D.accessible(game,f)),mini=f.main.at(-1).id;
+    const open=new Set(D.accessible(game,f)),{mini,need}=D.progress(game,f);
     function node(cell,turn){
       const room=R.build(cell.id,D.theme(game,floor));
       room.doors=[];
@@ -3248,6 +3249,7 @@ const Passages = ((D,R,Camp) => {
       const radius=hub.room.radius;
       const out={x:coord(layout,q.x)+(radius+recess)*dx,y:coord(layout,q.y)+(radius+recess)*dy,dx,dy,to:n.id,kind,hub:true,recess,
         locked:!open.has(n.id),cleared:game.cleared.includes(n.id)};
+      if(kind==="mini")out.need=need;
       const back=door(n,(dir+2)%4,hub.id,"tunnel");
       const reach=Math.hypot(n.room.cx-back.x,n.room.cy-back.y);
       out.length=back.length=dist-radius-recess-reach;
@@ -3355,7 +3357,7 @@ const Passages = ((D,R,Camp) => {
   function label(d,names=false){
     if(d.kind==="tunnel")return "В лабиринт";
     if(d.kind==="boss")return d.locked?"Арена босса · Победи мини-босса":"Арена босса";
-    if(d.kind==="mini")return d.locked?"Мини-босс · Зачисти 8 залов":"Мини-босс";
+    if(d.kind==="mini")return d.locked?"Мини-босс · Зачисти "+d.need+" зала":"Мини-босс";
     if(d.kind==="entrance")return "Вход на этаж";
     if(d.kind==="hall"&&d.cleared)return "Зал зачищен";
     if(d.kind==="hall"&&!names)return "Боевой зал";
@@ -3457,8 +3459,8 @@ const Combat=((R,M)=>{
     {name:"Пулемёт",interval:.09,raise:.66,lower:.25},
     {name:"Дробовик",interval:.86,raise:.59,lower:.21},
     {name:"Бензопила",interval:.092,raise:.76,lower:.31},
-    {name:"Меч",interval:.68,raise:.56,lower:.23},
-    {name:"Боевой молот",interval:1.18,raise:.82,lower:.34}
+    {name:"Меч",interval:.68,raise:.56,lower:.23,impact:.22},
+    {name:"Боевой топор",interval:.94,raise:.62,lower:.26,impact:.31}
   ];
   // Текущая модель меняется только под нижним краем экрана.
   function equip(gear,dt){
@@ -3548,36 +3550,22 @@ const Combat=((R,M)=>{
     removeDead(enemies,defeated);
     return count;
   }
-  // Тяжёлый удар в секторе перед игроком. Отдельно проверяем обзор каждой цели.
-  function hammer(scene,defeated){
+  // Топор останавливается на первой цели в узком секторе, в том числе на щите.
+  function axe(scene,defeated){
     const {player:p,room,enemies}=scene,rune=scene.enchant?.[4];
     const fx=Math.sin(p.a),fy=-Math.cos(p.a);
-    let hits=0;
+    let target,nearest=Infinity;
     for(const m of enemies){
-      const dx=m.x-p.x,dy=m.y-p.y,d=Math.hypot(dx,dy);
-      if(m.shield||m.altitude>1.55||d>2.42+bodyRadius(m)||dx*fx+dy*fy<d*.36||!R.visible(room,p,m))continue;
-      damage(scene,m,4.5,rune);hits++;
-      if(m.boss||m.mini||m.hp<=0)continue;
-      m.knock={dx:d?dx/d:fx,dy:d?dy/d:fy,t:0,distance:1.65/(m.size??1)};
-      m.wind=0;m.focus=m.ram=null;m.cool=Math.max(.35,m.cool||0);
+      const dx=m.x-p.x,dy=m.y-p.y,d=Math.hypot(dx,dy),gap=d-bodyRadius(m);
+      if(gap>1.86||gap>=nearest||dx*fx+dy*fy<d*.8||m.altitude>1.55||!R.visible(room,p,m))continue;
+      target=m;nearest=gap;
     }
-    let reach=0;
-    while(reach<2.1&&room.fits(p.x+fx*(reach+.1),p.y+fy*(reach+.1),.1))reach+=.1;
-    scene.crush={x:p.x+fx*reach,y:p.y+fy*reach,age:0,rune,hits};
+    if(!target||target.shield)return 0;
+    const dx=target.x-p.x,dy=target.y-p.y,k=Math.max(0,nearest)/(Math.hypot(dx,dy)||1);
+    scene.chop={x:p.x+dx*k,y:p.y+dy*k,h:(target.altitude||0)+Math.min(1.34,bodyHeight(target)*.68),age:0,rune};
+    damage(scene,target,4,rune);
     removeDead(enemies,defeated);
-    return hits;
-  }
-  function knockback(room,m,dt){
-    const k=m.knock,before=k.t;
-    k.t=Math.min(1,k.t+dt/.24);
-    const distance=k.distance*((1-before)**2-(1-k.t)**2);
-    const n=Math.ceil(distance/.09),r=.22*(m.size??1);
-    for(let i=0;i<n;i++){
-      const x=m.x+k.dx*distance/n,y=m.y+k.dy*distance/n;
-      if(room.fits(x,m.y,r))m.x=x;
-      if(room.fits(m.x,y,r))m.y=y;
-    }
-    if(k.t>=1)m.knock=null;
+    return 1;
   }
   // Пересекаем луч конкретной пули с плоскостью кладки в пределах будущей арки.
   function hitsWall(room,p,sin,cos,eye,slope,range){
@@ -3593,7 +3581,7 @@ const Combat=((R,M)=>{
     return R.visible(room,p,{x,y});
   }
   function strike(scene,boost=false,defeated,onBreach){
-    if(scene.slot===4)return hammer(scene,defeated);
+    if(scene.slot===4)return axe(scene,defeated);
     if(scene.slot===3)return sword(scene,defeated);
     const {player:p,room,enemies,slot}=scene;
     const eye=M.eye(p),saw=slot===2,shotgun=slot===1;
@@ -3628,9 +3616,8 @@ const Combat=((R,M)=>{
   }
   // Все три эффекта обновляют длительность при повторном попадании без сложения урона.
   function advance(scene,dt,defeated){
-    if(scene.crush&&(scene.crush.age+=dt)>.36)scene.crush=null;
+    if(scene.chop&&(scene.chop.age+=dt)>.18)scene.chop=null;
     for(const m of scene.enemies){
-      if(m.knock)knockback(scene.room,m,dt);
       if(m.chill>0)m.chill=Math.max(0,m.chill-dt);
       if(!m.burn&&!m.venom)continue;
       const loss=.6*Math.min(m.burn||0,dt)+.35*Math.min(m.venom||0,dt);
@@ -3643,8 +3630,8 @@ const Combat=((R,M)=>{
     if(scene.swing>0){
       const prev=scene.swing;
       scene.swing=Math.max(0,prev-dt);
-      const heavy=scene.slot===4,impact=heavy?.75:.46;
-      if(prev>impact&&scene.swing<=impact)hits+=heavy?hammer(scene,defeated):sword(scene,defeated);
+      const w=weapons[scene.slot],impact=w.interval-w.impact;
+      if(prev>impact&&scene.swing<=impact)hits+=strike(scene,false,defeated);
     }
     for(let i=scene.blades.length-1;i>=0;i--){
       const b=scene.blades[i],step=Math.min(b.range,dt*17);
@@ -5188,7 +5175,7 @@ const Sound=(()=>{
   function shot(slot){
     if(!ctx||!enabled||slot===2)return;
     if(slot===4){
-      burst(0,350,.21,.23);burst(.23,630,.22,.52);burst(.33,1830,.115,.31);return;
+      burst(0,480,.15,.18);burst(.15,1270,.2,.39);burst(.24,5100,.104,.18);return;
     }
     if(slot===3){
       burst(0,520,.19,.18);burst(.106,2450,.185,.47);burst(.194,8700,.106,.167);return;
@@ -5237,6 +5224,10 @@ const Sound=(()=>{
     tone.connect(gain);gain.connect(master);tone.start();tone.stop(t+.41);
     burst(0,hz*4,.42,.18);
   }
+  function chop(){
+    if(!ctx||!enabled)return;
+    burst(0,3650,.065,.61);burst(.009,560,.24,.68);burst(.04,1140,.11,.21);
+  }
   function raiseHammer(){
     if(!ctx||!enabled)return;
     burst(0,780,.42,.25);burst(.38,1740,.36,.15);burst(.92,470,.31,.32);
@@ -5265,7 +5256,7 @@ const Sound=(()=>{
     }
   }
   function warning(){music?.warning()}
-  return {init,shot,motor,toggle,draw,cast,raiseHammer,slam,shell,coins,score,setMusicLevel,warning,get enabled(){return enabled}};
+  return {init,shot,chop,motor,toggle,draw,cast,raiseHammer,slam,shell,coins,score,setMusicLevel,warning,get enabled(){return enabled}};
 })();
 
 </script>
@@ -7271,12 +7262,16 @@ const Weapon=(()=>{
           track.push({time:scene.time,tip:m.point(0,1.121*bladeScale,0),mid:m.point(0,.78*bladeScale,0)});
       }
     },-.81+.61*raise-.73*reach-.27*follow-.42*down,-.213-.59*raise+1.36*follow-1.21*down);
+    swingTrail(m,scene,inlay,rune);
+    m.along(right,[.49-.19*follow,-.55-.68*down,-.158],()=>part(m,"sleeve",arm));
+  }
+  function swingTrail(m,scene,inlay,rune){
     const track=scene.slash;
     if(track){
       while(track.length&&scene.time-track[0].time>.096)track.shift();
       for(let i=1;i<track.length;i++){
         const a=track[i-1],b=track[i],w=1-(scene.time-b.time)/.096;
-        // Сглаживаем след между положениями меча и при низкой частоте кадров.
+        // Сглаживаем след между положениями лезвия и при низкой частоте кадров.
         for(const key of ["tip","mid"]){
           const color=rune?inlay:key==="tip"?0xffefbf:0xbbd8e7;
           const width=(key==="tip"?.009:.003)*w;
@@ -7291,76 +7286,121 @@ const Weapon=(()=>{
         }
       }
     }
-    m.along(right,[.49-.19*follow,-.55-.68*down,-.158],()=>part(m,"sleeve",arm));
   }
-  function hammerHead(m){
-    // Восьмигранные бойки, стяжные кольца и чеканная накладка на обухе.
-    const rim=(x,r,h)=>{
-      const k=.029;
-      return [[-h+k,-r],[h-k,-r],[h,-r+k],[h,r-k],[h-k,r],[-h+k,r],[-h,r-k],[-h,-r+k]]
-        .map(([y,z])=>[x,y,z]);
+  // Борода топора выступает ниже проушины. От обуха металл сужается к дуге заточки.
+  function axeHead(m){
+    const steelBlue=0x465666,bright=0xc4d3db;
+    const slices=[
+      [.123,.044,-.039,.035],[.107,.051,-.047,.042],[.083,.047,-.045,.04],
+      [.054,.054,-.057,.042],[-.046,.06,-.061,.049],[-.092,.064,-.048,.033],
+      [-.131,.077,-.055,.027],[-.16,.093,-.082,.024],[-.178,.105,-.134,.022],
+      [-.18,.107,-.187,.021],[-.17,.102,-.229,.02]
+    ];
+    // Верхняя грань продолжает расширяться, пока нижняя заворачивает внутрь.
+    const rib=(i,side)=>{
+      const [x,top,low,w]=slices[i],b=Math.max(0,i-8);
+      return [[x-.027*b,top+.018*b,side*w],[x,low,side*w]];
     };
-    const section=(x,u,r,h,r2,h2,color)=>{
-      const a=rim(x,r,h),b=rim(u,r2,h2);
-      for(let j=0;j<8;j++){
-        const k=(j+1)%8;
-        m.face(j%2?edge:color,a[j],b[j],b[k],a[k],5);
-        m.face(color,[u,0,0],b[j],b[k],null,5);
+    for(let i=1;i<slices.length;i++){
+      const c=i===2?brass:i===4?dark:i===1?edge:steelBlue;
+      for(const s of [-1,1]){
+        const [a,b]=rib(i-1,s),[u,v]=rib(i,s);
+        m.face(c,a,u,v,b,5);
+        const j=s>0?0:1;
+        m.face(i===2?gold:steel,rib(i-1,1)[j],rib(i,1)[j],rib(i,-1)[j],rib(i-1,-1)[j],5);
       }
-    };
-    for(const s of [-1,1]){
-      section(0,.122*s,.115,.137,.115,.137,ironGrey);
-      section(.122*s,.154*s,.126,.143,.126,.143,brass);
-      section(.154*s,.231*s,.102,.105,.118,.123,steel);
-      section(.231*s,.265*s,.129,.137,.129,.137,dark);
-      section(.265*s,.28*s,.129,.137,.115,.123,edge);
-      m.box(brass,.183*s,0,.112,.049,.043,.012,5);
-      for(const h of [-.092,.092])m.orb(gold,s*.09,h,.118,.012,.012,.011,5,7);
-      for(const t of [-1,1])m.pipe(gold,[0,.111*t,.123],[.085*s,0,.123],.009,.008,6,5);
     }
-    m.post(steel,0,.133,0,.069,.041,.046,8,5);
-    m.post(gold,0,.174,0,.043,.039,.005,8,5);
-    m.post(brass,0,-.224,0,.046,.09,.078,8,5);
-    m.pipe(brass,[0,0,.114],[0,0,.139],.069,.058,8,5);
-    m.pipe(dark,[0,0,.139],[0,0,.145],.053,.052,8,5);
-  }
-  function hammer(m,scene,part){
-    const {gear,player:p}=scene,t=scene.swing?Combat.weapons[4].interval-scene.swing:0;
-    const wind=smooth(t/.285),drop=smooth((t-.285)/.196),recover=smooth((t-.545)/.635);
-    const lift=wind-drop,follow=drop-recover,down=1-smooth(gear.lift);
-    const rune=Dungeon.runes[scene.enchant[4]],glow=rune?.color??0x85e6ed;
-    const reach=Math.sin(Math.PI*drop),bounce=Math.sin(Math.PI*recover);
-    let left,right;
-    m.group(.17+.162*lift-.204*follow+.016*p.run*Math.sin(p.phase)+.074*bounce,
-      -.235+.247*lift-.092*follow+.008*p.bob-1.6*down-.037*p.run,
-      -.68+.136*lift-.18*reach-.058*follow,-.36-.4*lift+.42*follow,1,()=>{
-        m.post(walnut,0,-.436,0,.034,1.016,.031,12,7);
-        for(const y of [-.425,-.359,.452,.49,.537])m.post(y===.49?steel:brass,0,y,0,.04,.027,.04,12,5);
-        for(let i=0;i<26;i++){
-          const y=-.329+i*.028;
-          m.post(i%2?hide:leather,0,y,0,.036,.027,.037,12,6);
+    m.face(edge,...rib(0,1),...rib(0,-1).reverse(),5);
+    // Вдоль закруглённого лезвия идут тёмный дол, латунная нить и светлый скос.
+    for(const side of [-1,1]){
+      const [top,heel]=rib(slices.length-1,side);
+      function row(t){
+        const x=-.267-.048*Math.sin(Math.PI*t)+.046*t;
+        const y=.161-.414*t;
+        const inner=top.map((v,j)=>v+(heel[j]-v)*t);
+        return [inner,[x+.056,y*.91,.020*side],[x+.051,y*.92,.021*side],
+          [x+.046,y*.93,.021*side],[x+.039,y*.94,.020*side],[x+.007,y*.99,.005*side],[x,y,0]];
+      }
+      const colors=[steelBlue,dark,brass,ironGrey,bright,0xf2f9ff];
+      let prev=row(0);
+      for(let i=1;i<=16;i++){
+        const next=row(i/16);
+        for(let j=0;j<colors.length;j++){
+          m.face(colors[j],prev[j],prev[j+1],next[j+1],next[j],5);
+          if(i===1||i===16){
+            const r=i===1?prev:next,a=r[j],b=r[j+1];
+            m.face(steel,a,b,[b[0],b[1],0],[a[0],a[1],0],5);
+          }
         }
-        m.post(steel,0,-.49,0,.033,.06,.053,10,5);
-        m.post(brass,0,-.503,0,.027,.02,.036,10,5);
-        m.group(0,.731,0,.48-Math.PI/2,1,()=>{
-          part(m,"hammer-head",hammerHead);
-          m.diamond(glow,0,0,.151,.078,.099,3);
-          for(const s of [-1,1])m.box(glow,s*.242,0,.133,.008,.148,.005,rune?3:5);
-        });
-        m.group(0,-.173,0,0,1.08,()=>{
-          part(m,"sword-grip",swordGrip);right=m.point(.082,-.007,.077);
-        });
-        // Верхняя кисть скользит вниз при разгоне, обе руки следуют за древком.
-        m.group(0,.16+.079*lift-.091*follow,0,-2.36,1.08,()=>{
-          part(m,"sword-grip",swordGrip);left=m.point(.082,-.007,.077);
-        });
-      },-1.05+.95*lift-.84*follow-.34*down,-.06-.22*lift+.12*follow-.84*down);
-    const sleeve=()=>part(m,"sleeve",arm);
-    m.along(left,[-.34,-.53-.82*down,-.22],sleeve);
-    m.along(right,[.46,-.55-.82*down,-.157],sleeve);
+        prev=next;
+      }
+      // Кованая накладка на проушине и ромбический узор на щеке.
+      const z=side*.051;
+      m.box(ironGrey,0,0,z,.083,.115,.008,5);
+      for(const y of [-.047,.047])m.box(brass,0,y,z,.097,.012,.014,5);
+      for(const x of [-.032,.032])for(const y of [-.046,.046])
+        m.orb(gold,x,y,side*.059,.006,.006,.004,5,6);
+      const points=[[-.099,.008,.032],[-.151,.053,.026],[-.205,.008,.022],[-.151,-.039,.026]];
+      for(let j=0;j<4;j++){
+        const at=i=>[points[i][0],points[i][1],side*points[i][2]];
+        m.pipe(gold,at(j),at((j+1)%4),.004,.003,6,5);
+      }
+      m.pipe(brass,[0,0,z],[0,0,side*.064],.034,.029,8,5);
+      m.pipe(dark,[0,0,side*.064],[0,0,side*.067],.024,.024,8,5);
+    }
+    m.post(ironGrey,0,-.157,0,.033,.098,.048,10,5);
+    m.post(brass,0,-.155,0,.035,.017,.036,10,5);
+    m.post(gold,0,-.088,0,.045,.009,.046,10,5);
+    m.post(walnut,0,.054,0,.036,.022,.034,10,7);
+    m.box(edge,0,.077,0,.045,.006,.009,5);
+  }
+  function axeHaft(m){
+    m.post(walnut,0,-.158,0,.029,.587,.032,12,7);
+    m.post(hide,0,-.146,0,.032,.309,.031,12,6);
+    for(let i=0;i<13;i++)
+      m.post(i%2?leather:0x783c28,0,-.143+i*.023,0,.033,.02,.034,12,6);
+    for(const h of [-.159,.153,.296]){
+      m.post(brass,0,h,0,.036,.014,.036,12,5);
+      m.post(gold,0,h+.012,0,.037,.005,.037,12,5);
+    }
+    m.post(ironGrey,0,-.195,0,.043,.037,.036,10,5);
+    m.post(brass,0,-.202,0,.034,.01,.042,10,5);
+    for(const s of [-1,1]){
+      m.pipe(steel,[0,.236,s*.029],[0,.401,s*.035],.004,.013,6,5);
+      m.orb(brass,0,.321,s*.043,.008,.008,.006,5,8);
+    }
+  }
+  function axe(m,scene,part){
+    const {gear,player:p}=scene,down=1-smooth(gear.lift),w=Combat.weapons[4];
+    const t=scene.swing?w.interval-scene.swing:0;
+    const wind=smooth(t/.194),cut=smooth((t-.194)/.238),back=smooth((t-.465)/(w.interval-.465));
+    const lift=wind-cut,follow=cut-back,reach=Math.sin(Math.PI*cut);
+    const rune=Dungeon.runes[scene.enchant[4]],inlay=rune?.color??0x66b2b1;
+    const x=.362+.113*lift-.479*follow+.11*reach+.013*p.run*Math.sin(p.phase);
+    const y=-.304+.232*lift-.132*follow+.118*reach-1.23*down+.008*p.bob;
+    let wrist;
+    m.group(x,y,-.669+.102*lift-.252*reach,-.065-.15*lift+.37*follow-.051*reach,1,()=>{
+      part(m,"axe-haft",axeHaft);
+      part(m,"sword-grip",swordGrip);
+      wrist=m.point(.082,-.007,.077);
+      m.group(0,.499,0,-.43,1,()=>{
+        part(m,"axe-head",axeHead);
+        for(const s of [-1,1]){
+          m.diamond(inlay,0,0,.069*s,.041,.046,rune?3:5);
+          m.diamond(inlay,-.151,.008,.026*s,.046,.054,rune?3:5);
+        }
+        if(t>=.19&&t<=.443){
+          const track=scene.slash??=[];
+          if(track.at(-1)?.time!==scene.time)
+            track.push({time:scene.time,tip:m.point(-.267,.161,0),mid:m.point(-.29,-.046,0)});
+        }
+      });
+    },-.65+.66*lift-1.09*follow-.24*reach-.5*down,-.133-.45*lift+.92*follow-.97*down);
+    swingTrail(m,scene,inlay,rune);
+    m.along(wrist,[.486-.177*follow,-.55-.68*down,-.164],()=>part(m,"sleeve",arm));
   }
   function draw(m,scene,part){
-    if(scene.slot===4){hammer(m,scene,part);return}
+    if(scene.slot===4){axe(m,scene,part);return}
     if(scene.slot===3){sword(m,scene,part);return}
     const {player:p,flash,slot,throttle,chain,gear}=scene;
     const cutting=slot===2,shot=slot===1;
@@ -8108,12 +8148,12 @@ const Models=(()=>{
         if(j%2)m.pipe(0xffc7ff,at(a,.08),at(a,.13+k*(.74+.28*Math.sin(time*8+j))),.024,.002,5,3);
       }
     }
-    if(scene.crush){
-      const {x,y,age,rune}=scene.crush;
-      const color=Dungeon.runes[rune]?.color??0xffbd66,k=age/.36;
-      for(let i=0;i<23;i++){
-        const a=i*2.4,speed=1.2+(i%6)*.6,dx=Math.sin(a)*speed,dy=Math.cos(a)*speed;
-        const h=t=>.08+(.8+i%7*.72)*t-8*t*t;
+    if(scene.chop){
+      const {x,y,h:height,age,rune}=scene.chop;
+      const color=Dungeon.runes[rune]?.color??0xffbd66,k=age/.18;
+      for(let i=0;i<11;i++){
+        const a=i*2.4,speed=.7+(i%6)*.48,dx=Math.sin(a)*speed,dy=Math.cos(a)*speed;
+        const h=t=>height+(-1.6+i%7*.61)*t-8*t*t;
         const point=t=>[x+dx*t,h(t),y+dy*t];
         if(h(age)>.01&&r.fits(x+dx*age,y+dy*age,.02))
           m.pipe(i%4?color:0xffeba7,point(Math.max(0,age-.041)),point(age),.003,.022*(1-k),5,3);
@@ -9080,8 +9120,9 @@ function openMap(game,scene){
     const f=game.floors[level];
     const halls=D.halls(f);
     const {mini,won,need,done}=D.progress(game,f);
-    $("domain").textContent="Этаж "+D.level(game,level)+" · Зачищено "+halls.filter(id=>game.cleared.includes(id)).length+" из "+halls.length+
-      " · "+(won?"Арена открыта":done>=need?"Мини-босс":"До мини-босса — "+(need-done));
+    const objective=won?"Арена открыта":done>=need?"Путь к мини-боссу":"До мини-босса — "+(need-done);
+    const count=won||done>=need?halls.filter(id=>game.cleared.includes(id)).length+" из "+halls.length:done+" / "+need;
+    $("domain").textContent="Этаж "+D.level(game,level)+" · Зачищено "+count+" · "+objective;
     for(const [i,b] of [...controls.children].entries())b.setAttribute("aria-pressed",String(i===level));
     chart.replaceChildren();
     const ns="http://www.w3.org/2000/svg";
@@ -9519,7 +9560,8 @@ const Locale=(()=>{
     ["Вернуться этажом выше","Return to the floor above"],
     ["Боковой проход","Side passage"],
     ["Арена босса · Победи мини-босса","Boss gate · Defeat the mini-boss"],
-    ["Мини-босс · Зачисти 8 залов","Mini-boss · Clear 8 halls"],
+    ["Мини-босс · Зачисти 3 зала","Mini-boss · Clear 3 halls"],
+    ["Мини-босс · Зачисти 4 зала","Mini-boss · Clear 4 halls"],
     ["Арена открыта","Arena unlocked"],
     ["Путь к мини-боссу","Path to the mini-boss"],
     ["Арена босса","Boss arena"],
@@ -9637,7 +9679,7 @@ const Locale=(()=>{
     ["Дробовик","Shotgun"],
     ["Бензопила","Chainsaw"],
     ["Меч","Sword"],
-    ["Боевой молот","War hammer"],
+    ["Боевой топор","Battle axe"],
     ["Канистра","Fuel can"],
     ["Заправка","Refueling"],
     ["Перезарядка","Reloading"],
@@ -9976,19 +10018,19 @@ window.SiteUI=(()=>{
     const pages=en()?[
       ["Explore",touch?"Move with the left stick. Push it to the edge to sprint. Drag anywhere in the hall to look around.":"Move with WASD, hold Shift to sprint and use the mouse to look around. The arrow keys also turn the camera."],
       ["Take aim",touch?"Hold the red button and drag to aim while attacking. Tap the scope to zoom. Aim assist helps the machine gun and shotgun.":"Left click or hold F to attack. Hold the right mouse button to aim the machine gun or shotgun."],
-      ["Switch weapons",touch?"Tap one of the five weapons below. Tap the circular arrow to reload or refuel. The war hammer knocks enemies back. Like the sword it needs no ammo.":"Use 1–5 or the wheel to switch weapons. Press R to reload or refuel. The war hammer knocks enemies back. Like the sword it needs no ammo."],
+      ["Switch weapons",touch?"Tap one of the five weapons below. Tap the circular arrow to reload or refuel. The axe hits one foe harder than the sword, but swings more slowly and has less reach.":"Use 1–5 or the wheel to switch weapons. Press R to reload or refuel. The axe hits one foe harder than the sword, but swings more slowly and has less reach."],
       ["Dodge",touch?"Move out of glowing circles. Tap the up arrow to jump or the sliding figure to slide. Clear the hall and walk through an open arch.":"Step out of glowing circles. Jump with Space or slide with C. Clear the hall and walk through an open arch."],
       ["Stock up",touch?"Walk up to a ! and tap Search. Stay close for two seconds to see what you found. Open your bag to use supplies. Look for travelers’ satchels in tunnels.":"Walk up to a ! and press E. Stay close for two seconds to see what you found. Press Tab for your inventory and M for the map. Look for travelers’ satchels in tunnels."],
       ["Make camp","After a boss, rest on the hay, trade or enchant a weapon. Use the fire to set a checkpoint, save to a slot or recover lost lives for 35 gold. Three deaths start a new run."],
-      ["Labyrinths and secrets",touch?"Tap Chalk to mark your way. Hide the minimap in Settings. Clear 8 halls, defeat the mini-boss and find the crown gate. Shoot cracked walls in dead ends.":"Press Q to draw a chalk mark. Hide the minimap in Settings. Clear 8 halls, defeat the mini-boss and find the crown gate. Shoot cracked walls in dead ends."]
+      ["Labyrinths and secrets",touch?"Tap Chalk to mark your way. Hide the minimap in Settings. Clear any 3 or 4 halls as shown on the map. Defeat the mini-boss and find the crown gate. Shoot cracked walls in dead ends.":"Press Q to draw a chalk mark. Hide the minimap in Settings. Clear any 3 or 4 halls as shown on the map. Defeat the mini-boss and find the crown gate. Shoot cracked walls in dead ends."]
     ]:[
       ["Движение",touch?"Веди левый джойстик до края, чтобы бежать. Проведи пальцем по залу, чтобы повернуть камеру.":"Ходи клавишами WASD. Зажми Shift, чтобы бежать. Поворачивай камеру мышью или стрелками."],
       ["Прицел и огонь",touch?"Зажми красную кнопку для атаки. Двигай палец по ней, чтобы вести огонь на ходу. Кнопка прицела приближает цель. Помощь работает с пулемётом и дробовиком.":"Нажми левую кнопку мыши или F для атаки. Зажми правую кнопку, чтобы прицелиться из пулемёта или дробовика."],
-      ["Смена оружия",touch?"Коснись одного из пяти видов оружия внизу. Круговая стрелка заряжает оружие или заправляет пилу. Молот отбрасывает врагов. Как и меч, он не тратит патроны.":"Выбирай оружие клавишами 1–5 или колёсиком. Нажми R для перезарядки или заправки. Молот отбрасывает врагов. Как и меч, он не тратит патроны."],
+      ["Смена оружия",touch?"Коснись одного из пяти видов оружия внизу. Круговая стрелка заряжает оружие или заправляет пилу. Топор бьёт одну цель сильнее меча, но медленнее и с меньшей дистанции.":"Выбирай оружие клавишами 1–5 или колёсиком. Нажми R для перезарядки или заправки. Топор бьёт одну цель сильнее меча, но медленнее и с меньшей дистанции."],
       ["Уклонение",touch?"Выбегай из светящихся кругов. Стрелка вверх отвечает за прыжок, фигурка рядом — за подкат. После зачистки пройди через открытую арку.":"Выбегай из светящихся кругов. Пробел отвечает за прыжок, C — за подкат. После зачистки пройди через открытую арку."],
       ["Припасы",touch?"Подойди к знаку «!» и коснись кнопки «Обыскать». Останься рядом на две секунды, чтобы увидеть находки. Используй припасы из сумки. Ищи сумки путников в тоннелях.":"Подойди к знаку «!» и нажми E. Останься рядом на две секунды, чтобы увидеть находки. Tab открывает инвентарь, M — карту. Ищи сумки путников в тоннелях."],
       ["Привал","После босса отдохни на сене, загляни к торговцу или алтарю. Костёр даёт точку возрождения, позволяет выбрать слот сохранения и вернуть жизни за 35 монет. После трёх смертей начнётся новый забег."],
-      ["Лабиринты и тайники",touch?"Кнопка «Мел» оставляет знак на полу. Мини-карту можно убрать в настройках. Зачисти 8 залов, одолей мини-босса и найди ворота с короной. В тупиках стреляй по трещинам.":"Нажми Q, чтобы оставить знак мелом. Мини-карту можно убрать в настройках. Зачисти 8 залов, одолей мини-босса и найди ворота с короной. В тупиках стреляй по трещинам."]
+      ["Лабиринты и тайники",touch?"Кнопка «Мел» оставляет знак на полу. Мини-карту можно убрать в настройках. Зачисти любые 3 или 4 зала по счётчику на карте. Одолей мини-босса и найди ворота с короной. В тупиках стреляй по трещинам.":"Нажми Q, чтобы оставить знак мелом. Мини-карту можно убрать в настройках. Зачисти любые 3 или 4 зала по счётчику на карте. Одолей мини-босса и найди ворота с короной. В тупиках стреляй по трещинам."]
     ];
     return pages;
   }
@@ -10033,7 +10075,7 @@ window.SiteUI=(()=>{
       ["Goblins and orcs","Small, fast goblins rush you in packs. Their hits are weak. Aim low and keep moving. Tall orcs throw spears and thrust up close. Dodge sideways or take cover behind a pillar."],
       ["Endless","Each cycle shuffles all ten locations without an immediate repeat. Enemies grow in number and health. Pick one upgrade per boss. Upgrades stack until the run ends."],
       ["Supplies","Search objects marked ! for two seconds. Stay nearby until the bar fills. Fire to interrupt a shotgun reload. A can lasts 20 seconds. You keep your loaded rounds between floors. The merchant sells ammo and has limited stock at each camp."],
-      ["Patrols","Corridor monsters return where they fell after 60 seconds on the floor. A violet circle warns you two seconds in advance. A war hammer can drive a group back."],
+      ["Patrols","Corridor monsters return where they fell after 60 seconds on the floor. A violet circle warns you two seconds in advance."],
       ["At camp",touch?"Tap the action button near a station. Tap the purse in your bag to count your coins.":"Press E near a station. Hover over the purse in your inventory to count your coins."],
       ["Runes","Mages and mini-bosses have a 5% chance to drop a rune. The mini-boss rune adds 5% weapon damage. You can remove a rune at the altar for free. Only the sword can unleash a blade of light."],
       ["Saving","The run saves automatically on this device. Save at a campfire to keep a separate copy. Choose Load from the main menu to return to it."]
@@ -10042,7 +10084,7 @@ window.SiteUI=(()=>{
       ["Гоблины и орки","Маленькие гоблины быстро налетают стаей, но бьют слабо. Целься ниже и двигайся. Высокие орки метают копья и колют ими вблизи. Уходи в сторону или прячься за колонной."],
       ["Бесконечный режим","Все десять локаций идут в случайном порядке без повторов подряд. На каждом этаже врагов больше, а их здоровье растёт. За каждого босса выбери одно улучшение. Эффекты складываются до конца забега."],
       ["Припасы","Ищи «!» у стен и в тупиках. Начни обыск и не отходи две секунды. Дробовик заряжается по одному патрону. Огонь прервёт зарядку. Канистры хватает на 20 секунд. При спуске патроны остаются в магазинах. Их можно докупить у торговца. Запас товаров ограничен на каждом привале."],
-      ["Патрули","Через 60 секунд на этаже монстры лабиринта возвращаются на место гибели. За две секунды до этого на полу появится фиолетовый круг. Удар боевым молотом отбросит сразу нескольких врагов."],
+      ["Патрули","Через 60 секунд на этаже монстры лабиринта возвращаются на место гибели. За две секунды до этого на полу появится фиолетовый круг."],
       ["В пещере",touch?"Нажми кнопку действия рядом с нужным местом. Чтобы узнать запас золота, коснись мешочка в сумке.":"Нажми E у нужного места. Чтобы узнать запас золота, наведи курсор на мешочек в инвентаре."],
       ["Руны","Шанс получить руну с мага или мини-босса — 5%. Руна мини-босса даёт оружию +5% к урону. На алтаре можно бесплатно снять руну. Световой клинок доступен только для меча."],
       ["Сохранение","Забег автоматически сохраняется на устройстве. У костра можно записать его в отдельный слот. Чтобы вернуться к нему, выбери «Загрузить» в главном меню."]
@@ -10791,9 +10833,9 @@ window.SiteUI=(()=>{
     spinSaw(dt,ready,trigger);
     if(scene.cooldown===0&&trigger){pending=false;shoot()}
     if(!playing)return;
-    const impact=scene.crush;
+    const impact=scene.chop;
     resolveHits(Combat.advance,dt);
-    if(scene.crush&&scene.crush!==impact)Sound.slam();
+    if(scene.chop&&scene.chop!==impact)Sound.chop();
     if(!playing)return;
     Sound.motor(scene.throttle,scene.hit>0);
     Ranged.advance(scene,dt);
@@ -10807,7 +10849,6 @@ window.SiteUI=(()=>{
       const moveTime=m.chill>0?dt*.5:dt;
       m.cool-=dt;
       m.hit=Math.max(0,m.hit-dt);
-      if(m.knock)continue;
       if(m.rise>0){
         m.rise=Math.max(0,m.rise-dt);
         continue;
