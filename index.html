@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="0.22.0">
+<meta name="version" content="0.22.1">
 <title>Разгром • Три жизни</title>
 <style>
 *{box-sizing:border-box}
@@ -214,13 +214,16 @@ button:disabled{opacity:.5;cursor:default}
 <meta name="theme-color" content="#110808">
 <meta name="description" content="Разгром — Три жизни. Пройди десять этажей подземелья или выбери бесконечный режим со случайными локациями и улучшениями за победы над боссами.">
 <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgNjQgNjQiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CiAgPHBhdGggZmlsbD0iIzE4MDkwYSIgZD0iTTAgMEg2NFY2NEgwWiIvPgogIDxwYXRoIGZpbGw9IiNlNzM1MjMiIGQ9Ik00IDVMMjAgMjAgMzAgMTZWNTJMMTUgNDEgMTYgMzIgMjQgMzggMjMgMzAgMTMgMjdaTTYwIDVMNDQgMjAgMzQgMTZWNTJMNDkgNDEgNDggMzIgNDAgMzggNDEgMzAgNTEgMjdaIi8+CiAgPHBhdGggZmlsbD0iI2YzZGRiYSIgZD0iTTMyIDRMMzYgMTIgMzIgMTcgMjggMTJaTTI1IDUwTDMyIDU0IDM5IDUwIDMyIDYxWiIvPgo8L3N2Zz4K" type="image/svg+xml">
-<link rel="preload" href="guardian.png" as="image">
+<link rel="preload" href="guardian.png?v=0.22.1" as="image">
 <style>
 html,body{width:100%;height:100%;overflow:hidden;background:#0d0908;font-size:1rem}
 body{min-height:0;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 button{touch-action:manipulation}
 button:focus-visible{outline:2px solid #ffdfb4;outline-offset:3px}
-#front{position:fixed;inset:0;display:none;background:linear-gradient(90deg,#06030150,transparent 58%),url(guardian.png) center 38% / cover no-repeat;isolation:isolate}
+#front{position:fixed;inset:0;display:none;background:linear-gradient(90deg,#080606 var(--edge,0px),#06030145 calc(var(--edge,0px) + min(34vw,58vh)),transparent calc(var(--edge,0px) + min(53vw,93vh))),url(guardian.png?v=0.22.1) var(--art-x,61%) 38% / var(--art-size,cover) no-repeat;isolation:isolate}
+@media(min-aspect-ratio:16/9){
+  #front{--edge:calc(100vw - 177.68vh);--art-size:auto 100%;--art-x:100%;background-color:#080606}
+}
 .at-menu #front{display:block}
 .at-menu main,.at-menu #touchpad,.at-menu #storage,[hidden]{display:none!important}
 #sparks{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
@@ -348,7 +351,7 @@ body:not(.at-menu) .tools button{width:38px;height:38px}
 @media(max-width:620px){.guide-keys{grid-template-columns:1fr}#floor{display:none}#stats{gap:4px}#stats button{font-size:.875rem;padding:5px}}
 @media(max-width:470px){#lives{font-size:19px}#stats button{max-width:26vw;overflow:hidden}body:not(.at-menu) #screen{display:none}main header{padding-right:56px}}
 @media(max-aspect-ratio:11/10){
-  #front{background-image:linear-gradient(0deg,#080504 1%,#080504e6 19%,#0805047d 45%,transparent 72%),url(guardian.png);background-size:cover,auto 88%;background-position:center,83% top}
+  #front{background-image:linear-gradient(0deg,#080504 1%,#080504e6 19%,#0805047d 45%,transparent 72%),url(guardian.png?v=0.22.1);background-size:cover,auto 88%;background-position:center,83% top}
   .start-panel{left:50%;top:auto;bottom:8%;transform:translateX(-50%);width:min(88vw,62vh)}
   .start-panel:has(#difficulty:not([hidden])) .subtitle{margin-bottom:2vh}
   .subtitle{margin:1vh 0 4vh;font-size:clamp(1rem,2.7vw,1.45rem)}
@@ -420,12 +423,15 @@ body:not(.at-menu) #sparks{display:none}
 body:not(.touch) #settings .mobile-option{display:none}
 #guideBody strong{display:block;color:#ffca91}
 .warning:not(:empty){margin-top:14px;color:#ffb079}
-#slotList{display:grid;gap:8px}
+#saveTabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+#saveTabs button[aria-pressed=true]{color:#fff3dd;border-color:#ff9966;background:linear-gradient(160deg,#913921,#551f11)}
+#slotList{display:grid;gap:8px;max-height:42dvh;overflow-y:auto;scrollbar-color:#916043 #1c1210}
+#slotList button:focus-visible{outline-offset:-3px}
 #slotList button{padding:10px;display:flex;align-items:center;gap:14px;text-align:left;overflow-wrap:anywhere}
 #slotList button[aria-pressed=true]{border-color:#ffc572;background:#532811}
 #slotList b{font:700 1.4rem Georgia;color:#f6a564;white-space:nowrap;flex:none}
 #slotList small{display:block;font:400 .83rem/1.5 system-ui;color:#d4bead}
-#slotPrompt{margin:0;color:#e5c4a4;font-size:.9rem}
+#slotPrompt{margin:0;color:#e5c4a4;font-size:.9rem;overflow-wrap:anywhere}
 #slotForm{margin-top:12px}
 #lesson{width:min(510px,94vw);background:radial-gradient(ellipse at 50% 30%,#452415,#201513 55%,#140f0f)}
 #lessonStep{color:#f5bb82;font-size:.9rem;letter-spacing:.12em}
@@ -478,6 +484,9 @@ dialog{overscroll-behavior:contain}
   .touch #shopGold{font-size:16px}
   .touch #shop{width:min(650px,95vw)}
   .touch #slots{width:min(720px,94vw);padding:15px 20px}
+  .touch #saveTabs{margin-bottom:7px}
+  .touch #saveTabs button{min-height:34px}
+  .touch #slotList:has([data-auto]:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}
   .touch #slotList{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
   .touch #slotList button{padding:9px;gap:6px;min-width:0;font-size:.9rem}
   .touch #slotList b{font-size:1rem}
@@ -573,16 +582,16 @@ dialog{overscroll-behavior:contain}
         <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 2L22 12 5 22Z"/></svg>
         <span>Играть</span>
       </button>
-      <button id="loadGame"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 5h7l2 3h9v12H3zM8 14h8m-4-4v8"/></svg>Загрузить</button>
+      <button id="loadGame"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 5h7l2 3h9v12H3zM3 10h18"/></svg>Сохранения</button>
       <button id="settingsButton"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 5h5m5 0h10M2 12h12m5 0h3M2 19h4m5 0h11"/><circle cx="9.5" cy="5" r="2.5"/><circle cx="16.5" cy="12" r="2.5"/><circle cx="8.5" cy="19" r="2.5"/></svg>Настройки</button>
     </div>
     <p id="start-error" role="alert"></p>
   </section>
-  <div class="edition">Версия 0.22.0</div>
-  <a id="windowsLink" href="https://chamomilo.github.io/razgrom/razgrom.exe?v=0.22.0" download="razgrom.exe" hidden>
+  <div class="edition">Версия 0.22.1</div>
+  <a id="windowsLink" href="https://chamomilo.github.io/razgrom/razgrom.exe?v=0.22.1" download="razgrom.exe" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Windows EXE
   </a>
-  <a id="androidLink" href="https://chamomilo.github.io/razgrom/android/?v=0.22.0" target="_blank" rel="noopener" hidden>
+  <a id="androidLink" href="https://chamomilo.github.io/razgrom/android/?v=0.22.1" target="_blank" rel="noopener" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Android APK
   </a>
 </div>
@@ -615,7 +624,8 @@ dialog{overscroll-behavior:contain}
   <div class="row"><button id="prevLesson">Назад</button><button id="nextLesson" class="primary" autofocus>Далее</button></div>
 </dialog>
 <dialog id="slots" class="panel" aria-labelledby="slotsTitle">
-  <div class="row"><h2 id="slotsTitle">Загрузить</h2><form method="dialog"><button class="dismiss" aria-label="Закрыть">×</button></form></div>
+  <div class="row"><h2 id="slotsTitle">Сохранения</h2><form method="dialog"><button class="dismiss" aria-label="Закрыть">×</button></form></div>
+  <div id="saveTabs" hidden><button id="autoSaves">Забеги</button><button id="campSaves">У костра</button></div>
   <div id="slotList"></div>
   <form id="slotForm" hidden>
     <label id="nameRow"><span>Название</span><input id="saveName" type="text" autocomplete="off" spellcheck="false"><output id="nameCount" for="saveName"></output></label>
@@ -9620,13 +9630,16 @@ const Locale=(()=>{
     ["Далее","Next"],
     ["В бой","Fight"],
     ["Загрузить","Load"],
+    ["Сохранения","Saves"],
+    ["Забеги","Runs"],
+    ["У костра","Campfire"],
+    ["Автосохранение","Autosave"],
     ["Сохранить в слот","Save to slot"],
     ["Перезаписать","Overwrite"],
     ["Игра сохранена","Game saved"],
     ["Сохранить игру","Save game"],
     ["Сохранить","Save"],
     ["Предыдущее сохранение в этом слоте будет заменено.","This will replace the previous save in this slot."],
-    ["Загрузка заменит текущий автосейв. Другие слоты сохранятся.","Loading replaces the current autosave. Other slots stay intact."],
     ["Название до 13 символов.","Use up to 13 characters."],
     ["Название","Name"],
     ["Повреждено","Corrupted"],
@@ -9996,6 +10009,56 @@ const Saves=((Dungeon)=>{
   const letters=s=>segmenter?Array.from(segmenter.segment(s),c=>c.segment):Array.from(s);
   const clip=s=>letters(s).slice(0,13).join("");
   const key=i=>"razgrom.slot.v1."+i;
+  const runKey=mode=>"razgrom.run.v1"+(mode==="endless"?".endless":"");
+  function auto(raw){
+    if(!raw)return null;
+    try{
+      const {savedAt,savedWeapon,...state}=JSON.parse(raw);
+      const game=Dungeon.restore(state);
+      if(!game)return null;
+      const weapon=Number.isInteger(savedWeapon)&&savedWeapon>=0&&savedWeapon<game.enchant.length?savedWeapon:0;
+      return {game,weapon,time:Number.isFinite(savedAt)?savedAt:0};
+    }catch{return null}
+  }
+  function history(raw){
+    try{
+      const list=JSON.parse(raw);
+      if(Array.isArray(list))return list.filter(r=>typeof r==="string").slice(0,3);
+    }catch{}
+    return [];
+  }
+  function recent(store=localStorage){
+    const records=[];
+    for(const mode of ["normal","endless"]){
+      const slot=runKey(mode),past=slot+".history";
+      const current=store.getItem(slot),older=store.getItem(past);
+      for(const [index,raw] of [current,...history(older)].entries()){
+        const record=auto(raw);
+        if(!record||runKey(record.game.mode)!==slot)continue;
+        records.push({...record,raw,index,slot:index?past:slot,source:index?older:current});
+      }
+    }
+    return records.sort((a,b)=>b.time-a.time||a.index-b.index);
+  }
+  // Сменить активный забег можно только из меню. Смерть и переход между этажами
+  // обновляют ту же запись, не вытесняя старые забеги из истории.
+  function write(game,weapon,change,store=localStorage){
+    const slot=runKey(game.mode);
+    const next=JSON.stringify({...game,savedAt:Date.now(),savedWeapon:weapon});
+    const current=change&&store.getItem(slot);
+    if(current&&change.raw!==current&&auto(current)){
+      const past=slot+".history",before=store.getItem(past);
+      const others=history(before).filter(raw=>raw!==change.raw&&raw!==current);
+      store.setItem(past,JSON.stringify([current,...others].slice(0,3)));
+      try{store.setItem(slot,next)}
+      catch(err){
+        if(before===null)store.removeItem(past);
+        else store.setItem(past,before);
+        throw err;
+      }
+    }else store.setItem(slot,next);
+    store.setItem(runKey()+".mode",game.mode);
+  }
   function read(raw){
     if(raw===null)return null;
     try{
@@ -10013,7 +10076,7 @@ const Saves=((Dungeon)=>{
     const warning=dialog.querySelector(".warning"),saving=!!game;
     const english=document.documentElement.lang==="en";
     const error=()=>warning.textContent="Хранилище недоступно. Проверь свободное место и разрешения.";
-    $("slotsTitle").textContent=saving?"Сохранить игру":"Загрузить";
+    $("slotsTitle").textContent=saving?"Сохранить игру":"Сохранения";
     $("nameRow").hidden=!saving;
     form.hidden=true;warning.textContent="";list.replaceChildren();
     function count(){
@@ -10022,20 +10085,51 @@ const Saves=((Dungeon)=>{
     }
     field.oninput=e=>{if(!e.isComposing)count()};
     field.oncompositionend=count;
+    const rows=[];
+    if(!saving){
+      try{
+        for(const record of recent())rows.push({record,slot:record.slot,raw:record.source});
+      }catch{error()}
+    }
+    const tabs=$("saveTabs");
+    tabs.hidden=!rows.length;
+    function show(manual){
+      form.hidden=true;form.onsubmit=null;
+      for(const b of tabs.children)b.setAttribute("aria-pressed",String((b.id==="campSaves")===manual));
+      for(const b of list.children){
+        b.hidden=b.hasAttribute("data-slot")!==manual;
+        b.setAttribute("aria-pressed","false");
+      }
+      dialog.scrollTop=0;
+    }
+    $("autoSaves").onclick=()=>show(false);
+    $("campSaves").onclick=()=>show(true);
     for(let i=0;i<3;i++){
+      let raw=null,disabled=false;
+      try{raw=localStorage.getItem(key(i))}catch{error();disabled=true}
+      rows.push({i,record:read(raw),slot:key(i),raw,disabled});
+    }
+    for(const {i,record,slot,raw,disabled} of rows){
       const button=document.createElement("button");
       button.innerHTML="<b></b><span><strong translate='no' dir='auto'></strong><small></small></span>";
       const title=button.querySelector("strong"),sub=button.querySelector("small");
-      button.dataset.slot=i;button.querySelector("b").textContent="0"+(i+1);
+      const automatic=i===undefined;
       const fallback=(english?"Slot ":"Слот ")+(i+1);
-      let raw;
-      try{raw=localStorage.getItem(key(i))}catch{error();button.disabled=true;raw=null}
-      const record=read(raw);
-      title.textContent=record?.name||fallback;
+      if(automatic){
+        button.dataset.auto=record.index;
+        button.querySelector("b").textContent=record.index?"↶":"↻";
+        title.removeAttribute("translate");
+        title.textContent=record.index?"Прошлый забег":"Автосохранение";
+      }else{
+        button.disabled=disabled;
+        button.dataset.slot=i;button.querySelector("b").textContent="0"+(i+1);
+        title.textContent=record?.name||fallback;
+      }
       if(record?.game){
         const g=record.game,floor=Dungeon.level(g);
-        sub.textContent="Этаж "+floor+" → "+(floor+1)+" · "+Dungeon.modes[g.mode].name+" · "+
-          new Date(record.time).toLocaleString(english?"en-GB":"ru-RU",{dateStyle:"short",timeStyle:"short"});
+        const date=record.time?new Date(record.time).toLocaleString(english?"en-GB":"ru-RU",{dateStyle:"short",timeStyle:automatic?"medium":"short"}):"";
+        const place=g.camp?"Привал "+floor+" → "+(floor+1):"Этаж "+floor;
+        sub.textContent=[place,Dungeon.modes[g.mode].name,date].filter(Boolean).join(" · ");
       }else{
         sub.textContent=record?"Повреждено":"Пусто";
         if(!saving)button.disabled=true;
@@ -10043,7 +10137,9 @@ const Saves=((Dungeon)=>{
       button.onclick=()=>{
         for(const row of list.children)row.setAttribute("aria-pressed",String(row===button));
         form.hidden=false;warning.textContent="";
-        $("slotPrompt").textContent=saving?(record?"Предыдущее сохранение в этом слоте будет заменено.":"Название до 13 символов."):"Загрузка заменит текущий автосейв. Другие слоты сохранятся.";
+        $("slotPrompt").textContent=saving?(record?"Предыдущее сохранение в этом слоте будет заменено.":"Название до 13 символов."):
+          title.textContent+" · "+sub.textContent;
+        $("slotPrompt").translate=saving;
         $("slotConfirm").textContent=saving?(record?"Перезаписать":"Сохранить"):"Загрузить";
         if(saving){
           field.placeholder=fallback;field.value=record?.name||"";count();field.focus();field.select();
@@ -10051,26 +10147,27 @@ const Saves=((Dungeon)=>{
         form.onsubmit=e=>{
           e.preventDefault();
           try{
-            if(localStorage.getItem(key(i))!==raw){
+            if(localStorage.getItem(slot)!==raw){
               warning.textContent="Слот изменился. Открой список заново.";return;
             }
             if(saving){
               const data=JSON.stringify({name:clip(field.value).trim()||fallback,game,weapon,time:Date.now()});
               if(!read(data)?.game)throw Error();
-              localStorage.setItem(key(i),data);
+              localStorage.setItem(slot,data);
             }
           }catch{error();return}
           dialog.close();
           if(saving)done(i);
-          else done(record.game,record.weapon);
+          else done(record.game,record.weapon,record.raw);
         };
         $("slotConfirm").scrollIntoView({block:"nearest"});
       };
       list.append(button);
     }
+    show(tabs.hidden);
     dialog.showModal();
   }
-  return {open,read,clip};
+  return {open,read,clip,auto,recent,write,runKey};
  })(typeof module!=="undefined"&&module.exports?require("./dungeon"):Dungeon);
 if(typeof module!=="undefined"&&module.exports)module.exports=Saves;
 
@@ -10217,7 +10314,7 @@ window.SiteUI=(()=>{
       ["Patrols","Corridor monsters return where they fell after 60 seconds on the floor. A violet circle warns you two seconds in advance."],
       ["At camp",touch?"Tap the action button near a station. Tap the purse in your bag to count your coins.":"Press E near a station. Hover over the purse in your inventory to count your coins."],
       ["Runes","Mages and mini-bosses have a 10% chance to drop a rune. The mini-boss rune adds 5% weapon damage. You can remove a rune at the altar for free. Only the sword can unleash a blade of light."],
-      ["Saving","The run saves automatically on this device. Save at a campfire to keep a separate copy. Choose Load from the main menu to return to it."]
+      ["Saving","Play always starts a new run. Open Saves to resume your current run or one of the last three in each mode. Three campfire slots keep separate copies on this device."]
     ]:[
       ["Кампания","У каждого этажа свой отряд. В дополнительных комнатах лабиринта на 2-м этаже живут гоблины, на 8-м — орки. Вместе они встречаются только в бесконечном режиме."],
       ["Гоблины и орки","Маленькие гоблины быстро налетают стаей, но бьют слабо. Целься ниже и двигайся. Высокие орки метают копья и колют ими вблизи. Уходи в сторону или прячься за колонной."],
@@ -10227,7 +10324,7 @@ window.SiteUI=(()=>{
       ["Патрули","Через 60 секунд на этаже монстры лабиринта возвращаются на место гибели. За две секунды до этого на полу появится фиолетовый круг."],
       ["В пещере",touch?"Нажми кнопку действия рядом с нужным местом. Чтобы узнать запас золота, коснись мешочка в сумке.":"Нажми E у нужного места. Чтобы узнать запас золота, наведи курсор на мешочек в инвентаре."],
       ["Руны","Шанс получить руну с мага или мини-босса — 10%. Руна мини-босса даёт оружию +5% к урону. На алтаре можно бесплатно снять руну. Световой клинок доступен только для меча."],
-      ["Сохранение","Забег автоматически сохраняется на устройстве. У костра можно записать его в отдельный слот. Чтобы вернуться к нему, выбери «Загрузить» в главном меню."]
+      ["Сохранение","«Играть» всегда начинает новый забег. В «Сохранениях» доступны текущий и три предыдущих забега отдельно для кампании и бесконечного режима. У костра можно сохранить игру в один из трёх отдельных слотов на этом устройстве."]
     ]));
     for(const [heading,tip] of pages){
       const p=document.createElement("p"),strong=document.createElement("strong");
@@ -10320,7 +10417,7 @@ window.SiteUI=(()=>{
       b.style.setProperty("--rune",rune?"#"+rune.color.toString(16).padStart(6,"0"):"transparent");
     });
   }
-  function connect(saved,gameMode,chooseMode,launch,action,look,resume){
+  function connect(gameMode,launch,action,look){
     const format=value=>String(value).replace(".",",");
     const buttons=new Map();
     for(const [key,rule] of Object.entries(Dungeon.modes)){
@@ -10335,8 +10432,6 @@ window.SiteUI=(()=>{
       b.onclick=()=>begin(key);
       buttons.set(key,b);$("modes").append(b);
     }
-    const label=$("play").querySelector("span");
-    if(saved)label.textContent="Продолжить";
     $("play").onclick=()=>{
       $("start-error").textContent="";
       $("main-buttons").hidden=true;
@@ -10349,26 +10444,17 @@ window.SiteUI=(()=>{
         event.preventDefault();home();
       }
     });
-    $("loadGame").onclick=()=>Saves.open(null,0,(snapshot,weapon)=>{
-      gameMode=snapshot.mode;
-      document.body.classList.remove("at-menu");
-      try{resume(snapshot,weapon);label.textContent="Продолжить"}
-      catch(err){launchError(err)}
-    });
+    $("loadGame").onclick=()=>Saves.open(null,0,(snapshot,weapon,raw)=>begin(snapshot.mode,snapshot,weapon,raw));
     function launchError(err){
       home();
       $("start-error").textContent="Для запуска нужен WebGL 2. Открой игру в браузере с включённым аппаратным ускорением.";
       console.error(err);
     }
-    function begin(key){
+    function begin(key,snapshot,weapon,raw){
       gameMode=key;
-      chooseMode(key);
       $("difficulty").hidden=true;
       document.body.classList.remove("at-menu");
-      try{
-        launch();
-        label.textContent="Продолжить";
-      }catch(err){launchError(err)}
+      try{launch(key,snapshot,weapon,raw)}catch(err){launchError(err)}
     }
     if(!touch)return;
     const portrait=matchMedia("(orientation: portrait)");
@@ -10450,7 +10536,7 @@ window.SiteUI=(()=>{
   const altar=$("altar"),firepit=$("firepit");
   const chalk=$("chalk"),minimap=makeMinimap($("minimap"));
   let render;
-  const key="razgrom.run.v1", keys=new Set();
+  const keys=new Set();
   const timers=Combat.weapons.map(()=>0);
   const gear={slot:0,wanted:0,lift:0,drawWeight:1};
   let reloading=false,fuelChanged=false;
@@ -10460,27 +10546,19 @@ window.SiteUI=(()=>{
   const lockHint=$("lockHint");
   let mouseRequest=null,dragLook=false;
   let jumpQueued=false;
-  const runs=new Map();
-  function readRun(slot){
-    if(runs.has(slot))return runs.get(slot);
-    try{return D.restore(JSON.parse(localStorage.getItem(slot)))}catch{return null}
-  }
-  const endlessKey=key+".endless";
+  let preferred="normal",changeRun=null;
   try{
-    const lastMode=localStorage.getItem(key+".mode");
-    game=readRun(lastMode==="endless"?endlessKey:key)??readRun(key)??readRun(endlessKey);
+    const last=localStorage.getItem(Saves.runKey()+".mode");
+    if(Object.hasOwn(D.modes,last))preferred=last;
+    if(!site)game=Saves.auto(localStorage.getItem(Saves.runKey(preferred)))?.game;
   }catch{}
-  const savedRun=Boolean(game);
-  game ||= D.start();
-  function save() {
+  function save(){
     fuelChanged=false;
     if(scene?.room.network&&scene.template.id===game.current&&scene.player.hp>0){
       const {x,y,a,pitch,hp}=scene.player;
       game={...game,health:hp,position:{x,y,a,pitch}};
     }
-    const slot=D.endless(game)?endlessKey:key;
-    runs.set(slot,game);
-    try{localStorage.setItem(slot,JSON.stringify(game));localStorage.setItem(key+".mode",game.mode);return true}
+    try{Saves.write(game,gear.slot,changeRun);changeRun=null;return true}
     catch{$("storage").textContent="Автосохранение недоступно. Прогресс хранится до закрытия страницы.";return false}
   }
   function floorLabel(){
@@ -11311,7 +11389,7 @@ window.SiteUI=(()=>{
   });
   function background(){
     if(playing)pause();
-    else if(scene?.room.network){save();Sound.score(null)}
+    else if(scene?.room.network&&!site?.inMenu()){save();Sound.score(null)}
     else Sound.score(null);
   }
   function foreground(){
@@ -11379,32 +11457,21 @@ window.SiteUI=(()=>{
     const gain=Math.min(1.94,Math.max(1.18,810/Math.max(1,canvas.clientWidth)));
     Movement.look(scene.player,x*gain,y*gain*.85,false,site?.sensitivity);
   }
+  function launch(mode,snapshot,slot=0,raw){
+    if(!render)render=makeRenderer(canvas);
+    // В меню предыдущая сцена уже остановлена. Не переносим её позицию и таймеры.
+    scene=null;fuelChanged=false;
+    game=snapshot??D.start(undefined,null,mode);
+    changeRun={raw};
+    gear.wanted=slot;
+    load(false);
+    if(game.finished)return;
+    render(scene);
+    if(snapshot)start();
+    else site.lesson(game.mode,start);
+  }
   if(site){
-    site.connect(savedRun,game.mode,mode=>{
-      if((mode==="endless")!==D.endless(game)){
-        game=readRun(mode==="endless"?endlessKey:key)??D.start(undefined,null,mode);
-        gear.wanted=0;
-        if(render)load(false);
-      }
-      const changed=game.mode!==mode;
-      game.mode=mode;
-      if(scene){
-        if(changed&&!game.camp)for(const {room,id} of plan.nodes.values())Room.furnish(room,game,id);
-        scene.rules=D.rules(game);
-        scene.taken=game.camp||!D.hasSupplies(game);
-        surroundings();
-      }
-      save();
-    },()=>{
-      if(!render){
-        render=makeRenderer(canvas);
-        load(false);
-      }
-      if(game.finished){finish();return}
-      render(scene);
-      if(game.reward)chooseUpgrade();
-      else site.lesson(game.mode,start);
-    },(action,down)=>{
+    site.connect(preferred,launch,(action,down)=>{
       if(!playing)return;
       if(action==="weapon"){aimHeld=false;select(down);return}
       if(scene.camp&&action==="attack"){if(down)interact();return}
@@ -11414,13 +11481,9 @@ window.SiteUI=(()=>{
       if(!down)return;
       if(action==="slide")slideQueued=true;
       if(action==="charge")quickReload();
-    },touchLook,(snapshot,slot)=>{
-      if(!render)render=makeRenderer(canvas);
-      game=snapshot;
-      gear.wanted=slot;
-      load(false);render(scene);start();
-    });
+    },touchLook);
   }else{
+    game ||= D.start();
     render=makeRenderer(canvas);
     load();
   }
