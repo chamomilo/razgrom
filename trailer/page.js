@@ -69,7 +69,7 @@
       svg.append(line);return line;
     });
     const buttons=new Map();
-    const label=id=>id===start?"Вход":id===floor.boss?"Страж":id===floor.main.at(-1).id?"Мини-босс":"Зал № "+id;
+    const label=id=>id===start?"Вход":id===floor.boss?"Страж":id===floor.main.at(-1).id?"Мини-босс":Dungeon.template(id).name;
     function trace(id){
       const path=Dungeon.trail(layout,start,id);
       for(const [room,button] of buttons){
@@ -101,7 +101,7 @@
       }else if(id===floor.boss){
         b.className="boss";
         b.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 7l5 4 4-8 4 8 5-4-2 10H5zM5 19h14v2H5z"/></svg>';
-      }else if(id===floor.main.at(-1).id){b.className="mini";b.textContent="⚔"}else b.textContent=id;
+      }else if(id===floor.main.at(-1).id){b.className="mini";b.textContent="⚔"}
       b.onclick=()=>trace(id);buttons.set(id,b);map.append(b);
     }
     for(const b of floors)b.setAttribute("aria-pressed",String(+b.dataset.floor===level));

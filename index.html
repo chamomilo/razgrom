@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="0.21.1">
+<meta name="version" content="0.22.0">
 <title>Разгром • Три жизни</title>
 <style>
 *{box-sizing:border-box}
@@ -578,11 +578,11 @@ dialog{overscroll-behavior:contain}
     </div>
     <p id="start-error" role="alert"></p>
   </section>
-  <div class="edition">Версия 0.21.1</div>
-  <a id="windowsLink" href="https://chamomilo.github.io/razgrom/razgrom.exe?v=0.21.1" download="razgrom.exe" hidden>
+  <div class="edition">Версия 0.22.0</div>
+  <a id="windowsLink" href="https://chamomilo.github.io/razgrom/razgrom.exe?v=0.22.0" download="razgrom.exe" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Windows EXE
   </a>
-  <a id="androidLink" href="https://chamomilo.github.io/razgrom/android/?v=0.21.1" target="_blank" rel="noopener" hidden>
+  <a id="androidLink" href="https://chamomilo.github.io/razgrom/android/?v=0.22.0" target="_blank" rel="noopener" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Android APK
   </a>
 </div>
@@ -1021,11 +1021,11 @@ const Dungeon = ((A) => {
   function template(id) {
     if(id>=337&&id<=346)return {id,tunnel:true,boss:false,name:"Лабиринт"};
     if(id<0)return {id,secret:true,boss:false,name:"Тайная комната"};
-    if(id>=201&&id<=240)return {id,maze:true,boss:false,name:"Перекрёсток "+id};
+    if(id>=201&&id<=240)return {id,maze:true,boss:false,name:"Перекрёсток"};
     const tier=bosses.indexOf(id), boss=tier!==-1;
     const index=boss?tier:id>=241?library.length+id-241:id-1-(id>36?bosses.length:0);
     const shape=boss?[0,1,2,4,3,5,1,3,2,0][tier]:index%6;
-    return {id,boss,shape,columns:Math.floor(index/6),name:boss?depths[tier].arena:names[shape]+" "+String(id).padStart(2,"0")};
+    return {id,boss,shape,columns:Math.floor(index/6),name:boss?depths[tier].arena:names[shape]};
   }
 
   function random(seed) {
@@ -1717,7 +1717,7 @@ const Dungeon = ((A) => {
       belt=(belt+1+pick(60))%61;
       shells=(shells+1+pick(25))%26;
     }
-    const type=pick(2);
+    const type=pick(100)<60?0:1;
     // Бензин — отдельный запас. Раз в четыре тайника выдаём полную канистру.
     const fuel=Number((game.taken.length+game.seed)%4===3);
     return [type===0?20+belt:0,type===1?5+shells:0,fuel];
@@ -1754,7 +1754,7 @@ const Dungeon = ((A) => {
   }
   function runeRoll(seed,room,spawn,mini=false){
     const pick=random(seed^Math.imul(room,0x632be5ab)^Math.imul(spawn+1,0x27d4eb2d));
-    if(pick(100)>=5)return null;
+    if(pick(100)>=10)return null;
     return mini?4:pick(4);
   }
   function bossGold(seed,room){
@@ -2428,7 +2428,7 @@ const Retinue=(()=>{
   function contact(scene,m){
     const p=scene.player,perk=m.unit?.perk;
     if(perk==="frost")p.frost=Math.max(p.frost,1.35);
-    if(perk==="poison"){p.poison=2;p.poisonTick=1}
+    if(perk==="poison"){p.poison=2;p.poisonTick=1;p.poisonSource=m}
     if(perk==="drain"||perk==="heal"){
       const target=perk==="drain"?m:scene.enemies.find(a=>a!==m&&!a.boss&&a.hp<a.max);
       if(target&&target.hp<target.max){
@@ -2447,7 +2447,8 @@ const Retinue=(()=>{
     if(p.poison>0){
       p.poisonTick-=dt;
       while(p.poison&&p.poisonTick<=1e-8){
-        hurt(scene,4);p.poisonTick+=1;p.poison--;
+        hurt(scene,4,p.poisonSource);p.poisonTick+=1;p.poison--;
+        if(!p.poison)p.poisonSource=null;
       }
     }
     if(p.push){
@@ -3473,9 +3474,32 @@ const Combat=((R,M)=>{
   }
   const spread=[[0,0],[-.056,.04],[.056,-.04],[-.11,-.045],[.11,.045],
     [-.16,.065],[.16,-.065],[-.21,-.055],[.21,.055],[0,.128],[0,-.128],[.085,.14],[-.085,-.14]];
+  const rageThreshold=.4;
+  const raging=m=>!!(m?.boss&&m.max>0&&m.hp<=m.max*rageThreshold+1e-8);
+  const attackRate=m=>raging(m)?1.2:1;
+  // Пересчитываем после всех попаданий кадра и до ответных атак свиты.
+  function updateRage(scene,dt){
+    const lord=scene.enemies.find(raging);
+    const entered=!!lord&&lord.rageTime===undefined;
+    if(lord)lord.rageTime=(lord.rageTime??0)+dt;
+    for(const m of scene.enemies){
+      if(m.escort)m.rallied=!!lord;
+    }
+    return entered;
+  }
+  function loseHealth(m,amount){
+    if(m.shield)return;
+    // У сильного удара только часть ниже порога встречает двойную защиту.
+    // Поэтому результат одинаков для одной атаки и нескольких тиков горения.
+    if(m.boss&&m.max>0){
+      const beforeRage=Math.max(0,m.hp-m.max*rageThreshold);
+      if(amount>beforeRage)amount=beforeRage+(amount-beforeRage)*.5;
+    }
+    m.hp-=amount;
+  }
   function damage(scene,m,base,rune){
     if(m.shield)return;
-    m.hp-=base*(scene.rules?.player??1)*(rune===4?1.05:1);
+    loseHealth(m,base*(scene.rules?.player??1)*(rune===4?1.05:1));
     m.hit=.13;
     if(rune===0)m.burn=2;
     if(rune===1)m.chill=2*(scene.rules?.magic??1);
@@ -3621,7 +3645,7 @@ const Combat=((R,M)=>{
       if(m.chill>0)m.chill=Math.max(0,m.chill-dt);
       if(!m.burn&&!m.venom)continue;
       const loss=.6*Math.min(m.burn||0,dt)+.35*Math.min(m.venom||0,dt);
-      if(!m.shield)m.hp-=loss*scene.rules.player*(scene.rules.magic??1);
+      loseHealth(m,loss*scene.rules.player*(scene.rules.magic??1));
       m.burn=Math.max(0,(m.burn||0)-dt);
       m.venom=Math.max(0,(m.venom||0)-dt);
     }
@@ -3680,12 +3704,14 @@ const Combat=((R,M)=>{
     p.pitch+=pitch*step;
     return true;
   }
-  function hurt(scene,amount){
-    const damage=amount*scene.rules.enemy*(scene.active.includes(2)?.5:1);
+  function hurt(scene,amount,attacker){
+    // У стрелы и яда источник может погибнуть ещё до попадания.
+    const bonus=raging(attacker)?1.2:attacker?.rallied&&scene.enemies.some(raging)?1.1:1;
+    const damage=amount*bonus*scene.rules.enemy*(scene.active.includes(2)?.5:1);
     scene.player.hp=Math.max(0,scene.player.hp-damage);
     scene.damage=1;
   }
-  return {weapons,strike,advance,assist,equip,hurt,kick,recoil,fadeTrails};
+  return {weapons,strike,advance,assist,equip,hurt,kick,recoil,fadeTrails,raging,rageThreshold,attackRate,updateRage};
 })(typeof module!=="undefined"&&module.exports?require("./room"):Room,
    typeof module!=="undefined"&&module.exports?require("./movement"):Movement);
 if(typeof module!=="undefined"&&module.exports)module.exports=Combat;
@@ -3821,7 +3847,7 @@ const Ranged=((Room,Combat,Retinue)=>{
     }
     // Урон проверяется только в момент удара, один раз за весь веер.
     if(p.jump<=.6&&inside(m.focus,p)){
-      Combat.hurt(scene,m.unit?.damage??attacks[type].damage);
+      Combat.hurt(scene,m.unit?.damage??attacks[type].damage,m);
       if(type==="ice")p.frost=1.65;
       Retinue.contact(scene,m);
     }
@@ -3843,7 +3869,7 @@ const Ranged=((Room,Combat,Retinue)=>{
         if(!volley)Combat.hurt(scene,attacks.spear.damage);
         else if(!volley.hit){
           volley.hit=true;
-          Combat.hurt(scene,volley.source.unit?.damage??attacks.arrow.damage);
+          Combat.hurt(scene,volley.source.unit?.damage??attacks.arrow.damage,volley.source);
           Retinue.contact(scene,volley.source);
         }
         return false;
@@ -4140,7 +4166,7 @@ const Guardians=((D,C,R)=>{
         const t=gap/Math.max(1e-8,gap+front-distance);
         const crossing=z.distance+(distance-z.distance)*t;
         if(crossing<=hammer.range&&z.height+(height-z.height)*t<=hammer.height){
-          C.hurt(scene,hammer.damage);
+          C.hurt(scene,hammer.damage,boss);
         }
         z.spent=true;
       }
@@ -4195,6 +4221,7 @@ const Guardians=((D,C,R)=>{
       boss.altitude=Math.max(0,boss.altitude-5.6*dt);
       return;
     }
+    dt*=C.attackRate(boss);
     if(!boss.focus){
       boss.special-=dt;
       if(boss.special>0)return;
@@ -4208,7 +4235,7 @@ const Guardians=((D,C,R)=>{
     spike.age=0;
     boss.focus=null;
     if(p.jump<=.6&&R.inside(spike,p)){
-      C.hurt(scene,R.attacks.spike.damage);
+      C.hurt(scene,R.attacks.spike.damage,boss);
       p.slide=0;
       p.jump=Math.max(.02,p.jump);
       p.vy=7.2;
@@ -4450,6 +4477,7 @@ const Guardians=((D,C,R)=>{
   // Обратный отсчёт под прицелом нужен, когда отметка на полу вне поля зрения.
   function imminent(scene){
     let soon=Infinity;
+    const rate=C.attackRate(scene.enemies.find(m=>m.boss));
     for(const z of scene.hazards){
       if(z.spent||z.type==="spike")continue;
       const x=scene.player.x-z.x,y=scene.player.y-z.y,d=Math.hypot(x,y);
@@ -4463,6 +4491,7 @@ const Guardians=((D,C,R)=>{
         if(d>hammer.range)continue;
         at+=d/hammer.speed;
       }else if(d>z.r||d<z.inner)continue;
+      at/=rate;
       if(at>0&&at<=1.65)soon=Math.min(soon,at);
     }
     return soon;
@@ -4476,7 +4505,7 @@ const Guardians=((D,C,R)=>{
       if(d>.15)p.push={x:(z.x-p.x)/d,y:(z.y-p.y)/d,time:Math.min(.24,.2*Math.sqrt(d/1.44))};
     }
     if(z.pattern===4)p.frost=1.65;
-    if(z.pattern===5){p.poison=2;p.poisonTick=1}
+    if(z.pattern===5){p.poison=2;p.poisonTick=1;p.poisonSource=boss}
     if(z.pattern===6||z.lane){
       const d=Math.hypot(p.x-z.x,p.y-z.y);
       const x=z.lane||d<.01?z.dx??boss.rite?.dx??1:(p.x-z.x)/d;
@@ -4489,11 +4518,14 @@ const Guardians=((D,C,R)=>{
     const boss=enemies.find(m=>m.boss||m.mini);
     if(!boss){hazards.length=0;return}
     if(boss.caster)return advanceKing(scene,boss,dt,impact);
+    // Одна шкала времени для замаха, полёта в атаке, контакта и восстановления.
+    const elapsed=dt;
+    dt*=C.attackRate(boss);
     boss.special-=dt;
     let warning;
     if(boss.special<=0&&!boss.rite)warning=prepare(scene,boss);
     animate(boss,dt,impact);
-    if(boss.winged)fly(boss,dt);
+    if(boss.winged)fly(boss,boss.rite?dt:elapsed);
     // Соседние области одного залпа не наносят двойной урон в точке пересечения.
     boss.grace=Math.max(0,(boss.grace||0)-dt);
     for(let i=hazards.length-1;i>=0;i--){
@@ -4514,7 +4546,7 @@ const Guardians=((D,C,R)=>{
       if(zone.lane?!laneHit(zone,p,dt):distance>zone.r||distance<zone.inner)continue;
       zone.spent=true;
       if(boss.grace)continue;
-      C.hurt(scene,zone.damage);
+      C.hurt(scene,zone.damage,boss);
       applyHit(p,zone,boss);
       boss.grace=.48;
     }
@@ -5228,6 +5260,21 @@ const Sound=(()=>{
     if(!ctx||!enabled)return;
     burst(0,3650,.065,.61);burst(.009,560,.24,.68);burst(.04,1140,.11,.21);
   }
+  function rage(){
+    if(!ctx||!enabled)return;
+    const t=ctx.currentTime;
+    for(const hz of [92,137]){
+      const source=ctx.createOscillator(),gain=ctx.createGain();
+      source.type="triangle";
+      source.frequency.setValueAtTime(hz,t);
+      source.frequency.exponentialRampToValueAtTime(hz*1.35,t+.16);
+      source.frequency.exponentialRampToValueAtTime(hz*.56,t+.88);
+      gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(.32,t+.056);
+      gain.gain.exponentialRampToValueAtTime(.0001,t+1.1);
+      source.connect(gain);gain.connect(master);source.start(t);source.stop(t+1.12);
+    }
+    burst(0,1000,.43,.31);burst(.16,520,.78,.49);
+  }
   function raiseHammer(){
     if(!ctx||!enabled)return;
     burst(0,780,.42,.25);burst(.38,1740,.36,.15);burst(.92,470,.31,.32);
@@ -5256,7 +5303,7 @@ const Sound=(()=>{
     }
   }
   function warning(){music?.warning()}
-  return {init,shot,chop,motor,toggle,draw,cast,raiseHammer,slam,shell,coins,score,setMusicLevel,warning,get enabled(){return enabled}};
+  return {init,shot,chop,motor,toggle,draw,cast,rage,raiseHammer,slam,shell,coins,score,setMusicLevel,warning,get enabled(){return enabled}};
 })();
 
 </script>
@@ -5425,6 +5472,10 @@ const Heraldry=(()=>{
       breadth:brute?.455:race==="treant"?.397:race==="dwarf"?.373:race==="drow"?.299:.338};
     if(armor==="leather"){s.plate=0x71412b;s.trim=0xd1a060}
     if(armor==="robes"){s.plate=base.cloth;s.cloth=base.plate}
+    if(boss&&actor.rageTime!==undefined){
+      s.fury=true;
+      s.plate=0x4a1723;s.cloth=0xa41024;s.trim=0xff7940;s.eyes=0xff2a13;
+    }
     if(mini){
       s.build=actor.build;
       s.breadth=actor.build.chest;
@@ -5482,7 +5533,11 @@ const Heraldry=(()=>{
       // Белок и зрачок рисуются отдельно, в том числе у серокожего эльфа.
       m.orb(dark,eye,1.843,.188,.067,.041,.035,6,8);
       if(elf)m.orb(0xdac6ed,eye,1.841,.213,.052,.025,.014,5,7);
-      m.orb(eyes,eye,1.841,elf?.227:.218,elf?.024:.04,.025,.014,3,7);
+      if(s.hotEyes){
+        m.orb(eyes,eye,1.843,.222,.056,.031,.023,3,8);
+        m.pipe(eyes,[eye,1.844,.231],[x(w*1.14),1.893,.144],.026,0,6,3);
+        m.orb(0xffc475,eye,1.844,.245,.019,.013,.005,3,6);
+      }else m.orb(eyes,eye,1.841,elf?.227:.218,elf?.024:.04,.025,.014,3,7);
       m.pipe(tree?hide:brute?0x553126:dark,[x(.019),1.869,.228],[x(w*.89),1.911,.111],brute?.041:.016,brute?.056:.028,6,6);
       if(elf||beard){
         for(let j=0;j<3;j++){
@@ -5658,6 +5713,52 @@ const Heraldry=(()=>{
     m.diamond(trim,0,1.401,thick+.082,.173,.264,5);
     m.diamond(eyes,0,1.401,thick+.116,.091,.157,3);
   }
+  // Наросты крепятся к наплечникам и разворачиваются вместе с торсом.
+  function rageArmor(m,s){
+    const ember=0xff3011,core=0xffb345,iron=0x341224;
+    const width=s.breadth,depth=s.race==="ogre"?.4:s.brute?.34:.296;
+    for(const d of [-1,1]){
+      const pt=(x,y,z)=>[d*x,y,z];
+      const root=pt(width,1.49,.045);
+      // Светящиеся швы от нагрудного камня к краям пластин.
+      for(let j=0;j<3;j++){
+        const a=pt(.028,1.38-j*.087,depth);
+        const b=pt(width*.62,1.49-j*.086,depth*.84);
+        const c=pt(width+.15,1.52-j*.065,.224);
+        m.pipe(iron,a,b,.056,.036,6,5);m.pipe(iron,b,c,.036,.023,6,5);
+        m.pipe(ember,[a[0],a[1],a[2]+.051],[b[0],b[1],b[2]+.03],.014,.012,5,3);
+        m.pipe(core,[b[0],b[1],b[2]+.03],[c[0],c[1],c[2]+.023],.012,0,5,3);
+      }
+      if(s.tier===1||s.tier===5||s.tier===8){
+        // Изогнутые рёбра, обгорелые ветви и вторая пара бычьих рогов.
+        const count=s.tier===8?2:3;
+        for(let j=0;j<count;j++){
+          const a=pt(.63+j*.14,1.77-j*.23,.13),b=pt(.79+j*.15,2.13-j*.28,.12);
+          const end=pt((s.tier===5?.96:.61)+j*.16,2.44-j*.31,-.025);
+          branch(m,[root,a,b,end],s.tier===5?0x4b1f26:0xb45a39,.136,8);
+          branch(m,[pt(.49,1.55,.18),pt(.63+j*.14,1.77-j*.23,.219),pt(.79+j*.15,2.13-j*.28,.166),end],ember,.048,3);
+          if(s.tier===5)branch(m,[b,pt(1.09+j*.12,2.18-j*.29,.16),pt(1.26+j*.13,2.36-j*.25,.095)],core,.038,3);
+        }
+      }else{
+        // У тяжёлых доспехов два широких шипа, у крылатых — веер узких лезвий.
+        const count=s.wing?4:s.tier===0||s.tier===3?2:3;
+        for(let j=0;j<count;j++){
+          const tip=pt(.71+j*.176,2.36-j*.29,.02-j*.057);
+          const a=pt(.45+j*.084,1.63-j*.11,.17),b=pt(.73+j*.122,1.62-j*.113,.02);
+          const spine=pt(.62+j*.121,1.76-j*.14,.238);
+          m.face(iron,root,a,spine,b,5);
+          m.face(0x922435,a,tip,spine,null,5);m.face(iron,b,tip,spine,null,5);
+          m.face(s.plate,a,b,tip,null,5);
+          m.pipe(ember,root,spine,.046,.026,6,3);
+          m.pipe(core,spine,tip,.024,.002,5,3);
+          m.pipe(ember,b,tip,.019,.003,5,3);
+        }
+      }
+    }
+    m.diamond(iron,0,1.36,depth,.204,.362,5);
+    m.diamond(ember,0,1.36,depth+.045,.166,.305,3);
+    m.diamond(core,0,1.36,depth+.087,.074,.158,3);
+  }
   function mantle(m,s){
     const {tier,armor,trim,plate,eyes,cloth}=s;
     if(s.mini){
@@ -5781,6 +5882,15 @@ const Heraldry=(()=>{
     }
   }
   function magic(m,s,actor,time){
+    if(s.fury){
+      // Искры поднимаются с брони и остаются рядом с боссом в полёте.
+      for(let i=0;i<30;i++){
+        const u=(i*.618+time*(.54+.03*(i%7)))%1;
+        const a=i*2.39+u*.88,r=.58+.24*Math.sin(i*1.63)+.32*u;
+        const x=Math.sin(a)*r,z=Math.cos(a)*r,h=.16+u*2.53;
+        m.pipe(i%4?0xff2914:0xff9f30,[x,h,z],[x+.043*Math.sin(i+time*5),h+.095+.107*u,z],.028*(1-u),0,4,3);
+      }
+    }
     if(s.armor==="astral"){
       for(let j=0;j<5;j++){
         const a=tau*j/5+time;
@@ -5974,7 +6084,7 @@ const Heraldry=(()=>{
     }
     return true;
   }
-  return {dress,head,torso,mantle,magic,tail,weapon,visor,relic};
+  return {dress,head,torso,mantle,rageArmor,magic,tail,weapon,visor,relic};
 })();
 
 </script>
@@ -6163,7 +6273,8 @@ const Fighters=(()=>{
       for(const i of [-1,1]){
         m.orb(col,.091*i,1.742,.142,.046,.039,.037,8);
         m.orb(0x100f16,.06*i,1.81,.161,.058,.052,.044,6);
-        m.orb(eyes,.06*i,1.801,.202,.019,.012,.008,3);
+        m.orb(eyes,.06*i,1.801,.202,s.hotEyes?.049:.019,s.hotEyes?.03:.012,.008,3);
+        if(s.hotEyes)m.pipe(eyes,[.061*i,1.807,.21],[.21*i,1.864,.111],.023,0,6,3);
         m.pipe(col,[.012*i,1.838,.202],[i*.117,1.858,.163],.018,.027,8,8);
         m.pipe(col,[.105*i,1.732,.103],[.072*i,1.652,.158],.024,.018,8,8);
       }
@@ -6184,7 +6295,8 @@ const Fighters=(()=>{
       m.profile(trim,0,0,[[1.855,.177,.202],[1.88,.168,.184]],16);
       m.profile(plate,0,.035,[[1.627,.096,.124,.03],[1.688,.143,.151,.033],[1.786,.167,.184,.01]],16);
       for(const i of [-1,1]){
-        m.pipe(eyes,[.022*i,1.808,.2],[.106*i,1.828,.16],.013,.006,7,3);
+        if(s.hotEyes)m.pipe(eyes,[.023*i,1.808,.214],[.215*i,1.872,.135],.029,.003,7,3);
+        else m.pipe(eyes,[.022*i,1.808,.2],[.106*i,1.828,.16],.013,.006,7,3);
         m.pipe(trim,[0,2.019,0],[0,1.87,.183],.009,.022,6,5);
         m.pipe(trim,[0,1.87,.183],[0,1.716,.239],.021,.009,6,5);
         m.pipe(trim,[.159*i,1.821,0],[.181*i,1.821,0],.033,.025,10,5);
@@ -6517,7 +6629,7 @@ const Fighters=(()=>{
     const pitch=pose?.pitch??((b?.lean??0)+(ram?.65:leap?(rite?.age<.65?.32:-.21):-.13)*ready+
       (s.wing?.085+.19*flight+.041*Math.cos(beat):lean*walk*forward));
     const bob=pose?-.14*bend:shift*walk*(.29-.54*Math.cos(2*phase))+.009*breath;
-    const key=(s.armor??actor.species??(actor.unit?"retinue":"knight"))+"/"+actor.style+"/";
+    const key=(s.armor??actor.species??(actor.unit?"retinue":"knight"))+"/"+actor.style+(s.fury?"/rage/":"/");
     const size=actor.scale??(actor.boss?1.93:(actor.size??1));
     const height=actor.rise ? -1.99*size*Math.min(1,actor.rise*2) : actor.altitude||0;
     if(actor.rise)for(let i=0;i<8;i++){
@@ -6602,6 +6714,10 @@ const Fighters=(()=>{
           m.group(0,shoulderY-1.467*scale,-.026,0,scale,()=>part(m,key+"mantle",q=>Heraldry.mantle(q,s)));
         }else if(s.lord)part(m,key+"mantle",q=>Heraldry.mantle(q,s));
         else if(actor.unit&&!s.skin)part(m,key+"insignia",q=>insignia(q,s));
+        if(s.fury){
+          const t=Math.min(1,actor.rageTime/.32),scale=.22+.78*t*t*(3-2*t);
+          m.group(0,1.48*(1-scale),0,0,scale,()=>part(m,key+"rage-armor",q=>Heraldry.rageArmor(q,s)));
+        }
         if(actor.healing||Retinue.enraged(actor)){
           for(let j=0;j<6;j++){
             const a=j*Math.PI/3+time*3,h=(time*1.4+j/6)%1;
@@ -6616,7 +6732,9 @@ const Fighters=(()=>{
             m.group(0,-1.55,0,0,1,()=>part(m,key+"head",q=>head(q,s)));
           },nod-pitch*.86);
         }else m.group(0,1.55,.025,-.12*gait,1,()=>{
-          m.group(0,-1.55,0,0,1,()=>part(m,key+"head",q=>head(q,s)));
+          const lit=s.fury||actor.rallied;
+          m.group(0,-1.55,0,0,1,()=>part(m,key+(lit?"head-lit":"head"),
+            q=>head(q,lit?{...s,hotEyes:true,eyes:0xff132b}:s)));
         },-.65*(lean*walk*forward+.19*flight),-roll*.68);
         const slope=s.bow?Ranged.aimSlope(Math.hypot(target.x-actor.x,target.y-actor.y),size)*lift:0;
         const bow=[.25-.205*lift,1.184+.332*lift+.73*slope,.512+.218*lift];
@@ -8887,9 +9005,23 @@ function makeRenderer(canvas) {
     }else if(scene.goldTime>0)label(scene.goldGain,mobile?W/2:32,mobile?topInset+140:H-94-27*scene.active.length,20,"#ffcf6a",mobile?"center":"left");
     if(boss){
       const dy=topInset+(mobile&&W<930?39:0);
-      label(boss.mini?boss.name:Fighters.names[scene.floor],W/2,36+dy,23,"#ffe0b0","center");
+      const fury=Combat.raging(boss);
+      const name=boss.mini?boss.name:Fighters.names[scene.floor];
+      if(fury){
+        // Одна строка оставляет обзор головы босса и место под счётчик щита.
+        c.fillStyle="#1d090eda";c.fillRect(W/2-195,10+dy,390,34);
+        c.fillStyle="#a21e17";c.fillRect(W/2+92,10+dy,103,34);
+        c.fillStyle="#ff7139";c.fillRect(W/2+92,10+dy,3,34);
+        c.font="bold 22px system-ui";c.fillStyle="#ffe1c1";c.textAlign="center";
+        c.fillText(Locale.text(name),W/2-51,35+dy,271);
+        label("ЯРОСТЬ",W/2+145,34+dy,19,"#fff1c8","center");
+      }else label(name,W/2,36+dy,23,"#ffe0b0","center");
       c.fillStyle="#27141b";c.fillRect(W/2-195,48+dy,390,6);
-      c.fillStyle=boss.shield?"#4cffe5":"#cf3a36";c.fillRect(W/2-195,48+dy,390*boss.hp/boss.max,6);
+      c.fillStyle=boss.shield?"#4cffe5":fury?"#ff5626":"#cf3a36";c.fillRect(W/2-195,48+dy,390*boss.hp/boss.max,6);
+      if(boss.boss){
+        const x=W/2-195+390*Combat.rageThreshold;
+        c.fillStyle="#ffd597";c.fillRect(x-1,45+dy,2,12);
+      }
       if(boss.shield)label("ЩИТ   ·   СКЕЛЕТОВ   "+enemies.filter(m=>m.minion).length,W/2,80+dy,19,"#80ffe9","center");
     }
     if(p.slide>0||p.run>.5)label(p.slide>0?"ПОДКАТ":"БЕГ",W-30,topInset+29,22,"#ffe4b2","right");
@@ -8914,7 +9046,7 @@ function makeRenderer(canvas) {
       };
       dial(1,color+"50");dial(Ranged.charge(m),color);
       c.fillStyle=color;c.beginPath();c.arc(x-80,base-12,4,0,Math.PI*2);c.fill();
-      const seconds=(Math.ceil(m.wind*10)/10).toFixed(1).replace(".",",");
+      const seconds=(Math.ceil(m.wind*10/Combat.attackRate(m))/10).toFixed(1).replace(".",",");
       label(spec.label.toUpperCase()+"   "+seconds+" с",x+16,base-5,20,color,"center");
     }
     if(scene.open.size&&!scene.target){
@@ -9036,6 +9168,7 @@ function makeMinimap(canvas){
   const b=base.getContext("2d");
   const x=p=>30+p.x*15,y=p=>26+p.y*15;
   const icons=Chalk.paths.map(d=>new Path2D(d));
+  const swords=new Path2D("M-9 -9L-4 -8L8 9M-9 -9L-8 -4L8 9M9 -9L4 -8L-8 9M9 -9L8 -4L-8 9M-9 3L-3 9M9 3L3 9");
   let previous,seen,cleared,marks,pins,last=0;
   return (game,scene,now,enabled)=>{
     if(!enabled||scene.camp){canvas.hidden=true;return}
@@ -9063,11 +9196,11 @@ function makeMinimap(canvas){
         b.save();b.translate(x(r),y(r));
         b.fillStyle=boss?"#832d29":mini?"#552964":done?"#1a524b":"#27202b";
         b.strokeStyle=boss?"#ff9866":mini?"#eca0ff":done?"#85edd1":"#dac4a2";
-        const w=compact&&!boss&&!mini?11:16;
+        const w=boss||mini?16:compact?11:13;
         b.lineWidth=compact?3.5:2.6;b.fillRect(-w,-w,2*w,2*w);b.strokeRect(-w,-w,2*w,2*w);
-        if(boss||mini){b.lineWidth=2.8;b.scale(1.23,1.23);b.stroke(icons[boss?3:1])}
-        else if(!compact&&r.id!==game.current){
-          b.fillStyle=done?"#a8ffe1":"#f2e6d5";b.font="bold 18px monospace";b.textAlign="center";b.fillText(r.id,0,6,29);
+        if(boss||mini){b.lineWidth=2.5;b.scale(1.18,1.18);b.stroke(boss?icons[3]:swords)}
+        else if(done&&r.id!==game.current){
+          b.beginPath();b.lineWidth=3.6;b.moveTo(-6,0);b.lineTo(-2,5);b.lineTo(6,-5);b.stroke();
         }
         b.restore();
       }
@@ -9095,7 +9228,12 @@ function makeMinimap(canvas){
 }
 function openMap(game,scene){
   const D=Dungeon,$=id=>document.getElementById(id);
-  const name=id=>window.SiteUI?.names?D.template(id).name:"Зал № "+id;
+  const name=id=>{
+    const f=game.floors[D.floorOf(game,id)];
+    if(id===f?.main.at(-1).id)return "Мини-босс";
+    if(window.SiteUI?.names)return D.template(id).name;
+    return id===f?.boss?"Арена босса":id===f?.main[0].id?"Вход на этаж":"Боевой зал";
+  };
   const controls=$("levels"), chart=$("chart");
   controls.replaceChildren();
   const floor=D.level(game)-1;
@@ -9166,7 +9304,7 @@ function openMap(game,scene){
     }
     for(const r of cells){
       const {id}=r;
-      const b=button(chart,id===f.boss?"♛":id===mini?"⚔":String(id).padStart(2,"0"),()=>select(id));
+      const b=button(chart,id===f.boss?"♛":id===mini?"⚔":game.cleared.includes(id)?"✓":"",()=>select(id));
       b.dataset.mini=id===mini;
       b.setAttribute("aria-label",(id===f.boss?"Арена босса":id===mini?"Мини-босс":name(id))+(id===game.current?", вы здесь":"")+(game.before[id]?", знакомый зал":""));
       b.dataset.id=id;b.dataset.current=id===game.current;b.dataset.boss=id===f.boss;
@@ -9368,7 +9506,7 @@ const Inventory=(()=>{
         b.disabled=active===i||swordOnly||game.runes[i]===0;
         b.textContent=swordOnly?"Только меч":active===i?"Установлена":!game.runes[i]?"Нет в запасе":active===null?"Зачаровать":"Заменить";
       });
-      document.getElementById("altarInfo").textContent=message||"Маги и мини-боссы роняют руны с шансом 5%. Снятую руну можно использовать снова.";
+      document.getElementById("altarInfo").textContent=message||"Маги и мини-боссы роняют руны с шансом 10%. Снятую руну можно использовать снова.";
     };
     Combat.weapons.forEach((weapon,i)=>{
       const b=document.createElement("button");
@@ -9536,7 +9674,6 @@ const Locale=(()=>{
     ["Пещера у костра","Campfire cave"],
     ["К привалу","To camp"],
     ["Привал","Camp"],
-    ["Зал №","Room #"],
     ["Выбери зал для маршрута","Select a room for directions"],
     ["Коридоры открываются по мере исследования","Passages appear as you explore"],
     ["До мини-босса","Rooms until mini-boss"],
@@ -9611,6 +9748,7 @@ const Locale=(()=>{
     ["Печать разлома","Rift seal"],
     ["Уклоняйся!","Dodge!"],
     ["ЩИТ","SHIELD"],
+    ["ЯРОСТЬ","RAGE"],
     ["СКЕЛЕТОВ","SKELETONS"],
     ["ПЛАМЕННЫЙ","BURNING"],
     ["ЗАМОРОЖЕН","FROZEN"],
@@ -9733,7 +9871,7 @@ const Locale=(()=>{
     ["Установлена","Equipped"],
     ["Зачаровать","Enchant"],
     ["Заменить","Replace"],
-    ["Маги и мини-боссы роняют руны с шансом 5%. Снятую руну можно использовать снова.","Mages and mini-bosses have a 5% chance to drop a rune. Removed runes can be reused."],
+    ["Маги и мини-боссы роняют руны с шансом 10%. Снятую руну можно использовать снова.","Mages and mini-bosses have a 10% chance to drop a rune. Removed runes can be reused."],
     ["Предыдущая руна возвращена.","Previous rune returned."],
     ["возвращена в инвентарь.","returned to inventory."],
     ["Пламенная руна","Flame rune"],
@@ -10074,19 +10212,21 @@ window.SiteUI=(()=>{
       ["Campaign","Each floor has its own defenders. Goblins occupy the extra labyrinth rooms on floor 2. Orcs guard those on floor 8. Only Endless mixes them in one squad."],
       ["Goblins and orcs","Small, fast goblins rush you in packs. Their hits are weak. Aim low and keep moving. Tall orcs throw spears and thrust up close. Dodge sideways or take cover behind a pillar."],
       ["Endless","Each cycle shuffles all ten locations without an immediate repeat. Enemies grow in number and health. Pick one upgrade per boss. Upgrades stack until the run ends."],
-      ["Supplies","Search objects marked ! for two seconds. Stay nearby until the bar fills. Fire to interrupt a shotgun reload. A can lasts 20 seconds. You keep your loaded rounds between floors. The merchant sells ammo and has limited stock at each camp."],
+      ["Boss rage","At 40% health a boss takes half damage, hits 20% harder and attacks 20% faster. Surviving warriors, mages and archers in its escort have glowing red eyes and deal 10% more damage until the boss falls."],
+      ["Supplies","Search objects marked ! for two seconds. Stay nearby until the bar fills. Ammo rolls are 60% machine gun and 40% shotgun. Fire to interrupt a shotgun reload. A can lasts 20 seconds. You keep your loaded rounds between floors. The merchant sells ammo and has limited stock at each camp."],
       ["Patrols","Corridor monsters return where they fell after 60 seconds on the floor. A violet circle warns you two seconds in advance."],
       ["At camp",touch?"Tap the action button near a station. Tap the purse in your bag to count your coins.":"Press E near a station. Hover over the purse in your inventory to count your coins."],
-      ["Runes","Mages and mini-bosses have a 5% chance to drop a rune. The mini-boss rune adds 5% weapon damage. You can remove a rune at the altar for free. Only the sword can unleash a blade of light."],
+      ["Runes","Mages and mini-bosses have a 10% chance to drop a rune. The mini-boss rune adds 5% weapon damage. You can remove a rune at the altar for free. Only the sword can unleash a blade of light."],
       ["Saving","The run saves automatically on this device. Save at a campfire to keep a separate copy. Choose Load from the main menu to return to it."]
     ]:[
       ["Кампания","У каждого этажа свой отряд. В дополнительных комнатах лабиринта на 2-м этаже живут гоблины, на 8-м — орки. Вместе они встречаются только в бесконечном режиме."],
       ["Гоблины и орки","Маленькие гоблины быстро налетают стаей, но бьют слабо. Целься ниже и двигайся. Высокие орки метают копья и колют ими вблизи. Уходи в сторону или прячься за колонной."],
       ["Бесконечный режим","Все десять локаций идут в случайном порядке без повторов подряд. На каждом этаже врагов больше, а их здоровье растёт. За каждого босса выбери одно улучшение. Эффекты складываются до конца забега."],
-      ["Припасы","Ищи «!» у стен и в тупиках. Начни обыск и не отходи две секунды. Дробовик заряжается по одному патрону. Огонь прервёт зарядку. Канистры хватает на 20 секунд. При спуске патроны остаются в магазинах. Их можно докупить у торговца. Запас товаров ограничен на каждом привале."],
+      ["Ярость босса","Когда у босса остаётся 40% здоровья, он получает вдвое меньше урона, бьёт на 20% сильнее и атакует на 20% быстрее. У воинов, магов и лучников его свиты загораются алые глаза. До гибели босса они наносят на 10% больше урона."],
+      ["Припасы","Ищи «!» у стен и в тупиках. Начни обыск и не отходи две секунды. В 60% случаев найдёшь патроны для пулемёта, в 40% — для дробовика. Дробовик заряжается по одному патрону. Огонь прервёт зарядку. Канистры хватает на 20 секунд. При спуске патроны остаются в магазинах. Их можно докупить у торговца. Запас товаров ограничен на каждом привале."],
       ["Патрули","Через 60 секунд на этаже монстры лабиринта возвращаются на место гибели. За две секунды до этого на полу появится фиолетовый круг."],
       ["В пещере",touch?"Нажми кнопку действия рядом с нужным местом. Чтобы узнать запас золота, коснись мешочка в сумке.":"Нажми E у нужного места. Чтобы узнать запас золота, наведи курсор на мешочек в инвентаре."],
-      ["Руны","Шанс получить руну с мага или мини-босса — 5%. Руна мини-босса даёт оружию +5% к урону. На алтаре можно бесплатно снять руну. Световой клинок доступен только для меча."],
+      ["Руны","Шанс получить руну с мага или мини-босса — 10%. Руна мини-босса даёт оружию +5% к урону. На алтаре можно бесплатно снять руну. Световой клинок доступен только для меча."],
       ["Сохранение","Забег автоматически сохраняется на устройстве. У костра можно записать его в отдельный слот. Чтобы вернуться к нему, выбери «Загрузить» в главном меню."]
     ]));
     for(const [heading,tip] of pages){
@@ -10736,7 +10876,7 @@ window.SiteUI=(()=>{
       scene.impacts.length=0;
       scene.spears.length=0;
       scene.arrows.length=0;
-      scene.player.poison=0;scene.player.push=null;
+      scene.player.poison=0;scene.player.poisonSource=null;scene.player.push=null;
       game=D.clear(game);
       if(scene.template.boss)Sound.score(scene);
       surroundings();
@@ -10837,6 +10977,7 @@ window.SiteUI=(()=>{
     resolveHits(Combat.advance,dt);
     if(scene.chop&&scene.chop!==impact)Sound.chop();
     if(!playing)return;
+    if(scene.template.boss&&Combat.updateRage(scene,dt))Sound.rage();
     Sound.motor(scene.throttle,scene.hit>0);
     Ranged.advance(scene,dt);
     Patrol.advance(scene,dt);
@@ -10847,13 +10988,14 @@ window.SiteUI=(()=>{
     for(const m of enemies){
       m.fromX=m.x;m.fromY=m.y;
       const moveTime=m.chill>0?dt*.5:dt;
-      m.cool-=dt;
+      const attackTime=dt*Combat.attackRate(m);
+      m.cool-=attackTime;
       m.hit=Math.max(0,m.hit-dt);
       if(m.rise>0){
         m.rise=Math.max(0,m.rise-dt);
         continue;
       }
-      if(m.caster||(m.boss||m.mini)&&(m.slam||m.rite||m.special<=dt)){
+      if(m.caster||(m.boss||m.mini)&&(m.slam||m.rite||m.special<=attackTime)){
         continue;
       }
       if(m.healing)m.healing=Math.max(0,m.healing-dt);
@@ -10867,7 +11009,7 @@ window.SiteUI=(()=>{
           continue;
         }
       }
-      const action=Ranged.act(scene,m,dt,dist);
+      const action=Ranged.act(scene,m,attackTime,dist);
       const shooter=!!action;
       if(shooter&&!action.pursue){
         if(action.fired)Sound.cast(Ranged.attacks[action.fired].sound||action.fired);
@@ -10876,12 +11018,12 @@ window.SiteUI=(()=>{
           move(m,(m.x-p.x)*step,(m.y-p.y)*step,.24);
         }
       }else if(!shooter&&m.wind>0){
-        m.wind-=dt;
+        m.wind-=attackTime;
         if(m.wind<=0){
           m.wind=0;
           const power=Retinue.swing(m);
           if(dist<range+.36&&Room.visible(room,m,p)&&(m.boss||m.unit?.perk==="slam"||p.jump<.78)){
-            Combat.hurt(scene,power);
+            Combat.hurt(scene,power,m);
             Retinue.contact(scene,m);
             if(!p.hp){death();return}
           }

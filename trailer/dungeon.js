@@ -77,11 +77,11 @@ const Dungeon = ((A) => {
   function template(id) {
     if(id>=337&&id<=346)return {id,tunnel:true,boss:false,name:"Лабиринт"};
     if(id<0)return {id,secret:true,boss:false,name:"Тайная комната"};
-    if(id>=201&&id<=240)return {id,maze:true,boss:false,name:"Перекрёсток "+id};
+    if(id>=201&&id<=240)return {id,maze:true,boss:false,name:"Перекрёсток"};
     const tier=bosses.indexOf(id), boss=tier!==-1;
     const index=boss?tier:id>=241?library.length+id-241:id-1-(id>36?bosses.length:0);
     const shape=boss?[0,1,2,4,3,5,1,3,2,0][tier]:index%6;
-    return {id,boss,shape,columns:Math.floor(index/6),name:boss?depths[tier].arena:names[shape]+" "+String(id).padStart(2,"0")};
+    return {id,boss,shape,columns:Math.floor(index/6),name:boss?depths[tier].arena:names[shape]};
   }
 
   function random(seed) {
@@ -773,7 +773,7 @@ const Dungeon = ((A) => {
       belt=(belt+1+pick(60))%61;
       shells=(shells+1+pick(25))%26;
     }
-    const type=pick(2);
+    const type=pick(100)<60?0:1;
     // Бензин — отдельный запас. Раз в четыре тайника выдаём полную канистру.
     const fuel=Number((game.taken.length+game.seed)%4===3);
     return [type===0?20+belt:0,type===1?5+shells:0,fuel];
@@ -810,7 +810,7 @@ const Dungeon = ((A) => {
   }
   function runeRoll(seed,room,spawn,mini=false){
     const pick=random(seed^Math.imul(room,0x632be5ab)^Math.imul(spawn+1,0x27d4eb2d));
-    if(pick(100)>=5)return null;
+    if(pick(100)>=10)return null;
     return mini?4:pick(4);
   }
   function bossGold(seed,room){
