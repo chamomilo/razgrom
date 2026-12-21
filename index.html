@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="0.22.2">
+<meta name="version" content="0.22.3">
 <title>Разгром • Три жизни</title>
 <style>
 *{box-sizing:border-box}
@@ -214,13 +214,13 @@ button:disabled{opacity:.5;cursor:default}
 <meta name="theme-color" content="#110808">
 <meta name="description" content="Разгром — Три жизни. Пройди десять этажей подземелья или выбери бесконечный режим со случайными локациями и улучшениями за победы над боссами.">
 <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgNjQgNjQiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CiAgPHBhdGggZmlsbD0iIzE4MDkwYSIgZD0iTTAgMEg2NFY2NEgwWiIvPgogIDxwYXRoIGZpbGw9IiNlNzM1MjMiIGQ9Ik00IDVMMjAgMjAgMzAgMTZWNTJMMTUgNDEgMTYgMzIgMjQgMzggMjMgMzAgMTMgMjdaTTYwIDVMNDQgMjAgMzQgMTZWNTJMNDkgNDEgNDggMzIgNDAgMzggNDEgMzAgNTEgMjdaIi8+CiAgPHBhdGggZmlsbD0iI2YzZGRiYSIgZD0iTTMyIDRMMzYgMTIgMzIgMTcgMjggMTJaTTI1IDUwTDMyIDU0IDM5IDUwIDMyIDYxWiIvPgo8L3N2Zz4K" type="image/svg+xml">
-<link rel="preload" href="guardian.png?v=0.22.2" as="image">
+<link rel="preload" href="guardian.png?v=0.22.3" as="image">
 <style>
 html,body{width:100%;height:100%;overflow:hidden;background:#0d0908;font-size:1rem}
 body{min-height:0;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 button{touch-action:manipulation}
 button:focus-visible{outline:2px solid #ffdfb4;outline-offset:3px}
-#front{position:fixed;inset:0;display:none;background:linear-gradient(90deg,#080606 var(--edge,0px),#06030145 calc(var(--edge,0px) + min(34vw,58vh)),transparent calc(var(--edge,0px) + min(53vw,93vh))),url(guardian.png?v=0.22.2) var(--art-x,61%) 38% / var(--art-size,cover) no-repeat;isolation:isolate}
+#front{position:fixed;inset:0;display:none;background:linear-gradient(90deg,#080606 var(--edge,0px),#06030145 calc(var(--edge,0px) + min(34vw,58vh)),transparent calc(var(--edge,0px) + min(53vw,93vh))),url(guardian.png?v=0.22.3) var(--art-x,61%) 38% / var(--art-size,cover) no-repeat;isolation:isolate}
 @media(min-aspect-ratio:16/9){
   #front{--edge:calc(100vw - 177.68vh);--art-size:auto 100%;--art-x:100%;background-color:#080606}
 }
@@ -351,7 +351,7 @@ body:not(.at-menu) .tools button{width:38px;height:38px}
 @media(max-width:620px){.guide-keys{grid-template-columns:1fr}#floor{display:none}#stats{gap:4px}#stats button{font-size:.875rem;padding:5px}}
 @media(max-width:470px){#lives{font-size:19px}#stats button{max-width:26vw;overflow:hidden}body:not(.at-menu) #screen{display:none}main header{padding-right:56px}}
 @media(max-aspect-ratio:11/10){
-  #front{background-image:linear-gradient(0deg,#080504 1%,#080504e6 19%,#0805047d 45%,transparent 72%),url(guardian.png?v=0.22.2);background-size:cover,auto 88%;background-position:center,83% top}
+  #front{background-image:linear-gradient(0deg,#080504 1%,#080504e6 19%,#0805047d 45%,transparent 72%),url(guardian.png?v=0.22.3);background-size:cover,auto 88%;background-position:center,83% top}
   .start-panel{left:50%;top:auto;bottom:8%;transform:translateX(-50%);width:min(88vw,62vh)}
   .start-panel:has(#difficulty:not([hidden])) .subtitle{margin-bottom:2vh}
   .subtitle{margin:1vh 0 4vh;font-size:clamp(1rem,2.7vw,1.45rem)}
@@ -587,11 +587,11 @@ dialog{overscroll-behavior:contain}
     </div>
     <p id="start-error" role="alert"></p>
   </section>
-  <div class="edition">Версия 0.22.2</div>
-  <a id="windowsLink" href="https://chamomilo.github.io/razgrom/razgrom.exe?v=0.22.2" download="razgrom.exe" hidden>
+  <div class="edition">Версия 0.22.3</div>
+  <a id="windowsLink" href="https://chamomilo.github.io/razgrom/razgrom.exe?v=0.22.3" download="razgrom.exe" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Windows EXE
   </a>
-  <a id="androidLink" href="https://chamomilo.github.io/razgrom/android/?v=0.22.2" target="_blank" rel="noopener" hidden>
+  <a id="androidLink" href="https://chamomilo.github.io/razgrom/android/?v=0.22.3" target="_blank" rel="noopener" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Android APK
   </a>
 </div>
