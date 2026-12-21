@@ -24,7 +24,7 @@ nav{gap:clamp(22px,3vw,54px);font-weight:600;color:#e5d6c6}
 @media(min-height:600px){header{position:sticky;top:0;z-index:4}html{scroll-padding-top:82px}}
 @media(min-width:701px){.hero .android{display:none}}
 @media(max-width:700px){.hero .desktop{display:none}}
-.hero{position:relative;background:linear-gradient(0deg,#100d0d,transparent 24%),linear-gradient(90deg,#09050499 1%,#0d060652 29%,transparent 64%),url(guardian.png) 50% 35%/cover}
+.hero{position:relative;background:linear-gradient(0deg,#100d0d,transparent 24%),linear-gradient(90deg,#09050499 1%,#0d060652 29%,transparent 64%),url(guardian.png?v=a368d58d7ccf) 50% 35%/cover}
 .stage{display:flex;align-items:center;min-height:clamp(570px,48vw,845px);padding:75px 0 94px}
 .intro{width:min(49%,660px);text-align:center;text-shadow:0 2px 6px #000}
 h1{margin:0;line-height:1}
@@ -146,7 +146,7 @@ dialog img{max-height:calc(96dvh - 60px);width:100%;object-fit:contain;display:b
   #map button{width:clamp(35px,8.2vw,53px)}
 }
 @media(max-width:700px){
-  .hero{background:linear-gradient(0deg,#100d0d 2%,#100d0df7 19%,#100d0d94 44%,transparent 66%),url(guardian.png) 79% top/auto 74% no-repeat}
+  .hero{background:linear-gradient(0deg,#100d0d 2%,#100d0df7 19%,#100d0d94 44%,transparent 66%),url(guardian.png?v=a368d58d7ccf) 79% top/auto 74% no-repeat}
   .stage{width:95%;padding:clamp(240px,66vw,365px) 0 54px;min-height:0}
   .intro{width:min(100%,475px);margin:auto}
   h1 img{width:92%;margin:auto}
