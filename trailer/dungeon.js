@@ -708,7 +708,8 @@ const Dungeon = ((A) => {
     }
     return addMazes({
       version:2, number:(previous?.number || 0)+1, seed, deaths:0, floors, mode,
-      current:floors[0].main[0].id, cleared:[], taken:[], ...emptyBag(), ...travelState(), ammo:A.fresh(), history, before, finished:false
+      current:floors[0].main[0].id, cleared:[], taken:[], ...emptyBag(), ...travelState(),
+      ammo:{...A.fresh(),reserve:A.startingReserve()}, history, before, finished:false
     });
   }
 
@@ -1120,7 +1121,7 @@ const Dungeon = ((A) => {
           bought[i]+=n;
         }
       }
-      const extra=carry?.reserve.slice()??[0,0,0];
+      const extra=carry?.reserve.slice()??A.startingReserve();
       packs.forEach((size,i)=>extra[i]+=size*bought[i+contents.length]);
       const drops=new Set();
       let total=carry?.gold??0;

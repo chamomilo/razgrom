@@ -1,6 +1,8 @@
 // У пилы в баке хранятся секунды работы, в запасе — целые канистры.
 const Ammo=(()=>{
   const capacity=[50,7,20];
+  // По одной полной перезарядке только при создании нового забега.
+  const startingReserve=()=>[capacity[0],capacity[1],0];
   const limit=(ammo,slot)=>capacity[slot]+(ammo.bonus||0)*[10,1,0][slot];
   const fresh=(bonus=0)=>({loaded:capacity.map((_,i)=>limit({bonus},i)),reserve:[0,0,0],...(bonus?{bonus}:{})});
   function valid(ammo,rooms,bonus=0,extra=[0,0,0]){
@@ -88,6 +90,6 @@ const Ammo=(()=>{
     const n=ammo.loaded[slot];
     return slot===2?String(Math.ceil(n*10)/10).replace(".",",")+" с":String(n);
   }
-  return {capacity,limit,fresh,valid,spend,amount,reload,display,startShell,advanceShell,startBox,advanceBox};
+  return {capacity,startingReserve,limit,fresh,valid,spend,amount,reload,display,startShell,advanceShell,startBox,advanceBox};
 })();
 if(typeof module!=="undefined"&&module.exports)module.exports=Ammo;

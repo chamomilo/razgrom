@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="0.22.3">
+<meta name="version" content="0.22.4">
 <title>Разгром • Три жизни</title>
 <style>
 *{box-sizing:border-box}
@@ -587,11 +587,11 @@ dialog{overscroll-behavior:contain}
     </div>
     <p id="start-error" role="alert"></p>
   </section>
-  <div class="edition">Версия 0.22.3</div>
-  <a id="windowsLink" href="https://chamomilo.github.io/razgrom/razgrom.exe?v=0.22.3" download="razgrom.exe" hidden>
+  <div class="edition">Версия 0.22.4</div>
+  <a id="windowsLink" href="https://chamomilo.github.io/razgrom/razgrom.exe?v=0.22.4" download="razgrom.exe" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Windows EXE
   </a>
-  <a id="androidLink" href="https://chamomilo.github.io/razgrom/android/?v=0.22.3" target="_blank" rel="noopener" hidden>
+  <a id="androidLink" href="https://chamomilo.github.io/razgrom/android/?v=0.22.4" target="_blank" rel="noopener" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2V16M6 10l6 6 6-6M3 16v5h18v-5"/></svg>Android APK
   </a>
 </div>
@@ -609,6 +609,7 @@ dialog{overscroll-behavior:contain}
   <label>Обучение после выбора сложности<input type="checkbox" role="switch" id="tutorialToggle"></label>
   <label>Названия комнат<input type="checkbox" role="switch" id="namesToggle"></label>
   <label>Отдача оружия<input type="checkbox" role="switch" id="recoilToggle"></label>
+  <label>Автоперезарядка<input type="checkbox" role="switch" id="autoReloadToggle"></label>
   <label>Мини-карта<input type="checkbox" role="switch" id="minimapToggle"></label>
   <label>Чувствительность<input type="range" min="40" max="200" step="5" id="sensitivity"><output for="sensitivity"></output></label>
   <button id="how">Управление</button>
@@ -859,6 +860,8 @@ dialog{overscroll-behavior:contain}
 // У пилы в баке хранятся секунды работы, в запасе — целые канистры.
 const Ammo=(()=>{
   const capacity=[50,7,20];
+  // По одной полной перезарядке только при создании нового забега.
+  const startingReserve=()=>[capacity[0],capacity[1],0];
   const limit=(ammo,slot)=>capacity[slot]+(ammo.bonus||0)*[10,1,0][slot];
   const fresh=(bonus=0)=>({loaded:capacity.map((_,i)=>limit({bonus},i)),reserve:[0,0,0],...(bonus?{bonus}:{})});
   function valid(ammo,rooms,bonus=0,extra=[0,0,0]){
@@ -946,7 +949,7 @@ const Ammo=(()=>{
     const n=ammo.loaded[slot];
     return slot===2?String(Math.ceil(n*10)/10).replace(".",",")+" с":String(n);
   }
-  return {capacity,limit,fresh,valid,spend,amount,reload,display,startShell,advanceShell,startBox,advanceBox};
+  return {capacity,startingReserve,limit,fresh,valid,spend,amount,reload,display,startShell,advanceShell,startBox,advanceBox};
 })();
 if(typeof module!=="undefined"&&module.exports)module.exports=Ammo;
 
@@ -1662,7 +1665,8 @@ const Dungeon = ((A) => {
     }
     return addMazes({
       version:2, number:(previous?.number || 0)+1, seed, deaths:0, floors, mode,
-      current:floors[0].main[0].id, cleared:[], taken:[], ...emptyBag(), ...travelState(), ammo:A.fresh(), history, before, finished:false
+      current:floors[0].main[0].id, cleared:[], taken:[], ...emptyBag(), ...travelState(),
+      ammo:{...A.fresh(),reserve:A.startingReserve()}, history, before, finished:false
     });
   }
 
@@ -2074,7 +2078,7 @@ const Dungeon = ((A) => {
           bought[i]+=n;
         }
       }
-      const extra=carry?.reserve.slice()??[0,0,0];
+      const extra=carry?.reserve.slice()??A.startingReserve();
       packs.forEach((size,i)=>extra[i]+=size*bought[i+contents.length]);
       const drops=new Set();
       let total=carry?.gold??0;
@@ -8411,10 +8415,8 @@ if(typeof module!=="undefined")module.exports=Graphics;
 <script>
 function makeRenderer(canvas) {
   const gl=canvas.getContext("webgl2",{alpha:false,antialias:true,preserveDrawingBuffer:true});
-  if(!gl){
-    document.getElementById("stage").textContent="Для 3D нужен WebGL 2. Откройте игру в браузере с аппаратным ускорением.";
-    throw new Error("WebGL 2 unavailable");
-  }
+  // Не удаляем холст при отказе драйвера. Запуск из меню можно повторить.
+  if(!gl)throw new Error("WebGL 2 unavailable");
   const vert=`#version 300 es
     layout(location=0) in vec3 position;
     layout(location=1) in vec3 normal;
@@ -8854,6 +8856,7 @@ function makeRenderer(canvas) {
   if(bar){
     const observer=new ResizeObserver(()=>{needsResize=true});
     observer.observe(canvas);observer.observe(bar);
+    canvas.addEventListener("webglcontextlost",()=>observer.disconnect(),{once:true});
   }
   function label(msg,x,y,size,color,align='left'){
     c.fillStyle=color;c.textAlign=align;
@@ -9125,9 +9128,11 @@ function makeRenderer(canvas) {
       const count=melee?(scene.swing>0?"ВЗМАХ":"ГОТОВ"):Ammo.display(ammo,slot)+(saw?"  ×"+stock:"  /  "+stock);
       label(count,W-40,H-45,22,melee||left?"#ffdb98":"#ff8273","right");
       if(rune)label(rune.label.toUpperCase(),W-34,H-126,18,"#"+rune.color.toString(16).padStart(6,"0"),"right");
-      if(loading)label("ЗАРЯДКА   "+left+" / "+Ammo.limit(ammo,slot),W-34,H-94,20,"#ffdd9a","right");
-      else if(!melee&&!left&&scene.gear.lift===1)label(stock?(saw?"R  ·  ЗАПРАВИТЬ":"R  ·  ЗАРЯДИТЬ"):
-        (saw?"НУЖНА КАНИСТРА":"НЕТ ПАТРОНОВ"),W-34,H-94,20,"#ffbc89","right");
+      if(loading)label("ПЕРЕЗАРЯДКА",W-34,H-94,20,"#ffdd9a","right");
+      else if(!melee&&scene.gear.lift===1){
+        if(Ammo.amount(ammo,slot))label(saw?"R  ·  ЗАПРАВИТЬ":"R  ·  ПЕРЕЗАРЯДИТЬ",W-34,H-94,19,"#ffdd9a","right");
+        else if(!left)label(saw?"НУЖНА КАНИСТРА":"НЕТ ПАТРОНОВ",W-34,H-94,20,"#ffbc89","right");
+      }
       c.fillStyle=!melee&&left<=Ammo.limit(ammo,slot)*.2?"#ff6a50":"#e4b575";
       c.fillRect(W-355,H-28,331*(scene.gear.lift<1?scene.gear.lift:slot===0&&scene.gear.box?scene.gear.box.t:melee?1-scene.swing/current.interval:left/Ammo.limit(scene.ammo,slot)),3);
     }else if(scene.assisted){
@@ -9433,7 +9438,7 @@ const Inventory=(()=>{
       row.querySelector("p").textContent=saw?"Канистры ×"+n+"  ·  по 20 с":"В запасе "+n+" патр.";
       const b=buttons[rows.length+i];
       b.disabled=!can;
-      if(i===1)b.title="Взять дробовик и заряжать по одному патрону. Огонь прервёт зарядку.";
+      if(i===1)b.title=game.camp?"":"Взять дробовик и заряжать по одному патрону. Огонь прервёт зарядку.";
       b.textContent=can?(saw?"Заправить":"Зарядить") :
         ammo.loaded[i]===Ammo.limit(ammo,i)?(saw?"Бак полон":"Заряжено"):
         !n?"Нет в запасе":"Есть бензин";
@@ -9604,6 +9609,11 @@ const Locale=(()=>{
     ["Обучение после выбора сложности","Tutorial after difficulty selection"],
     ["Названия комнат","Room names"],
     ["Отдача оружия","Weapon recoil"],
+    ["Восстановление изображения…","Restoring graphics…"],
+    ["Не удалось восстановить изображение. Запусти игру заново.","Graphics could not be restored. Restart the game."],
+    ["Для запуска нужен WebGL 2. Обнови драйвер видеокарты или открой офлайн-версию HTML с аппаратным ускорением.","WebGL 2 is required. Update your graphics driver or open the offline HTML version with hardware acceleration."],
+    ["Автоперезарядка","Auto-reload"],
+    ["Перезарядить","Reload"],
     ["Мини-карта","Minimap"],
     ["Мел","Chalk"],
     ["Стрелка","Arrow"],
@@ -10179,7 +10189,7 @@ window.SiteUI=(()=>{
   const app=!!$("touchpad")&&location.hostname==="appassets.androidplatform.net";
   const touch=app;
   const prefKey="razgrom.settings.v1";
-  const prefs={language:"ru",sound:true,musicVolume:65,names:false,tutorial:true,assist:true,recoil:true,minimap:true,sensitivity:100,buttonSize:100};
+  const prefs={language:"ru",sound:true,musicVolume:65,names:false,tutorial:true,assist:true,recoil:true,autoReload:true,minimap:true,sensitivity:100,buttonSize:100};
   let savedPrefs;
   try{savedPrefs=JSON.parse(localStorage.getItem(prefKey))}catch{}
   prefs.graphics=Graphics.mode(savedPrefs?.graphics,touch);
@@ -10187,7 +10197,7 @@ window.SiteUI=(()=>{
     try{localStorage.setItem(prefKey,JSON.stringify(prefs))}
     catch{$("settings").querySelector(".warning").textContent="Настройки действуют до закрытия страницы."}
   }
-  for(const key of ["tutorial","names","sound","assist","recoil","minimap"]){
+  for(const key of ["tutorial","names","sound","assist","recoil","autoReload","minimap"]){
     if(typeof savedPrefs?.[key]==="boolean")prefs[key]=savedPrefs[key];
     const toggle=$(key+"Toggle");
     if(!toggle)continue;
@@ -10310,6 +10320,7 @@ window.SiteUI=(()=>{
       ["Goblins and orcs","Small, fast goblins rush you in packs. Their hits are weak. Aim low and keep moving. Tall orcs throw spears and thrust up close. Dodge sideways or take cover behind a pillar."],
       ["Endless","Each cycle shuffles all ten locations without an immediate repeat. Enemies grow in number and health. Pick one upgrade per boss. Upgrades stack until the run ends."],
       ["Boss rage","At 40% health a boss takes half damage, hits 20% harder and attacks 20% faster. Surviving warriors, mages and archers in its escort have glowing red eyes and deal 10% more damage until the boss falls."],
+      ["Reloading",(touch?"Tap the circular arrow":"Press R")+" to reload or refuel an empty chainsaw. Each run starts with 50 spare rounds and 7 spare shells. Empty guns reload from your reserve unless you turn off auto-reload in Settings."],
       ["Supplies","Search objects marked ! for two seconds. Stay nearby until the bar fills. Ammo rolls are 60% machine gun and 40% shotgun. Fire to interrupt a shotgun reload. A can lasts 20 seconds. You keep your loaded rounds between floors. The merchant sells ammo and has limited stock at each camp."],
       ["Patrols","Corridor monsters return where they fell after 60 seconds on the floor. A violet circle warns you two seconds in advance."],
       ["At camp",touch?"Tap the action button near a station. Tap the purse in your bag to count your coins.":"Press E near a station. Hover over the purse in your inventory to count your coins."],
@@ -10320,6 +10331,7 @@ window.SiteUI=(()=>{
       ["Гоблины и орки","Маленькие гоблины быстро налетают стаей, но бьют слабо. Целься ниже и двигайся. Высокие орки метают копья и колют ими вблизи. Уходи в сторону или прячься за колонной."],
       ["Бесконечный режим","Все десять локаций идут в случайном порядке без повторов подряд. На каждом этаже врагов больше, а их здоровье растёт. За каждого босса выбери одно улучшение. Эффекты складываются до конца забега."],
       ["Ярость босса","Когда у босса остаётся 40% здоровья, он получает вдвое меньше урона, бьёт на 20% сильнее и атакует на 20% быстрее. У воинов, магов и лучников его свиты загораются алые глаза. До гибели босса они наносят на 10% больше урона."],
+      ["Перезарядка",(touch?"Коснись круговой стрелки":"Нажми R (К на русской раскладке)")+", чтобы перезарядить оружие или заправить пустой бак пилы. В начале забега в запасе 50 патронов для пулемёта и 7 для дробовика. Пустой магазин пополняется автоматически из запаса. Автоперезарядку можно отключить в настройках."],
       ["Припасы","Ищи «!» у стен и в тупиках. Начни обыск и не отходи две секунды. В 60% случаев найдёшь патроны для пулемёта, в 40% — для дробовика. Дробовик заряжается по одному патрону. Огонь прервёт зарядку. Канистры хватает на 20 секунд. При спуске патроны остаются в магазинах. Их можно докупить у торговца. Запас товаров ограничен на каждом привале."],
       ["Патрули","Через 60 секунд на этаже монстры лабиринта возвращаются на место гибели. За две секунды до этого на полу появится фиолетовый круг."],
       ["В пещере",touch?"Нажми кнопку действия рядом с нужным местом. Чтобы узнать запас золота, коснись мешочка в сумке.":"Нажми E у нужного места. Чтобы узнать запас золота, наведи курсор на мешочек в инвентаре."],
@@ -10447,7 +10459,9 @@ window.SiteUI=(()=>{
     $("loadGame").onclick=()=>Saves.open(null,0,(snapshot,weapon,raw)=>begin(snapshot.mode,snapshot,weapon,raw));
     function launchError(err){
       home();
-      $("start-error").textContent="Для запуска нужен WebGL 2. Открой игру в браузере с включённым аппаратным ускорением.";
+      $("start-error").textContent=location.hostname==="razgrom.invalid"?
+        "Для запуска нужен WebGL 2. Обнови драйвер видеокарты или открой офлайн-версию HTML с аппаратным ускорением.":
+        "Для запуска нужен WebGL 2. Открой игру в браузере с включённым аппаратным ускорением.";
       console.error(err);
     }
     function begin(key,snapshot,weapon,raw){
@@ -10522,7 +10536,7 @@ window.SiteUI=(()=>{
     }
   }
   const ui={connect,showSound,inMenu,home,guide,touch,reset,back,status,lesson,settings,forward:0,side:0,sprint:false,
-    get minimap(){return prefs.minimap},get recoil(){return prefs.recoil},get graphics(){return prefs.graphics},get names(){return prefs.names},get assist(){return prefs.assist},get sensitivity(){return prefs.sensitivity/100}};
+    get autoReload(){return prefs.autoReload},get minimap(){return prefs.minimap},get recoil(){return prefs.recoil},get graphics(){return prefs.graphics},get names(){return prefs.names},get assist(){return prefs.assist},get sensitivity(){return prefs.sensitivity/100}};
   return ui;
 })();
 
@@ -10535,11 +10549,11 @@ window.SiteUI=(()=>{
   const bag=$("inventory"),atlas=$("atlas"),shop=$("shop"),action=$("campAction");
   const altar=$("altar"),firepit=$("firepit");
   const chalk=$("chalk"),minimap=makeMinimap($("minimap"));
-  let render;
+  let render,graphicsLost=false;
   const keys=new Set();
   const timers=Combat.weapons.map(()=>0);
   const gear={slot:0,wanted:0,lift:0,drawWeight:1};
-  let reloading=false,fuelChanged=false;
+  let reloading=false,reloadQueued=false,fuelChanged=false;
   let game,scene,plan,playing=false,fire=false,pending=false,slideQueued=false,last=0,raf;
   let frameDue;
   let locked=false,drag=null,anchor=null,aimHeld=false,resetMotion=true;
@@ -10678,6 +10692,7 @@ window.SiteUI=(()=>{
   }
   lockHint.onclick=()=>captureMouse(true);
   function start(){
+    if(graphicsLost){if($("overlay").hidden)modal("Пауза","Восстановление изображения…",[["Продолжить",start]]);return}
     if(playing||game.finished||bag.open||atlas.open||chalk.open||shop.open||altar.open||firepit.open)return;
     if(game.reward){chooseUpgrade();return}
     Sound.init();
@@ -10697,6 +10712,26 @@ window.SiteUI=(()=>{
     if(scene?.room.network)save();
     if(playing)modal("Пауза","Забег "+game.number+"  ·  "+floorLabel()+"  ·  "+scene.rules.name,[["Продолжить",start]]);
   }
+  // После сброса видеодрайвера прежние буферы WebGL недействительны.
+  canvas.addEventListener("webglcontextlost",event=>{
+    event.preventDefault();
+    graphicsLost=true;
+    if(playing)pause();
+    $("storage").textContent="Восстановление изображения…";
+  });
+  canvas.addEventListener("webglcontextrestored",()=>{
+    graphicsLost=false;
+    try{
+      render=makeRenderer(canvas);
+      if(scene&&!document.body.classList.contains("at-menu"))render(scene);
+      if($("overlay").dataset.paused==="true")$("caption").textContent="Забег "+game.number+"  ·  "+floorLabel()+"  ·  "+scene.rules.name;
+      $("storage").textContent="";
+    }catch{
+      render=null;
+      if(site)site.home();
+      $(site?"start-error":"storage").textContent="Не удалось восстановить изображение. Запусти игру заново.";
+    }
+  });
   // Из уже зачищенного зала видны соседние комнаты. Бой начнётся за порогом.
   function surroundings(){
     scene.open=new Set(D.exits(game));
@@ -10758,7 +10793,7 @@ window.SiteUI=(()=>{
   }
   function load(show=true){
     stop();timers.fill(0);
-    reloading=false;gear.shell=gear.box=null;
+    reloading=reloadQueued=false;gear.shell=gear.box=null;
     gear.slot=gear.wanted;gear.lift=0;gear.drawWeight=1;
     plan=Passages.build(game);
     $("overlay").hidden=true;
@@ -10777,7 +10812,7 @@ window.SiteUI=(()=>{
       if(scene.room.network)scene.room.patrol={enemies:scene.enemies,nextSpawn:scene.nextSpawn};
       roomAt(Movement.through(scene.player,door));
     }else{
-      gear.shell=gear.box=null;reloading=false;
+      gear.shell=gear.box=null;reloading=reloadQueued=false;
       if(game.camp||scene.camp){Sound.motor();fire=pending=aimHeld=false;keys.delete("KeyF")}
       plan=Passages.build(game);
       roomAt();
@@ -10812,7 +10847,7 @@ window.SiteUI=(()=>{
   }
   function select(slot){
     if(game.finished||atlas.open||slot===gear.wanted||!$("overlay").hidden||scene.swing>.46)return;
-    reloading=false;
+    reloading=reloadQueued=false;
     gear.box=null;
     if(gear.shell&&gear.slot!==1)gear.shell=null;
     gear.wanted=slot;
@@ -10823,6 +10858,7 @@ window.SiteUI=(()=>{
     if(!playing)preview();
   }
   function refill(slot){
+    reloadQueued=false;
     if(slot===0&&!scene.camp){
       if(!Ammo.startBox(gear,game.ammo))return;
       reloading=false;pending=false;gear.shell=null;
@@ -10830,14 +10866,16 @@ window.SiteUI=(()=>{
       if(bag.open)closeBag();
       return;
     }
-    if(slot===1){
+    if(slot===1&&!scene.camp){
       if(!Ammo.startShell(gear,game.ammo))return;
       reloading=false;pending=false;gear.box=null;
       gear.wanted=1;scene.flash=0;
       if(bag.open)closeBag();
       return;
     }
-    const n=Ammo.reload(game.ammo,slot);
+    let n=Ammo.reload(game.ammo,slot);
+    // У костра оружие спрятано. Заряжаем дробовик из запаса, не закрывая инвентарь.
+    if(scene.camp&&slot===1)while(Ammo.amount(game.ammo,1))n+=Ammo.reload(game.ammo,1);
     if(!n)return;
     if(slot===gear.slot)reloading=false;
     const message=Combat.weapons[slot].name+(slot===2?"  ·  Бак полон  ·  20 с":"  ·  Заряжено +"+n);
@@ -10849,12 +10887,16 @@ window.SiteUI=(()=>{
     }
   }
   function quickReload(){
-    const slot=gear.slot;
-    if(slot>=3||reloading||gear.shell||gear.box||gear.lift<1||gear.wanted!==slot)return;
+    const slot=gear.wanted;
+    if(slot>=3||reloading||gear.box||slot===1&&gear.shell&&gear.shell.phase!=="close")return;
     if(Ammo.amount(game.ammo,slot)){
+      if(scene.camp){refill(slot);return}
+      // Нажатие во время смены оружия относится к выбранному, а не убираемому оружию.
+      if(gear.slot!==slot||gear.lift<1||gear.shell){reloadQueued=true;return}
+      reloadQueued=false;
       if(slot<2){refill(slot);return}
       reloading=true;pending=false;
-      announce(slot===2?"Заправка":"Перезарядка",.5);
+      announce("Заправка",.5);
     }else if(slot===2&&game.ammo.loaded[2]>0)announce("В баке ещё есть бензин");
     else if(game.ammo.loaded[slot]===Ammo.limit(game.ammo,slot))announce("Магазин полон");
     else announce(slot===2?"Нет канистр  ·  Найдите припасы":"Нет запасных патронов  ·  Найдите припасы");
@@ -10863,6 +10905,8 @@ window.SiteUI=(()=>{
     const previous=gear.lift;
     let ready=false;
     if(gear.box&&gear.slot===0&&gear.lift===1){
+      // Короткое нажатие во время смены короба не должно стрелять после отпускания.
+      pending=false;
       const box=gear.box,prev=box.t;
       const count=Ammo.advanceBox(gear,game.ammo,dt);
       if(prev<.21&&box.t>=.21)Sound.shell();
@@ -10887,7 +10931,15 @@ window.SiteUI=(()=>{
     scene.slot=gear.slot;
     scene.cooldown=timers[gear.slot];
     if(playing&&!scene.camp&&previous<.48&&gear.lift>=.48)Sound.draw(gear.slot);
-    return ready&&!gear.box;
+    if(ready&&!gear.box&&!gear.shell&&!scene.camp){
+      const slot=gear.slot;
+      const empty=slot<2&&!timers[slot]&&game.ammo.loaded[slot]===0&&game.ammo.reserve[slot]>0;
+      if(reloadQueued||empty&&site?.autoReload!==false){
+        reloadQueued=false;
+        quickReload();
+      }
+    }
+    return ready&&!gear.box&&!gear.shell&&!reloading;
   }
   function spinSaw(dt,ready,trigger){
     const motor=gear.slot===2&&game.ammo.loaded[2]>0?(trigger?1:ready?0:.46*Math.sin(Math.PI*gear.lift)):0;
@@ -11040,6 +11092,8 @@ window.SiteUI=(()=>{
     let trigger=ready&&(pending||fire||keys.has("KeyF"));
     scene.assisted=!!(site?.touch&&site.assist&&ready&&(aimHeld||trigger)&&Combat.assist(scene,dt));
     if(trigger&&gear.slot<3&&game.ammo.loaded[gear.slot]===0){
+      if(pending&&!game.ammo.reserve[gear.slot])announce(gear.slot===2?
+        "Нет канистр  ·  Найдите припасы":"Нет запасных патронов  ·  Найдите припасы");
       pending=false;trigger=false;
     }
     if(trigger&&gear.slot===2){
@@ -11438,7 +11492,9 @@ window.SiteUI=(()=>{
     if(e.code==="KeyE"&&playing&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
       e.preventDefault();interact();return;
     }
-    if(e.code==="KeyR"&&playing&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+    if(playing&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&
+       (e.code==="KeyR"||(!e.code||e.code==="Unidentified")&&/^[rRкК]$/.test(e.key))){
+      e.preventDefault();
       if(!e.repeat)quickReload();
       return;
     }
@@ -11458,6 +11514,7 @@ window.SiteUI=(()=>{
     Movement.look(scene.player,x*gain,y*gain*.85,false,site?.sensitivity);
   }
   function launch(mode,snapshot,slot=0,raw){
+    if(graphicsLost)throw new Error("WebGL context lost");
     if(!render)render=makeRenderer(canvas);
     // В меню предыдущая сцена уже остановлена. Не переносим её позицию и таймеры.
     scene=null;fuelChanged=false;
